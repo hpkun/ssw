@@ -2,7 +2,8 @@
 
 from dataclasses import dataclass
 from enum import Enum
-from typing import Iterable
+from types import MappingProxyType
+from typing import Iterable, Mapping
 
 from .metrics import quality
 from .models import Assignment, Network
@@ -22,8 +23,13 @@ class TimeSample:
     time: float
     kind: EventKind
     q: float
-    task_satisfaction: dict[str, int]
+    task_satisfaction: Mapping[str, int]
     assignments: tuple[Assignment, ...]
+
+    def __post_init__(self) -> None:
+        # 每条记录单独复制，并阻止外部改写已生成的满足状态。
+        object.__setattr__(self, "task_satisfaction",
+                           MappingProxyType(dict(self.task_satisfaction)))
 
 
 @dataclass(frozen=True)

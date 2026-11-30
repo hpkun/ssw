@@ -1,3 +1,5 @@
+import pytest
+
 from ssw.metrics import actual_reconfiguration_result, quality, reconfiguration_time
 from ssw.policies import FirstFitReconfiguration, NoReconfiguration
 from ssw.scenarios import small_scenario
@@ -38,7 +40,10 @@ def test_control_runs_are_independent_and_original_state_is_unchanged():
     assert scenario.network.resources[0].available
     assert not rec.post_disturbance_network.resources[0].available
     assert quality(scenario.network, scenario.initial_assignments).value == 1.0
-    rec.samples[1].task_satisfaction["T1"] = 99
+    assert rec.samples[1].task_satisfaction is not no.samples[1].task_satisfaction
+    with pytest.raises(TypeError):
+        rec.samples[1].task_satisfaction["T1"] = 99
+    assert rec.samples[1].task_satisfaction["T1"] == 0
     assert no.samples[1].task_satisfaction["T1"] == 0
 
 

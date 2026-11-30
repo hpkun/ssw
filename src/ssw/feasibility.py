@@ -3,7 +3,7 @@
 from dataclasses import dataclass
 from enum import Enum
 from itertools import product
-from typing import Iterable
+from typing import Iterable, Iterator
 
 from .models import Assignment, Network
 from .validation import validate_configuration
@@ -34,20 +34,23 @@ def find_feasible_configuration(
     original_status = validate_configuration(network, original_by_task.values())
     # 未受扰任务先固定尝试原配置；如有必要，回溯仍可改动它们。
     tasks = sorted(network.tasks, key=lambda t: (not original_status.task_valid[t.task_id], t.task_id))
+    alive_nodes = {node.node_id for node in network.nodes if node.alive}
     resources = {
-        kind: sorted((r.resource_id for r in network.resources if r.function_type == kind))
+        kind: sorted(r.resource_id for r in network.resources
+                     if r.function_type == kind and r.available and r.node_id in alive_nodes)
         for kind in ("S", "D", "A")
     }
-    candidates: dict[str, list[Assignment]] = {}
-    for task in tasks:
-        options = [Assignment(task.task_id, *ids) for ids in product(
-            resources["S"], resources["D"], resources["A"]
-        )]
-        preferred = original_by_task.get(task.task_id)
-        if preferred in options:
-            options.remove(preferred)
-            options.insert(0, preferred)
-        candidates[task.task_id] = options
+
+    def candidate_ids(task_id: str) -> Iterator[tuple[str, ...]]:
+        """保持原配置优先、其余按 S/D/A ID 排序的确定性顺序。"""
+        preferred = original_by_task.get(task_id)
+        preferred_ids = preferred.resource_ids if preferred else None
+        if preferred_ids and all(resource_id in resources[kind] for resource_id, kind in
+                                 zip(preferred_ids, ("S", "D", "A"))):
+            yield preferred_ids
+        for ids in product(resources["S"], resources["D"], resources["A"]):
+            if ids != preferred_ids:
+                yield ids
 
     examined = 0
     exhausted = False
@@ -59,15 +62,18 @@ def find_feasible_configuration(
             solution = tuple(sorted(chosen, key=lambda a: a.task_id))
             return True
         task_id = tasks[index].task_id
-        for candidate in candidates[task_id]:
+        for ids in candidate_ids(task_id):
             if examined >= budget:
                 exhausted = True
                 return False
             examined += 1
+            candidate = Assignment(task_id, *ids)
             partial = chosen + [candidate]
             check = validate_configuration(network, partial)
             if all(check.task_valid[a.task_id] for a in partial) and visit(index + 1, partial):
                 return True
+            if exhausted:
+                return False
         return False
 
     found = visit(0, [])
