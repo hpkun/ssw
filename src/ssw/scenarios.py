@@ -3,7 +3,7 @@
 from dataclasses import dataclass, replace
 from random import Random
 
-from .models import Assignment, Disturbance, Link, Network, Node, Resource, Task
+from .models import Assignment, Disturbance, DisturbanceWave, Link, Network, Node, Resource, Task
 
 
 @dataclass(frozen=True)
@@ -173,3 +173,41 @@ def controlled_variation_scenarios(
                           disturbance=rng.choice(disturbances),
                           max_reconfig_time=3.0, name=f"C{index:02d}_受控扰动")
                  for index in range(1, count + 1))
+
+
+@dataclass(frozen=True)
+class MultiWaveScenario:
+    network: Network
+    initial_assignments: tuple[Assignment, ...]
+    waves: tuple[DisturbanceWave, ...]
+    horizon: float = 12.0
+    decision_delay: float = 1.0
+    transition_delay: float = 1.0
+    max_reconfig_time: float | None = 3.0
+    name: str = ""
+
+    def __post_init__(self) -> None:
+        object.__setattr__(self, "initial_assignments", tuple(self.initial_assignments))
+        object.__setattr__(self, "waves", tuple(self.waves))
+
+
+def stage3b_multi_wave_scenarios() -> tuple[MultiWaveScenario, ...]:
+    """复用阶段 3A 固定网络的四组连续损毁验证。"""
+    base = stage3_benchmark_scenarios()[0]
+    cases = (
+        ("M1_顺序双波_连续恢复", (
+            DisturbanceWave(0.0, Disturbance(failed_resources=("D1",))),
+            DisturbanceWave(5.0, Disturbance(failed_resources=("D4",))))),
+        ("M2_在途方案失效被抢占", (
+            DisturbanceWave(0.0, Disturbance(failed_resources=("D1",))),
+            DisturbanceWave(1.5, Disturbance(failed_resources=("D5",))))),
+        ("M3_部分恢复后再遭打击", (
+            DisturbanceWave(0.0, Disturbance(failed_resources=("S2", "S4"))),
+            DisturbanceWave(5.0, Disturbance(failed_resources=("D1",))))),
+        ("M4_三波渐进消耗至退化边界", (
+            DisturbanceWave(0.0, Disturbance(failed_resources=("D1",))),
+            DisturbanceWave(4.0, Disturbance(failed_resources=("D5",))),
+            DisturbanceWave(8.0, Disturbance(failed_nodes=("N5",))))),
+    )
+    return tuple(MultiWaveScenario(base.network, base.initial_assignments, waves,
+                                   name=name) for name, waves in cases)

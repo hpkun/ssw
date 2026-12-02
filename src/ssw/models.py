@@ -110,6 +110,21 @@ class Disturbance:
 
 
 @dataclass(frozen=True)
+class DisturbanceWave:
+    time: float
+    disturbance: Disturbance
+
+    def __post_init__(self) -> None:
+        if isinstance(self.time, bool) or not isinstance(self.time, (int, float)) or not isfinite(self.time) or self.time < 0:
+            raise ValueError("wave time must be finite and nonnegative")
+        if not isinstance(self.disturbance, Disturbance):
+            raise TypeError("wave disturbance must be a Disturbance")
+        if not (self.disturbance.failed_resources or self.disturbance.failed_nodes
+                or self.disturbance.failed_links):
+            raise ValueError("wave disturbance must not be empty")
+
+
+@dataclass(frozen=True)
 class Network:
     nodes: tuple[Node, ...]
     resources: tuple[Resource, ...]

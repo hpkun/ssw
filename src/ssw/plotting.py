@@ -11,6 +11,7 @@ if TYPE_CHECKING:
     from .reporting import ScenarioRecord
     from .simulation import SimulationResult
     from .indicators import IndicatorReport
+    from .indicators import MultiWaveMetrics
 
 
 def _new_figure(width: float, height: float) -> "Figure":
@@ -231,3 +232,91 @@ def render_policy_comparison_figures(
     directory.mkdir()
     return (_save_figure(figure4, directory, "fig4_policy_comparison", formats)
             + _save_figure(figure5, directory, "fig5_gain_vs_cost", formats))
+
+
+def render_multi_wave_figures(
+    reports: dict[str, tuple["MultiWaveMetrics", ...]], output_dir: Path,
+    formats: tuple[str, ...],
+) -> tuple[Path, ...]:
+    """绘制多波效能阶跃轨迹与全过程韧性；不对不同量纲做归一化。"""
+    from statistics import fmean
+
+    from .simulation import EventKind
+
+    palette = ("#b34a3c", "#1768ac", "#16805d", "#d99530", "#7b4b9a")
+    names = tuple(reports)
+    scenario_count = len(next(iter(reports.values())))
+    timeline = _new_figure(16, 10)
+    axes = timeline.subplots(2, 2, squeeze=False)
+    for index in range(4):
+        axis = axes[index // 2][index % 2]
+        if index >= scenario_count:
+            axis.set_visible(False)
+            continue
+        first = reports[names[0]][index]
+        for wave in first.reconfig_result.waves:
+            axis.axvline(wave.time, color="#777777", linestyle="--", alpha=0.65)
+        for wave_index, wave in enumerate(first.reconfig_result.waves, 1):
+            axis.text(wave.time, 1.025, f"W{wave_index}", ha="left", va="bottom",
+                      fontsize=8, color="#555555")
+        for pidx, name in enumerate(names):
+            metric = reports[name][index]
+            result = metric.reconfig_result
+            times, values = _timeline_points(result)
+            color = palette[pidx % len(palette)]
+            axis.step(times, values, where="post", color=color, linewidth=1.8,
+                      label=name)
+            for sample in result.samples:
+                if sample.kind == EventKind.CANCELLED:
+                    axis.plot(sample.time, sample.q, marker="x", color=color,
+                              markersize=10, markeredgewidth=2)
+        axis.set(xlim=(0, first.reconfig_result.horizon), ylim=(-0.03, 1.09),
+                 xlabel="时间 (s)", ylabel="Q(t)", title=first.scenario_name)
+        axis.grid(alpha=0.2)
+        axis.legend(loc="lower right", fontsize=8)
+    timeline.suptitle("连续多波扰动下的任务效能；× 表示在途方案取消", fontsize=14)
+
+    resilience = _new_figure(16, 7.5)
+    left, right = resilience.subplots(1, 2)
+    centers = list(range(scenario_count))
+    width = 0.78 / len(names)
+    for pidx, name in enumerate(names):
+        positions = [x - 0.39 + width * (pidx + 0.5) for x in centers]
+        color = palette[pidx % len(palette)]
+        left.bar(positions, [m.r_rec for m in reports[name]], width=width * 0.9,
+                 color=color, label=name)
+        right.bar(positions, [m.delta_r for m in reports[name]], width=width * 0.9,
+                  color=color, label=name)
+    labels = [m.scenario_name for m in reports[names[0]]]
+    for axis, title, ylabel in ((left, "全过程韧性", "R_rec"),
+                                (right, "净韧性增益", "ΔR")):
+        axis.set_xticks(centers, labels, rotation=18, ha="right")
+        axis.set(title=title, ylabel=ylabel)
+        axis.axhline(0, color="#444444", linewidth=1)
+        axis.grid(axis="y", alpha=0.2)
+        axis.legend(fontsize=8)
+    deltas = [metric.delta_r for metrics in reports.values() for metric in metrics]
+    right.set_ylim(min(0, min(deltas)) - 0.04, max(0, max(deltas)) + 0.08)
+
+    def fmt(value: float | None) -> str:
+        return "N/A" if value is None else f"{value:.3f}"
+
+    captions = []
+    for name, metrics in reports.items():
+        sample_count = sum(metric.persistence_sample_count for metric in metrics)
+        persist = (sum(metric.reconfig_persistence_ratio * metric.persistence_sample_count
+                       for metric in metrics if metric.reconfig_persistence_ratio is not None)
+                   / sample_count if sample_count else None)
+        cpu = [metric.mean_wave_compute_ms for metric in metrics
+               if metric.mean_wave_compute_ms is not None]
+        captions.append(
+            f"{name}: Q_final={fmean(m.final_quality for m in metrics):.3f}, "
+            f"Q_min={fmean(m.min_quality for m in metrics):.3f}, "
+            f"N_cancel={sum(m.cancelled_plan_count for m in metrics)}, "
+            f"S_persist={fmt(persist)}(n={sample_count}), "
+            f"T_cpu={fmt(fmean(cpu) if cpu else None)} ms")
+    resilience.suptitle("多波次策略对照\n" + "\n".join(captions), fontsize=9)
+    directory = output_dir / "figures"
+    directory.mkdir()
+    return (_save_figure(timeline, directory, "fig6_multi_wave_timelines", formats)
+            + _save_figure(resilience, directory, "fig7_multi_wave_resilience", formats))

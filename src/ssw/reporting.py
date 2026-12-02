@@ -5,20 +5,22 @@ import importlib.util
 import json
 import re
 import subprocess
-from dataclasses import asdict, dataclass
+from dataclasses import asdict, dataclass, fields
 from datetime import datetime
 from pathlib import Path
 from statistics import fmean
 from typing import Iterable
 
 from .indicators import (INDICATOR_SPECS, IndicatorReport,
-                         _evaluate_indicators_impl, _prepare_shared_scenarios)
+                         MultiWaveMetrics, _evaluate_indicators_impl,
+                         _evaluate_multi_wave_with_prepared,
+                         _prepare_multi_wave_scenario, _prepare_shared_scenarios)
 from .feasibility import FeasibilityResult, FeasibilityStatus, find_feasible_configuration
 from .metrics import (Comparison, MultiScenarioSummary, actual_reconfiguration_result,
                       affected_recovery_ratio, compare_runs, reconfiguration_time)
 from .models import Assignment, Disturbance
 from .policies import NoReconfiguration, ReconfigurationPolicy
-from .scenarios import Scenario
+from .scenarios import MultiWaveScenario, Scenario
 from .simulation import EventKind, SimulationResult, run_simulation
 
 
@@ -517,3 +519,182 @@ def run_and_save_policy_comparison(
                                   for key, value in asdict(record).items()}}
         for name, report in reports.items() for record in report.scenarios))
     return SavedComparison(output_dir, names, reports, files, figures, tuple(warnings))
+
+
+@dataclass(frozen=True)
+class SavedMultiWaveComparison:
+    output_dir: Path
+    policy_names: tuple[str, ...]
+    reports: dict[str, tuple[MultiWaveMetrics, ...]]
+    files: dict[str, Path]
+    figures: tuple[Path, ...]
+    warnings: tuple[str, ...]
+
+
+_MULTI_METRIC_COLUMNS = tuple(field.name for field in fields(MultiWaveMetrics)
+                              if field.name not in {"waves", "reconfig_result", "baseline_result"})
+_MULTI_WAVE_COLUMNS = (
+    "policy_name", "scenario_name", "wave_index", "time", "disturbance",
+    "pre_q", "post_disturbance_q", "newly_affected_task_ids", "unsatisfied_task_ids",
+    "preempted_previous_wave", "plan_status", "decision_time", "activation_time",
+    "cancelled_time", "wave_affected_recovery", "wave_full_recovery",
+    "wave_reconfig_time", "post_wave_feasibility", "examined",
+)
+_MULTI_TIMELINE_COLUMNS = (
+    "policy_name", "scenario_name", "mode", "time", "event", "q_value",
+    "satisfied_tasks", "total_tasks",
+)
+
+
+def _multi_metric_row(metric: MultiWaveMetrics) -> dict[str, object]:
+    return {name: getattr(metric, name) for name in _MULTI_METRIC_COLUMNS}
+
+
+def _multi_wave_row(metric: MultiWaveMetrics, wave) -> dict[str, object]:
+    return {
+        "policy_name": metric.policy_name, "scenario_name": metric.scenario_name,
+        "wave_index": wave.wave_index, "time": wave.time,
+        "disturbance": _disturbance_desc(wave.disturbance),
+        "pre_q": wave.pre_q, "post_disturbance_q": wave.post_disturbance_q,
+        "newly_affected_task_ids": ";".join(wave.newly_affected_task_ids),
+        "unsatisfied_task_ids": ";".join(wave.unsatisfied_task_ids),
+        "preempted_previous_wave": wave.preempted_previous_wave,
+        "plan_status": wave.plan_status, "decision_time": wave.decision_time,
+        "activation_time": wave.activation_time, "cancelled_time": wave.cancelled_time,
+        "wave_affected_recovery": wave.wave_affected_recovery,
+        "wave_full_recovery": wave.wave_full_recovery,
+        "wave_reconfig_time": wave.wave_reconfig_time,
+        "post_wave_feasibility": wave.post_wave_feasibility.value,
+        "examined": wave.examined,
+    }
+
+
+def _multi_timeline_rows(metric: MultiWaveMetrics) -> list[dict[str, object]]:
+    rows = []
+    for mode, result in (("reconfig", metric.reconfig_result),
+                         ("no_reconfig", metric.baseline_result)):
+        for sample in result.samples:
+            rows.append({
+                "policy_name": metric.policy_name, "scenario_name": metric.scenario_name,
+                "mode": mode, "time": sample.time, "event": sample.kind.value.lower(),
+                "q_value": sample.q,
+                "satisfied_tasks": sum(sample.task_satisfaction.values()),
+                "total_tasks": len(result.network.tasks),
+            })
+        if result.samples[-1].time < result.horizon:
+            last = result.samples[-1]
+            rows.append({
+                "policy_name": metric.policy_name, "scenario_name": metric.scenario_name,
+                "mode": mode, "time": result.horizon, "event": "horizon",
+                "q_value": last.q,
+                "satisfied_tasks": sum(last.task_satisfaction.values()),
+                "total_tasks": len(result.network.tasks),
+            })
+    return rows
+
+
+def _multi_log(reports: dict[str, tuple[MultiWaveMetrics, ...]],
+               *, created_at: str, run_name: str) -> str:
+    lines = ["SSW 阶段 3B 连续扰动审计日志", f"创建时间: {created_at}",
+             f"实验名称: {run_name}", "S_persist 无跨波有效转移时记 N/A。"]
+    for name, metrics in reports.items():
+        lines.extend(["", f"策略: {name}"])
+        for metric in metrics:
+            persistence = ("N/A" if metric.reconfig_persistence_ratio is None
+                           else f"{metric.reconfig_persistence_ratio:.6f}")
+            lines.append(
+                f"  {metric.scenario_name}: R_rec={metric.r_rec:.6f}, "
+                f"R_no={metric.r_no:.6f}, ΔR={metric.delta_r:+.6f}, "
+                f"Q_final={metric.final_quality:.6f}, Q_min={metric.min_quality:.6f}, "
+                f"N_cancel={metric.cancelled_plan_count}, "
+                f"S_persist={persistence}(n={metric.persistence_sample_count})")
+            for wave in metric.waves:
+                ratio = ("N/A" if wave.wave_affected_recovery is None
+                         else f"{wave.wave_affected_recovery:.6f}")
+                lines.append(
+                    f"    W{wave.wave_index}@{wave.time:g}s "
+                    f"{_disturbance_desc(wave.disturbance)} | "
+                    f"N_k={wave.newly_affected_task_ids} U_k={wave.unsatisfied_task_ids} | "
+                    f"F_w={wave.post_wave_feasibility.value} | "
+                    f"状态={wave.plan_status} | 取消前波={wave.preempted_previous_wave} | "
+                    f"ρ_k={ratio} | T_k={wave.wave_reconfig_time if wave.wave_reconfig_time is not None else 'N/A'}")
+    return "\n".join(lines) + "\n"
+
+
+def run_and_save_multi_wave_comparison(
+    scenarios: Iterable[MultiWaveScenario],
+    policies: Iterable[ReconfigurationPolicy] | dict[str, ReconfigurationPolicy], *,
+    output_root: str | Path = "outputs", run_name: str = "stage3b_multi_wave",
+    feasibility_budget: int = 100_000, plot: bool = True,
+    formats: tuple[str, ...] = ("png", "svg"),
+) -> SavedMultiWaveComparison:
+    """先完成全部场景与策略评估，再创建对照输出目录。"""
+    formats = tuple(formats)
+    if type(feasibility_budget) is not int:
+        raise ValueError("feasibility_budget must be an integer")
+    _validate_options(feasibility_budget, formats, 1)
+    scenarios = tuple(scenarios)
+    if not scenarios:
+        raise ValueError("scenarios must not be empty")
+    pairs = tuple(policies.items()) if isinstance(policies, dict) else tuple(
+        (type(policy).__name__, policy) for policy in policies)
+    if (not pairs or any(not isinstance(name, str) or not name or policy is None
+                         for name, policy in pairs)
+            or len({name for name, _ in pairs}) != len(pairs)):
+        raise ValueError("policies must have unique nonempty names")
+    prepared = tuple(_prepare_multi_wave_scenario(scenario, feasibility_budget)
+                     for scenario in scenarios)
+    reports = {name: tuple(_evaluate_multi_wave_with_prepared(scenario, policy, shared)
+                           for scenario, shared in zip(scenarios, prepared))
+               for name, policy in pairs}
+    now = datetime.now().astimezone()
+    output_dir = _create_run_dir(output_root, run_name, now.strftime("%Y%m%d_%H%M%S"))
+    warnings: list[str] = []
+    figures: tuple[Path, ...] = ()
+    available = importlib.util.find_spec("matplotlib") is not None
+    if not plot:
+        warnings.append("已跳过绘图（plot=False）。")
+    elif not available:
+        warnings.append("matplotlib 未安装，已跳过绘图；数据文件已保存。")
+    else:
+        from .plotting import render_multi_wave_figures
+        try:
+            figures = render_multi_wave_figures(reports, output_dir, formats)
+        except ImportError:
+            available = False
+            warnings.append("matplotlib 无法导入，已跳过绘图；数据文件已保存。")
+    created_at = now.isoformat(timespec="seconds")
+    git_commit, git_dirty = _git_info()
+    meta = {"created_at": created_at, "run_name": run_name, "mode": "multi_wave",
+            "policy_names": tuple(reports), "scenario_count": len(scenarios),
+            "feasibility_budget": feasibility_budget, "git_commit": git_commit,
+            "git_dirty": git_dirty, "plot_enabled": plot,
+            "matplotlib_available": available,
+            "figures": [path.relative_to(output_dir).as_posix() for path in figures]}
+    files = {name: output_dir / name for name in (
+        "run_meta.json", "run.log", "multi_wave_summary.json",
+        "multi_wave_metrics.csv", "multi_wave_waves.csv",
+        "multi_wave_timelines.csv")}
+    files["run_meta.json"].write_text(json.dumps(meta, ensure_ascii=False, indent=2) + "\n",
+                                      encoding="utf-8")
+    files["run.log"].write_text(_multi_log(reports, created_at=created_at,
+                                            run_name=run_name), encoding="utf-8")
+    files["multi_wave_summary.json"].write_text(json.dumps(
+        {"reports": {name: [{"metrics": _multi_metric_row(metric),
+                             "waves": [asdict(wave) for wave in metric.waves]}
+                            for metric in metrics]
+                     for name, metrics in reports.items()}},
+        ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    _write_csv(files["multi_wave_metrics.csv"], _MULTI_METRIC_COLUMNS,
+               ({key: "" if value is None else value
+                 for key, value in _multi_metric_row(metric).items()}
+                for metrics in reports.values() for metric in metrics))
+    _write_csv(files["multi_wave_waves.csv"], _MULTI_WAVE_COLUMNS,
+               ({key: "" if value is None else value
+                 for key, value in _multi_wave_row(metric, wave).items()}
+                for metrics in reports.values() for metric in metrics for wave in metric.waves))
+    _write_csv(files["multi_wave_timelines.csv"], _MULTI_TIMELINE_COLUMNS,
+               (row for metrics in reports.values() for metric in metrics
+                for row in _multi_timeline_rows(metric)))
+    return SavedMultiWaveComparison(output_dir, tuple(reports), reports, files,
+                                    figures, tuple(warnings))

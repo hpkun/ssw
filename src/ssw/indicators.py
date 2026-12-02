@@ -1,18 +1,19 @@
 """阶段 3A 的 4×5 项指标；仅消费既有纯计算结果。"""
 
 from collections import Counter
-from dataclasses import dataclass
+from dataclasses import dataclass, fields
 from statistics import fmean
 from time import perf_counter
 from typing import Iterable
 
 from .feasibility import FeasibilityResult, FeasibilityStatus, find_feasible_configuration
 from .metrics import (actual_reconfiguration_result, affected_recovery_ratio,
-                      compare_runs, reconfiguration_time)
+                      compare_runs, reconfiguration_time, resilience)
 from .models import Assignment, Network, Resource
 from .policies import NoReconfiguration, ReconfigurationPolicy
-from .scenarios import Scenario
-from .simulation import EventKind, SimulationResult, run_simulation
+from .scenarios import MultiWaveScenario, Scenario
+from .simulation import (EventKind, MultiWaveSimulationResult, SimulationResult,
+                         WaveRecord, run_multi_wave_simulation, run_simulation)
 
 
 @dataclass(frozen=True)
@@ -376,3 +377,127 @@ def evaluate_indicators(
     if feasibility_budget < 0:
         raise ValueError("feasibility_budget must be nonnegative")
     return _evaluate_indicators_impl(scenarios, policy, feasibility_budget)
+
+
+@dataclass(frozen=True)
+class MultiWaveWaveSummary(WaveRecord):
+    post_wave_feasibility: FeasibilityStatus
+    examined: int
+
+
+@dataclass(frozen=True)
+class MultiWaveMetrics:
+    scenario_name: str
+    policy_name: str
+    r_rec: float
+    r_no: float
+    delta_r: float
+    final_quality: float
+    min_quality: float
+    mean_wave_recovery: float | None
+    wave_full_recovery_rate: float | None
+    cancelled_plan_count: int
+    reconfig_persistence_ratio: float | None
+    persistence_sample_count: int
+    mean_wave_compute_ms: float | None
+    waves: tuple[MultiWaveWaveSummary, ...]
+    reconfig_result: MultiWaveSimulationResult
+    baseline_result: MultiWaveSimulationResult
+
+
+@dataclass(frozen=True)
+class _PreparedMultiWave:
+    feasibility: tuple[FeasibilityResult, ...]
+    baseline: MultiWaveSimulationResult
+    baseline_compute_ms: float | None
+
+
+def _multi_wave_kwargs(scenario: MultiWaveScenario) -> dict[str, float | None]:
+    return dict(horizon=scenario.horizon, decision_delay=scenario.decision_delay,
+                transition_delay=scenario.transition_delay,
+                max_reconfig_time=scenario.max_reconfig_time)
+
+
+def _prepare_multi_wave_scenario(scenario: MultiWaveScenario,
+                                 feasibility_budget: int) -> _PreparedMultiWave:
+    timed_no = _TimedPolicy(NoReconfiguration())
+    baseline = run_multi_wave_simulation(
+        scenario.network, scenario.initial_assignments, scenario.waves,
+        timed_no, **_multi_wave_kwargs(scenario))
+    feasibility = tuple(find_feasible_configuration(
+        snapshot, scenario.initial_assignments, feasibility_budget)
+        for snapshot in baseline.post_wave_networks)
+    return _PreparedMultiWave(
+        feasibility, baseline,
+        fmean(timed_no.elapsed_ms) if timed_no.elapsed_ms else None)
+
+
+def _persistence(result: MultiWaveSimulationResult) -> tuple[float | None, int]:
+    ratios = []
+    samples = result.samples
+    for index, act in enumerate(samples):
+        if act.kind != EventKind.ACTIVATION:
+            continue
+        prev = samples[index - 1]
+        previous = {assignment.task_id: assignment for assignment in prev.assignments}
+        active = {assignment.task_id: assignment for assignment in act.assignments}
+        restored = tuple(task for task in result.network.tasks
+                         if act.task_satisfaction[task.task_id]
+                         and (not prev.task_satisfaction[task.task_id]
+                              or active.get(task.task_id) != previous.get(task.task_id)))
+        # 只统计在下一次配置生效前到达的打击，避免把后续改接归因于本次激活。
+        next_disturbance = None
+        for sample in samples[index + 1:]:
+            if sample.kind == EventKind.ACTIVATION:
+                break
+            if sample.kind == EventKind.DISTURBANCE:
+                next_disturbance = sample
+                break
+        if restored and next_disturbance is not None:
+            ratios.append(
+                sum(task.weight * next_disturbance.task_satisfaction[task.task_id]
+                    for task in restored) / sum(task.weight for task in restored))
+    return (fmean(ratios) if ratios else None, len(ratios))
+
+
+def _evaluate_multi_wave_with_prepared(
+    scenario: MultiWaveScenario, policy: ReconfigurationPolicy,
+    prepared: _PreparedMultiWave,
+) -> MultiWaveMetrics:
+    if type(policy) is NoReconfiguration:
+        rec = prepared.baseline
+        compute_ms = prepared.baseline_compute_ms
+    else:
+        timed = _TimedPolicy(policy)
+        rec = run_multi_wave_simulation(
+            scenario.network, scenario.initial_assignments, scenario.waves,
+            timed, **_multi_wave_kwargs(scenario))
+        compute_ms = fmean(timed.elapsed_ms) if timed.elapsed_ms else None
+    baseline = prepared.baseline
+    r_rec, r_no = resilience(rec), resilience(baseline)
+    eligible = [record for record in rec.wave_records if record.unsatisfied_task_ids]
+    persistence, persistence_count = _persistence(rec)
+    wave_fields = fields(WaveRecord)
+    waves = tuple(MultiWaveWaveSummary(
+        *(getattr(record, field.name) for field in wave_fields),
+        feasibility.status, feasibility.examined)
+        for record, feasibility in zip(rec.wave_records, prepared.feasibility))
+    return MultiWaveMetrics(
+        scenario.name, type(policy).__name__, r_rec, r_no, r_rec - r_no,
+        rec.samples[-1].q, min(sample.q for sample in rec.samples),
+        fmean(record.wave_affected_recovery for record in eligible) if eligible else None,
+        sum(record.wave_full_recovery is True for record in eligible) / len(eligible)
+        if eligible else None,
+        sum(sample.kind == EventKind.CANCELLED for sample in rec.samples),
+        persistence, persistence_count, compute_ms, waves, rec, baseline)
+
+
+def evaluate_multi_wave_scenario(
+    scenario: MultiWaveScenario, policy: ReconfigurationPolicy, *,
+    feasibility_budget: int = 100_000,
+) -> MultiWaveMetrics:
+    """单场景多波次过程指标；策略计时仅存在于外层结果。"""
+    if type(feasibility_budget) is not int or feasibility_budget < 0:
+        raise ValueError("feasibility_budget must be a nonnegative integer")
+    prepared = _prepare_multi_wave_scenario(scenario, feasibility_budget)
+    return _evaluate_multi_wave_with_prepared(scenario, policy, prepared)

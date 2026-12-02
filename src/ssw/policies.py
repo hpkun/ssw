@@ -21,12 +21,14 @@ class FirstFitReconfiguration:
 
     def plan(self, network: Network, current: tuple[Assignment, ...]) -> tuple[Assignment, ...] | None:
         task_ids = {task.task_id for task in network.tasks}
-        if {a.task_id for a in current} != task_ids or len(current) != len(task_ids):
+        current_ids = [a.task_id for a in current]
+        if len(current_ids) != len(set(current_ids)) or set(current_ids) - task_ids:
             return None
         before = validate_configuration(network, current)
         if before.valid:
             return None
         healthy = {tid for tid, valid in before.task_valid.items() if valid}
+        original = {a.task_id: a for a in current}
         # 失效任务先解除旧绑定，幸存资源可以参与其他任务的修复。
         result = {a.task_id: a for a in current if a.task_id in healthy}
         alive_nodes = {n.node_id for n in network.nodes if n.alive}
@@ -46,10 +48,11 @@ class FirstFitReconfiguration:
         for task in sorted(network.tasks, key=lambda t: t.task_id):
             if task.task_id in healthy:
                 continue
-            old = next(a for a in current if a.task_id == task.task_id)
+            old = original.get(task.task_id)
             # 保留未失效的绑定优先；候选三元组仍由统一校验器判定。
             choices = []
-            for old_id, kind in zip(old.resource_ids, ("S", "D", "A")):
+            old_ids = old.resource_ids if old is not None else (None, None, None)
+            for old_id, kind in zip(old_ids, ("S", "D", "A")):
                 ids = resources[kind].copy()
                 if old_id in ids:
                     ids.remove(old_id)
@@ -96,7 +99,8 @@ class PrioritySwapReconfiguration:
 
     def plan(self, network: Network, current: tuple[Assignment, ...]) -> tuple[Assignment, ...] | None:
         tasks = {task.task_id: task for task in network.tasks}
-        if {a.task_id for a in current} != set(tasks) or len(current) != len(tasks):
+        current_ids = [a.task_id for a in current]
+        if len(current_ids) != len(set(current_ids)) or set(current_ids) - set(tasks):
             return None
         before = validate_configuration(network, current)
         if before.valid:
@@ -123,7 +127,9 @@ class PrioritySwapReconfiguration:
         def candidates(task_id: str):
             task = tasks[task_id]
             choices = []
-            for old_id, kind in zip(original[task_id].resource_ids, ("S", "D", "A")):
+            old = original.get(task_id)
+            old_ids = old.resource_ids if old is not None else (None, None, None)
+            for old_id, kind in zip(old_ids, ("S", "D", "A")):
                 ids = [rid for rid in by_type[kind] if available[rid].capacity >= task.demand]
                 if old_id in ids:
                     ids.remove(old_id)
