@@ -12,6 +12,7 @@ class ValidationResult:
     valid: bool
     task_valid: dict[str, bool]
     errors: tuple[str, ...]
+    consistent: bool = False
 
 
 def validate_configuration(
@@ -30,16 +31,14 @@ def validate_configuration(
     users: dict[str, set[str]] = defaultdict(set)
 
     for task_id in tasks:
-        if counts[task_id] != 1:
-            errors.append(f"task {task_id}: expected exactly one assignment")
+        if counts[task_id] > 1:
+            errors.append(f"task {task_id}: duplicate assignment")
     for assignment in assignments:
         task = tasks.get(assignment.task_id)
         if task is None:
             errors.append(f"unknown task: {assignment.task_id}")
             continue
-        if counts[task.task_id] != 1:
-            continue
-        okay = True
+        okay = counts[task.task_id] == 1
         selected = []
         for resource_id, expected_type in zip(assignment.resource_ids, task.required_functions):
             resource = resources.get(resource_id)
@@ -66,4 +65,6 @@ def validate_configuration(
             errors.append(f"resource {resource_id}: capacity {amount}>{resource.capacity}")
             for task_id in users[resource_id]:
                 task_valid[task_id] = False
-    return ValidationResult(not errors and all(task_valid.values()), task_valid, tuple(errors))
+    consistent = not errors
+    return ValidationResult(consistent and all(task_valid.values()), task_valid,
+                            tuple(errors), consistent)

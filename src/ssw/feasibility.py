@@ -2,7 +2,6 @@
 
 from dataclasses import dataclass
 from enum import Enum
-from itertools import product
 from typing import Iterable, Iterator
 
 from .models import Assignment, Network
@@ -35,22 +34,35 @@ def find_feasible_configuration(
     # 未受扰任务先固定尝试原配置；如有必要，回溯仍可改动它们。
     tasks = sorted(network.tasks, key=lambda t: (not original_status.task_valid[t.task_id], t.task_id))
     alive_nodes = {node.node_id for node in network.nodes if node.alive}
+    available = {r.resource_id: r for r in network.resources
+                 if r.available and r.node_id in alive_nodes}
     resources = {
-        kind: sorted(r.resource_id for r in network.resources
-                     if r.function_type == kind and r.available and r.node_id in alive_nodes)
+        kind: sorted(r.resource_id for r in available.values() if r.function_type == kind)
         for kind in ("S", "D", "A")
     }
+    links = {(link.source, link.target) for link in network.links if link.enabled}
+
+    def connected(left: str, right: str) -> bool:
+        source, target = available[left].node_id, available[right].node_id
+        return source == target or (source, target) in links
 
     def candidate_ids(task_id: str) -> Iterator[tuple[str, ...]]:
         """保持原配置优先、其余按 S/D/A ID 排序的确定性顺序。"""
         preferred = original_by_task.get(task_id)
         preferred_ids = preferred.resource_ids if preferred else None
-        if preferred_ids and all(resource_id in resources[kind] for resource_id, kind in
-                                 zip(preferred_ids, ("S", "D", "A"))):
+        if (preferred_ids
+                and all(resource_id in resources[kind] for resource_id, kind in
+                        zip(preferred_ids, ("S", "D", "A")))
+                and connected(preferred_ids[0], preferred_ids[1])
+                and connected(preferred_ids[1], preferred_ids[2])):
             yield preferred_ids
-        for ids in product(resources["S"], resources["D"], resources["A"]):
-            if ids != preferred_ids:
-                yield ids
+        for s in resources["S"]:
+            for d in resources["D"]:
+                if not connected(s, d):
+                    continue
+                for a in resources["A"]:
+                    if connected(d, a) and (s, d, a) != preferred_ids:
+                        yield s, d, a
 
     examined = 0
     exhausted = False

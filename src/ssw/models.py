@@ -1,6 +1,6 @@
 """不可变的网络、任务与配置数据模型。"""
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from math import isfinite
 from typing import Literal
 
@@ -85,6 +85,31 @@ class Assignment:
 
 
 @dataclass(frozen=True)
+class Disturbance:
+    failed_resources: tuple[str, ...] = ()
+    failed_nodes: tuple[str, ...] = ()
+    failed_links: tuple[tuple[str, str], ...] = ()
+
+    def __post_init__(self) -> None:
+        for field_name in ("failed_resources", "failed_nodes"):
+            if isinstance(getattr(self, field_name), str):
+                raise ValueError(f"{field_name} must be a collection of identifiers")
+            values = tuple(getattr(self, field_name))
+            for value in values:
+                _nonempty(value, field_name)
+            object.__setattr__(self, field_name, tuple(sorted(set(values))))
+        if isinstance(self.failed_links, str):
+            raise ValueError("failed_links must be a collection of directed pairs")
+        links = tuple(self.failed_links)
+        for link in links:
+            if not isinstance(link, (tuple, list)) or len(link) != 2:
+                raise ValueError("failed_links entries must be source-target pairs")
+            _nonempty(link[0], "link source")
+            _nonempty(link[1], "link target")
+        object.__setattr__(self, "failed_links", tuple(sorted(set(tuple(link) for link in links))))
+
+
+@dataclass(frozen=True)
 class Network:
     nodes: tuple[Node, ...]
     resources: tuple[Resource, ...]
@@ -113,11 +138,24 @@ class Network:
     def with_failed_resource(self, resource_id: str) -> "Network":
         if resource_id not in {r.resource_id for r in self.resources}:
             raise ValueError(f"unknown resource: {resource_id}")
+        return self.apply_disturbance(Disturbance(failed_resources=(resource_id,)))
+
+    def apply_disturbance(self, disturbance: Disturbance) -> "Network":
+        """验证所有引用后，返回施加三类故障的新网络。"""
+        if not isinstance(disturbance, Disturbance):
+            raise TypeError("disturbance must be a Disturbance")
+        if set(disturbance.failed_resources) - {r.resource_id for r in self.resources}:
+            raise ValueError("unknown resource in disturbance")
+        if set(disturbance.failed_nodes) - {n.node_id for n in self.nodes}:
+            raise ValueError("unknown node in disturbance")
+        if set(disturbance.failed_links) - {(l.source, l.target) for l in self.links}:
+            raise ValueError("unknown directed link in disturbance")
         return Network(
-            self.nodes,
-            tuple(Resource(r.resource_id, r.node_id, r.function_type, r.capacity,
-                           False if r.resource_id == resource_id else r.available)
+            tuple(replace(n, alive=False) if n.node_id in disturbance.failed_nodes else n
+                  for n in self.nodes),
+            tuple(replace(r, available=False) if r.resource_id in disturbance.failed_resources else r
                   for r in self.resources),
-            self.links,
+            tuple(replace(l, enabled=False) if (l.source, l.target) in disturbance.failed_links else l
+                  for l in self.links),
             self.tasks,
         )

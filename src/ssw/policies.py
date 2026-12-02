@@ -1,6 +1,5 @@
 """确定性的运行参考机制。"""
 
-from itertools import product
 from typing import Protocol
 
 from .models import Assignment, Network
@@ -23,18 +22,30 @@ class FirstFitReconfiguration:
         task_ids = {task.task_id for task in network.tasks}
         if {a.task_id for a in current} != task_ids or len(current) != len(task_ids):
             return None
-        result = {a.task_id: a for a in current}
         before = validate_configuration(network, current)
         if before.valid:
             return None
+        healthy = {tid for tid, valid in before.task_valid.items() if valid}
+        # 失效任务先解除旧绑定，幸存资源可以参与其他任务的修复。
+        result = {a.task_id: a for a in current if a.task_id in healthy}
+        alive_nodes = {n.node_id for n in network.nodes if n.alive}
+        available = {r.resource_id: r for r in network.resources
+                     if r.available and r.node_id in alive_nodes}
         resources = {
-            kind: sorted((r.resource_id for r in network.resources if r.function_type == kind))
+            kind: sorted(r.resource_id for r in available.values() if r.function_type == kind)
             for kind in ("S", "D", "A")
         }
+        links = {(link.source, link.target) for link in network.links if link.enabled}
+
+        def connected(left: str, right: str) -> bool:
+            source, target = available[left].node_id, available[right].node_id
+            return source == target or (source, target) in links
+
+        repaired = 0
         for task in sorted(network.tasks, key=lambda t: t.task_id):
-            if before.task_valid[task.task_id]:
+            if task.task_id in healthy:
                 continue
-            old = result[task.task_id]
+            old = next(a for a in current if a.task_id == task.task_id)
             # 保留未失效的绑定优先；候选三元组仍由统一校验器判定。
             choices = []
             for old_id, kind in zip(old.resource_ids, ("S", "D", "A")):
@@ -44,18 +55,28 @@ class FirstFitReconfiguration:
                     ids.insert(0, old_id)
                 choices.append(ids)
             found = False
-            for ids in product(*choices):
-                proposal = Assignment(task.task_id, *ids)
-                trial = dict(result)
-                trial[task.task_id] = proposal
-                check = validate_configuration(network, trial.values())
-                if check.task_valid[task.task_id] and all(
-                    check.task_valid[tid] for tid, valid in before.task_valid.items() if valid
-                ):
-                    result = trial
-                    found = True
+            for s in choices[0]:
+                for d in choices[1]:
+                    if not connected(s, d):
+                        continue
+                    for a in choices[2]:
+                        if not connected(d, a):
+                            continue
+                        proposal = Assignment(task.task_id, s, d, a)
+                        trial = dict(result)
+                        trial[task.task_id] = proposal
+                        check = validate_configuration(network, trial.values())
+                        if (check.consistent and check.task_valid[task.task_id]
+                                and all(check.task_valid[tid] for tid in healthy)):
+                            result = trial
+                            repaired += 1
+                            found = True
+                            break
+                    if found:
+                        break
+                if found:
                     break
-            if not found:
-                return None
-        planned = tuple(result[task.task_id] for task in sorted(network.tasks, key=lambda t: t.task_id))
-        return planned if planned != tuple(sorted(current, key=lambda a: a.task_id)) and validate_configuration(network, planned).valid else None
+        planned = tuple(result[tid] for tid in sorted(result))
+        check = validate_configuration(network, planned)
+        return (planned if repaired > 0 and planned != tuple(sorted(current, key=lambda a: a.task_id))
+                and check.consistent and all(check.task_valid[tid] for tid in healthy) else None)
