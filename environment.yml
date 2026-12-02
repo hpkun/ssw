@@ -2,3 +2,4 @@ name: ssw
 dependencies:
   - python=3.11
   - pytest
+  - matplotlib

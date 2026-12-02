@@ -1,4 +1,4 @@
-"""固定的 8 节点、12 资源、2 任务可复现案例。"""
+"""第一阶段双任务案例和第二阶段多扰动三任务案例。"""
 
 from dataclasses import dataclass
 
@@ -16,6 +16,7 @@ class Scenario:
     transition_delay: float = 1.0
     disturbance: Disturbance | None = None
     max_reconfig_time: float | None = None
+    name: str = ""
 
     def __post_init__(self) -> None:
         object.__setattr__(self, "initial_assignments", tuple(self.initial_assignments))
@@ -52,7 +53,8 @@ def small_scenario() -> Scenario:
         Assignment("T1", "R_S1", "R_D1", "R_A1"),
         Assignment("T2", "R_S2", "R_D2", "R_A2"),
     )
-    return Scenario(Network(nodes, resources, links, tasks), assignments, "R_S1")
+    return Scenario(Network(nodes, resources, links, tasks), assignments, "R_S1",
+                    name="S0_单资源R_S1失效")
 
 
 def multi_disturbance_scenarios() -> tuple[Scenario, ...]:
@@ -80,9 +82,13 @@ def multi_disturbance_scenarios() -> tuple[Scenario, ...]:
         Assignment("T3", "S3", "D3", "A3"),
     )
     return (
-        Scenario(network, initial, disturbance=Disturbance(failed_resources=("D1",))),
-        Scenario(network, initial, disturbance=Disturbance(failed_nodes=("N2",))),
-        Scenario(network, initial, disturbance=Disturbance(failed_links=(("N1", "N2"),))),
+        Scenario(network, initial, disturbance=Disturbance(failed_resources=("D1",)),
+                 name="S1_资源D1失效"),
+        Scenario(network, initial, disturbance=Disturbance(failed_nodes=("N2",)),
+                 name="S2_节点N2失效"),
+        Scenario(network, initial, disturbance=Disturbance(failed_links=(("N1", "N2"),)),
+                 name="S3_链路N1_N2失效"),
         Scenario(network, initial,
-                 disturbance=Disturbance(failed_resources=("D1", "D4", "S2"))),
+                 disturbance=Disturbance(failed_resources=("D1", "D4", "S2")),
+                 name="S4_多资源失效_部分恢复"),
     )

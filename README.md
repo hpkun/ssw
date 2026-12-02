@@ -13,12 +13,14 @@
 | `src/ssw/simulation.py` | 扰动、决策和配置生效的离散事件仿真 |
 | `src/ssw/metrics.py` | 单场景与多场景指标 |
 | `src/ssw/scenarios.py` | 第一阶段案例与固定三任务场景集 |
+| `src/ssw/reporting.py` | 独立运行、审计日志及 JSON/CSV 导出 |
+| `src/ssw/plotting.py` | 可选的无界面阶跃图与汇总图 |
 | `examples/` | 第一阶段及多场景演示 |
 | `tests/` | pytest 自动化测试 |
 
 ## 环境与运行
 
-需要 Python 3.10 及以上版本、pytest。本工作区已有 `ssw` Conda 环境。若需从零创建，可运行 `conda env create -f environment.yml`。
+需要 Python 3.10 及以上版本、pytest。绘图需要 matplotlib；缺失时仍可导出数据文件，并在返回结果中记录警告。本工作区已有 `ssw` Conda 环境。若需从零创建，可运行 `conda env create -f environment.yml`。
 
 在项目根目录的 PowerShell 中运行：
 
@@ -29,6 +31,10 @@ conda run --no-capture-output -n ssw python -m pytest -v
 ```
 
 也可以安装为包：`conda run --no-capture-output -n ssw python -m pip install -e .`。示例脚本无需安装包。
+
+两个演示脚本默认把结果保存到 `outputs/<时间戳>_<实验名>/` 并生成图。可使用 `--output-dir 路径` 指定结果根目录、`--no-plot` 仅保存数据、`--no-save` 仅在终端显示。`outputs/` 已列入 `.gitignore`，同秒重复运行会使用 `_01` 等后缀，不覆盖旧结果。
+
+每个实验目录包含 `run_meta.json`、`run.log`、`summary.json`、`scenario_metrics.csv`、`timelines.csv`、`assignments_diff.csv`；启用绘图时另有 `figures/`。CSV 使用 UTF-8 BOM 便于 Windows Excel 打开，时间序列文件会在观察终点附加封口点。绘图仅在外层调用时导入 matplotlib；仿真与指标函数仍是无文件副作用的纯计算。
 
 ## 固定案例与评价定义
 
