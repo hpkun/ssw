@@ -10,6 +10,7 @@ if TYPE_CHECKING:
     from .metrics import MultiScenarioSummary
     from .reporting import ScenarioRecord
     from .simulation import SimulationResult
+    from .indicators import IndicatorReport
 
 
 def _new_figure(width: float, height: float) -> "Figure":
@@ -171,3 +172,62 @@ def render_figures(
         paths.extend(_save_figure(_potential_figure(summary), directory,
                                   "fig3_potential_vs_actual", formats))
     return tuple(paths)
+
+
+def _grouped_metrics(axis, reports: dict[str, "IndicatorReport"],
+                     fields: tuple[str, ...], labels: tuple[str, ...], title: str) -> None:
+    names = tuple(reports)
+    width = 0.78 / len(names)
+    palette = ("#b34a3c", "#1768ac", "#16805d", "#d99530", "#7b4b9a")
+    for pidx, name in enumerate(names):
+        labeled = False
+        for midx, field in enumerate(fields):
+            x = midx - 0.39 + width * (pidx + 0.5)
+            value = getattr(reports[name], field)
+            if value is None:
+                axis.text(x, 0.02, "N/A", ha="center", va="bottom",
+                          rotation=90, fontsize=8, color="#555555")
+            else:
+                axis.bar(x, value, width=width * 0.9, color=palette[pidx % len(palette)],
+                         label=name if not labeled else None)
+                labeled = True
+    axis.set_xticks(range(len(labels)), labels)
+    axis.set(xlim=(-0.5, len(labels) - 0.5), ylim=(0, 1.08),
+             ylabel="比例 / 无量纲数值", title=title)
+    axis.grid(axis="y", alpha=0.25)
+    axis.legend(loc="upper right", fontsize=8)
+
+
+def render_policy_comparison_figures(
+    reports: dict[str, "IndicatorReport"], output_dir: Path,
+    formats: tuple[str, ...],
+) -> tuple[Path, ...]:
+    """按同量纲分组绘制策略指标；秒和毫秒只列于图注。"""
+    figure4 = _new_figure(12, 5.8)
+    _grouped_metrics(
+        figure4.subplots(), reports,
+        ("p_act", "p_eff", "mean_affected_recovery",
+         "proven_feasible_realization_rate", "mean_r_rec", "mean_delta_r"),
+        ("B1 P_act", "B2 P_eff", "B3 ρ_aff", "B4 η_feas", "C1 R_rec", "C2 ΔR"),
+        "策略恢复与韧性表现")
+    figure5 = _new_figure(15, 6.6)
+    left, right = figure5.subplots(1, 2)
+    _grouped_metrics(left, reports,
+                     ("mean_delta_r", "resilience_loss_recovery_ratio"),
+                     ("C2 ΔR", "C3 γ_R"), "恢复收益")
+    _grouped_metrics(right, reports,
+                     ("mean_binding_churn", "mean_healthy_preservation",
+                      "mean_post_max_utilization", "mean_post_capacity_margin"),
+                     ("D1 C_churn", "D2 S_keep", "D3 U_max", "D4 M_rem"),
+                     "重构代价与期末资源状态")
+    def fmt(value: float | None) -> str:
+        return "N/A" if value is None else f"{value:.3f}"
+    timing = " | ".join(
+        f"{name}: C4={fmt(report.mean_reconfig_time)} s, "
+        f"D5={fmt(report.mean_policy_compute_ms)} ms"
+        for name, report in reports.items())
+    figure5.suptitle("时间指标独立列示 — " + timing, fontsize=10)
+    directory = output_dir / "figures"
+    directory.mkdir()
+    return (_save_figure(figure4, directory, "fig4_policy_comparison", formats)
+            + _save_figure(figure5, directory, "fig5_gain_vs_cost", formats))

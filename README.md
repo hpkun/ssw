@@ -1,6 +1,6 @@
 # 分布式功能网络动态重构评估原型
 
-本项目是小规模动态重构能力评价原型。网络由装备节点、S（感知）/D（决策）/A（执行）功能资源、有向连接和固定的 S→D→A 任务构成。第一阶段单资源失效案例仍可运行；第二阶段增加三类独立扰动、部分任务恢复、重构时限和多场景统计。
+本项目是小规模动态重构能力评价原型。网络由装备节点、S（感知）/D（决策）/A（执行）功能资源、有向连接和固定的 S→D→A 任务构成。第二阶段增加多场景统计；阶段 3A 增加 20 项指标、有限单步腾挪策略和三策略对照。
 
 ## 结构
 
@@ -9,9 +9,10 @@
 | `src/ssw/models.py` | 不可变的网络、资源、任务、配置与扰动模型 |
 | `src/ssw/validation.py` | 统一配置合法性检查，区分部分配置一致性与完整有效性 |
 | `src/ssw/feasibility.py` | 小规模回溯搜索，返回 FEASIBLE/INFEASIBLE/UNKNOWN |
-| `src/ssw/policies.py` | 不重构及确定性的 First Fit 参考机制 |
+| `src/ssw/policies.py` | 不重构、First Fit 与有限单步腾挪参考机制 |
 | `src/ssw/simulation.py` | 扰动、决策和配置生效的离散事件仿真 |
 | `src/ssw/metrics.py` | 单场景与多场景指标 |
+| `src/ssw/indicators.py` | 阶段 3A 的 A1～D5 共 20 项指标及外层策略计时 |
 | `src/ssw/scenarios.py` | 第一阶段案例与固定三任务场景集 |
 | `src/ssw/reporting.py` | 独立运行、审计日志及 JSON/CSV 导出 |
 | `src/ssw/plotting.py` | 可选的无界面阶跃图与汇总图 |
@@ -27,14 +28,15 @@
 ```powershell
 conda run --no-capture-output -n ssw python examples/small_demo.py
 conda run --no-capture-output -n ssw python examples/stage2_demo.py
+conda run --no-capture-output -n ssw python examples/stage3a_demo.py
 conda run --no-capture-output -n ssw python -m pytest -v
 ```
 
 也可以安装为包：`conda run --no-capture-output -n ssw python -m pip install -e .`。示例脚本无需安装包。
 
-两个演示脚本默认把结果保存到 `outputs/<时间戳>_<实验名>/` 并生成图。可使用 `--output-dir 路径` 指定结果根目录、`--no-plot` 仅保存数据、`--no-save` 仅在终端显示。`outputs/` 已列入 `.gitignore`，同秒重复运行会使用 `_01` 等后缀，不覆盖旧结果。
+三个演示脚本默认把结果保存到 `outputs/<时间戳>_<实验名>/` 并生成图。可使用 `--output-dir 路径` 指定结果根目录、`--no-plot` 仅保存数据、`--no-save` 仅在终端显示。`outputs/` 已列入 `.gitignore`，同秒重复运行会使用 `_01` 等后缀，不覆盖旧结果。
 
-每个实验目录包含 `run_meta.json`、`run.log`、`summary.json`、`scenario_metrics.csv`、`timelines.csv`、`assignments_diff.csv`；启用绘图时另有 `figures/`。CSV 使用 UTF-8 BOM 便于 Windows Excel 打开，时间序列文件会在观察终点附加封口点。绘图仅在外层调用时导入 matplotlib；仿真与指标函数仍是无文件副作用的纯计算。
+第一、二阶段实验目录包含 `run_meta.json`、`run.log`、`summary.json`、`scenario_metrics.csv`、`timelines.csv`、`assignments_diff.csv`。阶段 3A 对照目录包含 `run_meta.json`、`run.log`、`indicators_20.json`、`indicators_20.csv`、`policy_scenario_metrics.csv`；启用绘图时另有 `figures/fig4_policy_comparison` 与 `fig5_gain_vs_cost` 的 PNG/SVG 文件。CSV 使用 UTF-8 BOM 便于 Windows Excel 打开。绘图仅在外层调用时导入 matplotlib；仿真与指标函数仍无文件副作用。
 
 ## 固定案例与评价定义
 
@@ -52,6 +54,8 @@ F 使用独立回溯搜索，按可用资源和启用有向连接枚举候选，
 
 ## 当前边界
 
-仅支持单次仿真内一波扰动、固定 S→D→A 任务与预设决策/转换耗时。First Fit 是确定性参考机制，无法保证找到所有客观可行的联合重排。精确回溯仅用于小网络，预算可限制搜索。尚未实现 20 项完整指标、500 节点实验、蒙特卡洛、复杂优化、三维可视化、飞行运动学、真实通信协议、弹药消耗或体系结构自动优化。
+阶段 3A 的固定六场景共用 12 节点、15 资源、4 任务网络。`PrioritySwapReconfiguration` 按任务权重修复，必要时最多腾挪指定数量的健康任务；它和 First Fit 都不保证找到所有客观可行的方案。`stage3a_demo.py` 输出 A1～D5 指标、逐场景追溯 CSV 和同量纲对比图。A1 另报上界及未知率；不适用值为 JSON `null`、CSV 空单元格。C4 仅统计时限内有效恢复，须与 B1/B2 联读；D2 仅衡量配置是否保持。D5 是外层计时代理的实际运行耗时，跨运行不保证逐位相同。
+
+仅支持单次仿真内一波扰动、固定 S→D→A 任务与预设决策/转换耗时。精确回溯仅用于小网络，预算可限制搜索。尚未实现 500 节点实验、蒙特卡洛、复杂优化、三维可视化、飞行运动学、真实通信协议、弹药消耗或体系结构自动优化。
 
 后续可加入多时刻扰动与节点恢复、更多任务约束及规模扩展；这些均不属于当前实现。

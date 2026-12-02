@@ -11,6 +11,8 @@ from pathlib import Path
 from statistics import fmean
 from typing import Iterable
 
+from .indicators import (INDICATOR_SPECS, IndicatorReport,
+                         _evaluate_indicators_impl, _prepare_shared_scenarios)
 from .feasibility import FeasibilityResult, FeasibilityStatus, find_feasible_configuration
 from .metrics import (Comparison, MultiScenarioSummary, actual_reconfiguration_result,
                       affected_recovery_ratio, compare_runs, reconfiguration_time)
@@ -407,3 +409,111 @@ def run_and_save_batch(
     return _save(records, summary, output_root=output_root, run_name=run_name,
                  mode="batch", policy=policy, feasibility_budget=feasibility_budget,
                  plot=plot, formats=formats, max_timeline_plots=max_timeline_plots)
+
+
+@dataclass(frozen=True)
+class SavedComparison:
+    output_dir: Path
+    policy_names: tuple[str, ...]
+    reports: dict[str, IndicatorReport]
+    files: dict[str, Path]
+    figures: tuple[Path, ...]
+    warnings: tuple[str, ...]
+
+
+def _comparison_log(reports: dict[str, IndicatorReport], scenarios: tuple[Scenario, ...],
+                    *, created_at: str, run_name: str) -> str:
+    lines = ["SSW 阶段 3A 多策略指标对照", f"创建时间: {created_at}",
+             f"实验名称: {run_name}", f"场景数: {len(scenarios)}",
+             "场景: " + ", ".join(s.name for s in scenarios),
+             "C4 为有效恢复条件平均耗时，须与 B1/B2 联读；D2 仅衡量配置保持。"]
+    for spec in INDICATOR_SPECS:
+        values = []
+        for name, report in reports.items():
+            value = getattr(report, spec.field_name)
+            values.append(f"{name}={'N/A' if value is None else f'{value:.6f}'}")
+        lines.append(f"{spec.code} {spec.l2_name} ({spec.symbol}, {spec.direction}): " + " | ".join(values))
+    lines.append("潜在可行率附报: " + " | ".join(
+        f"{name}: 上界={r.p_pot_upper:.6f}, 未知率={r.p_unk:.6f}"
+        for name, r in reports.items()))
+    lines.append("关键差异: " + " | ".join(
+        f"{name}: 完整恢复={r.p_act:.3f}, 受扰恢复={r.mean_affected_recovery:.3f}, "
+        f"净韧性增益={r.mean_delta_r:.3f}, 超时率={r.overtime_recovery_rate:.3f}"
+        for name, r in reports.items()))
+    return "\n".join(lines) + "\n"
+
+
+def run_and_save_policy_comparison(
+    scenarios: Iterable[Scenario],
+    policies: Iterable[ReconfigurationPolicy] | dict[str, ReconfigurationPolicy], *,
+    output_root: str | Path = "outputs", run_name: str = "stage3a_compare",
+    feasibility_budget: int = 100_000, plot: bool = True,
+    formats: tuple[str, ...] = ("png", "svg"),
+) -> SavedComparison:
+    """先评估全部策略，成功后输出 20 项指标及逐场景追溯数据。"""
+    formats = tuple(formats)
+    _validate_options(feasibility_budget, formats, 1)
+    scenarios = tuple(scenarios)
+    if not scenarios:
+        raise ValueError("scenarios must not be empty")
+    pairs = tuple(policies.items()) if isinstance(policies, dict) else tuple(
+        (type(policy).__name__, policy) for policy in policies)
+    if not pairs or any(not isinstance(name, str) or not name or policy is None
+                        for name, policy in pairs):
+        raise ValueError("policies must contain named policy instances")
+    names = tuple(name for name, _ in pairs)
+    if len(set(names)) != len(names):
+        raise ValueError("policy names must be unique")
+    shared = _prepare_shared_scenarios(scenarios, feasibility_budget)
+    reports = {name: _evaluate_indicators_impl(scenarios, policy, feasibility_budget,
+                                               shared)
+               for name, policy in pairs}
+    now = datetime.now().astimezone()
+    output_dir = _create_run_dir(output_root, run_name, now.strftime("%Y%m%d_%H%M%S"))
+    warnings: list[str] = []
+    figures: tuple[Path, ...] = ()
+    available = importlib.util.find_spec("matplotlib") is not None
+    if not plot:
+        warnings.append("已跳过绘图（plot=False）。")
+    elif not available:
+        warnings.append("matplotlib 未安装，已跳过绘图；数据文件已保存。")
+    else:
+        from .plotting import render_policy_comparison_figures
+        try:
+            figures = render_policy_comparison_figures(reports, output_dir, formats)
+        except ImportError:
+            available = False
+            warnings.append("matplotlib 无法导入，已跳过绘图；数据文件已保存。")
+    created_at = now.isoformat(timespec="seconds")
+    git_commit, git_dirty = _git_info()
+    meta = {"created_at": created_at, "run_name": run_name, "mode": "comparison",
+            "policy_names": names, "scenario_count": len(scenarios),
+            "feasibility_budget": feasibility_budget, "git_commit": git_commit,
+            "git_dirty": git_dirty, "plot_enabled": plot,
+            "matplotlib_available": available,
+            "figures": [p.relative_to(output_dir).as_posix() for p in figures]}
+    files = {name: output_dir / name for name in (
+        "run_meta.json", "run.log", "indicators_20.json", "indicators_20.csv",
+        "policy_scenario_metrics.csv")}
+    files["run_meta.json"].write_text(json.dumps(meta, ensure_ascii=False, indent=2) + "\n",
+                                      encoding="utf-8")
+    files["run.log"].write_text(_comparison_log(
+        reports, scenarios, created_at=created_at, run_name=run_name), encoding="utf-8")
+    files["indicators_20.json"].write_text(json.dumps(
+        {"reports": {name: asdict(report) for name, report in reports.items()}},
+        ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    columns = ("code", "l1_dimension", "l2_name", "symbol", "direction", "note") + names
+    _write_csv(files["indicators_20.csv"], columns, (
+        {**{key: getattr(spec, key) for key in columns[:6]},
+         "note": (spec.note + "; " + "; ".join(
+             f"{name}: p_pot_upper={report.p_pot_upper:.6f}, p_unk={report.p_unk:.6f}"
+             for name, report in reports.items()) if spec.code == "A1" else spec.note),
+         **{name: getattr(report, spec.field_name) if getattr(report, spec.field_name) is not None
+            else "" for name, report in reports.items()}}
+        for spec in INDICATOR_SPECS))
+    detail_columns = ("policy_name",) + tuple(asdict(next(iter(reports.values())).scenarios[0]))
+    _write_csv(files["policy_scenario_metrics.csv"], detail_columns, (
+        {"policy_name": name, **{key: ("" if value is None else value)
+                                  for key, value in asdict(record).items()}}
+        for name, report in reports.items() for record in report.scenarios))
+    return SavedComparison(output_dir, names, reports, files, figures, tuple(warnings))
