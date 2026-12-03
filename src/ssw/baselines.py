@@ -1,8 +1,10 @@
 """静态图基线、保守比较工具与可手算的固定诊断反例。"""
 
 from dataclasses import dataclass, replace
-from math import isfinite
+from math import hypot, isfinite
 from numbers import Real
+from random import Random
+from statistics import fmean
 from typing import Mapping
 
 from .feasibility import (FeasibilityStatus, check_necessary_conditions,
@@ -11,6 +13,8 @@ from .indicators import evaluate_multi_wave_scenario, evaluate_policies_with_evi
 from .models import Assignment, Disturbance, DisturbanceWave, Link, Network, Node, Resource, Task
 from .policies import FirstFitReconfiguration, NoReconfiguration, PrioritySwapReconfiguration
 from .scenarios import MultiWaveScenario, Scenario, small_scenario, stage3_benchmark_scenarios, stage3b_multi_wave_scenarios
+from .simulation import TransitionDelayModel
+from .validation import validate_configuration
 
 
 def _adjacency(network: Network, *, weak: bool) -> dict[str, set[str]]:
@@ -326,3 +330,489 @@ def run_diagnostic_counterexamples() -> tuple[DiagnosticRow, ...]:
     for scenario in stage3b_multi_wave_scenarios()[1:3]:
         rows.append(_multi_row("D4c-2_" + scenario.name, scenario))
     return tuple(rows)
+
+
+@dataclass(frozen=True)
+class PairedDisturbanceBatch:
+    disturbances: tuple[Disturbance, ...]
+    accepted: int
+    attempts: int
+
+
+@dataclass(frozen=True)
+class PairedAreaJammingBatch:
+    jammed_nodes: tuple[tuple[str, ...], ...]
+    disturbances_by_architecture: dict[str, tuple[Disturbance, ...]]
+    accepted: int
+    attempts: int
+
+
+def _paired_inputs(architectures_data: Mapping[str, tuple[Network, tuple[Assignment, ...]]],
+                   *, coordinates: bool) -> tuple[tuple[str, ...], tuple[str, ...]]:
+    if not architectures_data:
+        raise ValueError("architectures_data must be nonempty")
+    names = tuple(sorted(architectures_data))
+    reference = {node.node_id: node.position for node in architectures_data[names[0]][0].nodes}
+    if coordinates and any(position is None for position in reference.values()):
+        raise ValueError("paired area jamming requires coordinates on every node")
+    for name in names:
+        network, initial = architectures_data[name]
+        current = {node.node_id: node.position for node in network.nodes}
+        if current.keys() != reference.keys():
+            raise ValueError("all architectures must have identical node IDs")
+        if coordinates and current != reference:
+            raise ValueError("all architectures must have identical node coordinates")
+        if not validate_configuration(network, initial).valid:
+            raise ValueError(f"{name} has an invalid initial configuration")
+    return names, tuple(sorted(reference))
+
+
+def _paired_options(intensity: float, replicates: int,
+                    max_attempts: int | None) -> int:
+    if (isinstance(intensity, bool) or not isinstance(intensity, Real)
+            or not isfinite(intensity) or not 0 < intensity <= 1):
+        raise ValueError("intensity must be in (0, 1]")
+    if type(replicates) is not int or replicates < 1:
+        raise ValueError("replicates must be a positive integer")
+    attempts = replicates * 50 if max_attempts is None else max_attempts
+    if type(attempts) is not int or attempts < 1:
+        raise ValueError("max_attempts must be a positive integer")
+    return attempts
+
+
+def _all_affected(architectures_data: Mapping[str, tuple[Network, tuple[Assignment, ...]]],
+                  disturbances: Mapping[str, Disturbance]) -> bool:
+    return all(any(not valid for valid in validate_configuration(
+        network.apply_disturbance(disturbances[name]), initial).task_valid.values())
+        for name, (network, initial) in architectures_data.items())
+
+
+def generate_paired_random_disturbances(
+    architectures_data: Mapping[str, tuple[Network, tuple[Assignment, ...]]], *,
+    intensity: float = .20, replicates: int = 10, seed: int = 42,
+    max_attempts: int | None = None,
+) -> PairedDisturbanceBatch:
+    """同一节点失效集合施加于所有构型；只做整体接纳或整体丢弃。"""
+    names, node_ids = _paired_inputs(architectures_data, coordinates=False)
+    limit = _paired_options(intensity, replicates, max_attempts)
+    if type(seed) is not int:
+        raise ValueError("seed must be an integer")
+    count = max(1, round(len(node_ids) * intensity))
+    rng = Random(seed)
+    accepted = []
+    for attempt in range(1, limit + 1):
+        disturbance = Disturbance(failed_nodes=tuple(rng.sample(node_ids, count)))
+        if _all_affected(architectures_data,
+                         {name: disturbance for name in names}):
+            accepted.append(disturbance)
+            if len(accepted) == replicates:
+                return PairedDisturbanceBatch(tuple(accepted), len(accepted), attempt)
+    raise RuntimeError(f"paired random sampling accepted {len(accepted)}/{replicates} "
+                       f"after {limit} attempts")
+
+
+def generate_paired_area_jamming_disturbances(
+    architectures_data: Mapping[str, tuple[Network, tuple[Assignment, ...]]], *,
+    intensity: float = .20, replicates: int = 10, seed: int = 42,
+    max_attempts: int | None = None,
+) -> PairedAreaJammingBatch:
+    """共享压制中心和物理节点区域；边故障仅由各构型原有边集决定。"""
+    names, node_ids = _paired_inputs(architectures_data, coordinates=True)
+    limit = _paired_options(intensity, replicates, max_attempts)
+    if type(seed) is not int:
+        raise ValueError("seed must be an integer")
+    reference = {node.node_id: node.position
+                 for node in architectures_data[names[0]][0].nodes}
+    count = max(1, round(len(node_ids) * intensity))
+    rng = Random(seed)
+    regions = []
+    by_architecture = {name: [] for name in names}
+    for attempt in range(1, limit + 1):
+        center = reference[rng.choice(node_ids)]
+        region = tuple(sorted(node_ids,
+                              key=lambda node_id: (hypot(reference[node_id][0] - center[0],
+                                                         reference[node_id][1] - center[1]),
+                                                   node_id))[:count])
+        jammed = set(region)
+        disturbances = {name: Disturbance(failed_links=tuple(
+            (link.source, link.target) for link in network.links
+            if link.enabled and (link.source in jammed or link.target in jammed)))
+            for name, (network, _) in architectures_data.items()}
+        if _all_affected(architectures_data, disturbances):
+            regions.append(tuple(sorted(region)))
+            for name in names:
+                by_architecture[name].append(disturbances[name])
+            if len(regions) == replicates:
+                return PairedAreaJammingBatch(
+                    tuple(regions),
+                    {name: tuple(by_architecture[name]) for name in names},
+                    len(regions), attempt)
+    raise RuntimeError(f"paired area sampling accepted {len(regions)}/{replicates} "
+                       f"after {limit} attempts")
+
+
+@dataclass(frozen=True)
+class BatchComparisonRow:
+    group: str
+    condition: str
+    architecture: str
+    policy: str
+    n: int
+    accepted: int | None
+    attempts: int | None
+    unique_disturbances: int | None
+    m1a: float | None
+    m1b: float | None
+    m2_low: float
+    m2_upper: float
+    p_unk: float
+    m3: float
+    m4: float
+    p_act: float | None
+    b4_low: float | None
+    b4_upper: float | None
+    delta_r: float
+    p_eff: float | None
+    p_late: float | None
+    t_rec: float | None
+    churn: float | None
+    keep: float | None
+    u_max: float | None
+    min_q: float | None
+    cancelled: float | None
+    s_persist: float | None
+    n_churn: int
+    n_keep: int
+    snapshot_scope: str
+
+
+@dataclass(frozen=True)
+class MetricOrder:
+    condition: str
+    policy: str
+    metric: str
+    ranking: MetricRanking
+
+
+@dataclass(frozen=True)
+class IntervalOrder:
+    condition: str
+    policy: str
+    architecture_a: str
+    architecture_b: str
+    relation: str
+
+
+@dataclass(frozen=True)
+class DominanceOrder:
+    condition: str
+    policy: str
+    architecture_a: str
+    architecture_b: str
+    result: DominanceResult
+
+
+@dataclass(frozen=True)
+class BatchComparisonResult:
+    b1: tuple[BatchComparisonRow, ...]
+    b2: tuple[BatchComparisonRow, ...]
+    b3: tuple[BatchComparisonRow, ...]
+    paired_random: PairedDisturbanceBatch
+    paired_area: PairedAreaJammingBatch
+    rankings: tuple[MetricOrder, ...]
+    interval_orders: tuple[IntervalOrder, ...]
+    dominance_orders: tuple[DominanceOrder, ...]
+
+
+def _mean(values) -> float | None:
+    valid = tuple(value for value in values if value is not None)
+    return fmean(valid) if valid else None
+
+
+def _single_batch_rows(
+    group: str, condition: str, architecture: str,
+    scenarios: tuple[Scenario, ...], policies: tuple,
+    budget: int, *, accepted: int | None = None,
+    attempts: int | None = None, unique_disturbances: int | None = None,
+) -> tuple[BatchComparisonRow, ...]:
+    evaluated = evaluate_policies_with_evidence(
+        scenarios, policies, feasibility_budget=budget)
+    m1a = _mean(lcc_ratio(scenario.network.apply_disturbance(scenario.disturbance),
+                          scenario.network) for scenario in scenarios)
+    m1b = _mean(directed_reachability_ratio(
+        scenario.network.apply_disturbance(scenario.disturbance),
+        scenario.network) for scenario in scenarios)
+    shared = evaluated.shared
+    return tuple(BatchComparisonRow(
+        group, condition, architecture, item.policy_name, len(scenarios),
+        accepted, attempts, unique_disturbances,
+        m1a, m1b, shared.p_pot_low, shared.p_pot_upper, shared.p_unk,
+        item.base_report.mean_final_quality, item.base_report.mean_r_rec,
+        item.base_report.p_act, item.realization_rate_low,
+        item.realization_rate_upper, item.base_report.mean_delta_r,
+        item.base_report.p_eff, item.base_report.overtime_recovery_rate,
+        item.base_report.mean_reconfig_time,
+        item.base_report.mean_binding_churn,
+        item.base_report.mean_healthy_preservation,
+        item.base_report.mean_post_max_utilization,
+        None, None, None,
+        sum(record.binding_churn is not None for record in item.base_report.scenarios),
+        sum(record.healthy_preservation is not None
+            for record in item.base_report.scenarios),
+        "扰动后结构 vs 全观察窗")
+        for item in evaluated.reports)
+
+
+def _attack_scenarios(
+    network: Network, initial: tuple[Assignment, ...], mode: str,
+    intensity: float, replicates: int, seed: int, *,
+    horizon: float = 10.0, max_reconfig_time: float = 3.0,
+    delay_model: TransitionDelayModel | None = None,
+) -> tuple[Scenario, ...]:
+    from .experiments import generate_attack_disturbance
+
+    return tuple(Scenario(
+        network, initial,
+        disturbance=generate_attack_disturbance(
+            network, initial, mode, intensity, Random(seed + index)),
+        horizon=horizon, max_reconfig_time=max_reconfig_time,
+        transition_delay_model=delay_model,
+        name=f"{mode}_{intensity:g}_{index + 1}")
+        for index in range(replicates))
+
+
+def _hub_unique(network: Network, initial: tuple[Assignment, ...],
+                intensity: float, seed: int) -> int:
+    from .experiments import generate_attack_disturbance
+
+    return len({generate_attack_disturbance(network, initial, "hub", intensity,
+                                            Random(seed + index))
+                for index in range(10)})
+
+
+def run_b1_strategy_disturbance_comparison(
+    *, replicates: int = 10, feasibility_budget: int = 2000,
+    seed: int = 42,
+) -> tuple[BatchComparisonRow, ...]:
+    """B1：三策略、四类攻击；hub 用一份确定性压测并公开 10 种子的去重数。"""
+    from .scaling import generate_heterogeneous_network
+
+    network, initial = generate_heterogeneous_network(100, seed=seed)
+    policies = (NoReconfiguration(), FirstFitReconfiguration(),
+                PrioritySwapReconfiguration())
+    rows = []
+    for mode_index, mode in enumerate(("random", "hub", "function_D", "area_jamming")):
+        count = 1 if mode == "hub" else replicates
+        scenarios = _attack_scenarios(network, initial, mode, .20, count,
+                                      seed + 100_000 * mode_index)
+        rows.extend(_single_batch_rows(
+            "B1", mode, "heterogeneous", scenarios, policies,
+            feasibility_budget,
+            unique_disturbances=(_hub_unique(network, initial, .20, seed)
+                                 if mode == "hub" else None)))
+    return tuple(rows)
+
+
+def run_b2_delay_boundary_comparison(
+    *, replicates: int = 10, feasibility_budget: int = 2000,
+    seed: int = 42,
+) -> tuple[BatchComparisonRow, ...]:
+    """B2：固定扰动样本，仅改变切换模型的每槽位代价。"""
+    from .scaling import generate_heterogeneous_network
+
+    network, initial = generate_heterogeneous_network(100, seed=seed)
+    policies = (FirstFitReconfiguration(), PrioritySwapReconfiguration())
+    rows = []
+    for mode_index, (mode, intensity) in enumerate((('function_D', .20), ('random', .15))):
+        original = _attack_scenarios(
+            network, initial, mode, intensity, replicates,
+            seed + 200_000 * mode_index, horizon=15.0, max_reconfig_time=4.0)
+        for per_slot in (.00, .05, .15, .30):
+            model = TransitionDelayModel(1.0, per_slot, .02)
+            scenarios = tuple(replace(scenario, transition_delay_model=model)
+                              for scenario in original)
+            rows.extend(_single_batch_rows(
+                "B2", f"{mode}_{intensity:.2f}_slot{per_slot:.2f}",
+                "heterogeneous", scenarios, policies, feasibility_budget))
+    return tuple(rows)
+
+
+def _multi_batch_rows(
+    architecture: str, network: Network, initial: tuple[Assignment, ...],
+    replicates: int, budget: int, seed: int,
+) -> tuple[BatchComparisonRow, ...]:
+    from .experiments import generate_attack_disturbance
+
+    policies = (FirstFitReconfiguration(), PrioritySwapReconfiguration())
+    measurements: dict[str, list] = {type(policy).__name__: [] for policy in policies}
+    static: list[tuple[float | None, float | None, FeasibilityStatus]] = []
+    for index in range(replicates):
+        attacks = tuple(generate_attack_disturbance(
+            network, initial, mode, .08,
+            Random(seed + 300_000 + 10_000 * index + wave_index))
+            for wave_index, mode in enumerate(("random", "hub", "area_jamming")))
+        scenario = MultiWaveScenario(
+            network, initial,
+            tuple(DisturbanceWave(time, attack)
+                  for time, attack in zip((0., 4., 8.), attacks)),
+            horizon=12., max_reconfig_time=3.,
+            name=f"{architecture}_multi_{index + 1}")
+        measured = tuple(evaluate_multi_wave_scenario(
+            scenario, policy, feasibility_budget=budget) for policy in policies)
+        snapshots = tuple(item.reconfig_result.final_network for item in measured)
+        if snapshots[0] != snapshots[1]:
+            raise AssertionError("policies must share the final cumulative network")
+        snapshot = snapshots[0]
+        nc = check_necessary_conditions(snapshot)
+        search = find_feasible_configuration(snapshot, initial, budget)
+        evidence = fuse_feasibility_evidence(
+            snapshot, search,
+            (item.reconfig_result.final_assignments for item in measured),
+            nc_result=nc)
+        static.append((lcc_ratio(snapshot, network),
+                       directed_reachability_ratio(snapshot, network),
+                       evidence.status))
+        for item in measured:
+            measurements[item.policy_name].append(item)
+    f = sum(status == FeasibilityStatus.FEASIBLE for _, _, status in static)
+    u = sum(status == FeasibilityStatus.UNKNOWN for _, _, status in static)
+    return tuple(BatchComparisonRow(
+        "B3b", "multi_wave", architecture, name, replicates,
+        None, None, None,
+        _mean(item[0] for item in static), _mean(item[1] for item in static),
+        f / replicates, (f + u) / replicates, u / replicates,
+        fmean(item.final_quality for item in values),
+        fmean(item.r_rec for item in values),
+        None, None, None,
+        fmean(item.delta_r for item in values),
+        None, None, None, None, None, None,
+        fmean(item.min_quality for item in values),
+        fmean(item.cancelled_plan_count for item in values),
+        _mean(item.reconfig_persistence_ratio for item in values),
+        0, 0, "最后一波累计结构快照 vs 全观察窗")
+        for name, values in measurements.items())
+
+
+_ORDER_METRICS = {
+    "M1a": ("m1a", True), "M1b": ("m1b", True),
+    "M3": ("m3", True), "M4": ("m4", True),
+    "delta_r": ("delta_r", True), "P_act": ("p_act", True),
+    "C_churn": ("churn", False), "S_keep": ("keep", True),
+    "U_max": ("u_max", False), "min_Q": ("min_q", True),
+}
+
+
+def _architecture_orders(rows: tuple[BatchComparisonRow, ...]) -> tuple[
+    tuple[MetricOrder, ...], tuple[IntervalOrder, ...], tuple[DominanceOrder, ...]]:
+    from itertools import combinations
+
+    names = ("concentrated", "dispersed", "cross_linked")
+    rankings = []
+    intervals = []
+    dominances = []
+    conditions = tuple(dict.fromkeys(row.condition for row in rows))
+    for condition in conditions:
+        for policy in ("FirstFitReconfiguration", "PrioritySwapReconfiguration"):
+            selected = {row.architecture: row for row in rows
+                        if row.condition == condition and row.policy == policy}
+            if set(selected) != set(names):
+                raise AssertionError("every architecture must be evaluated for each condition")
+            for metric, (field, higher) in _ORDER_METRICS.items():
+                if metric == "min_Q" and condition != "multi_wave":
+                    continue
+                rankings.append(MetricOrder(
+                    condition, policy, metric,
+                    rank_by_metric({name: getattr(selected[name], field) for name in names},
+                                   higher_is_better=higher)))
+            for left, right in combinations(names, 2):
+                a, b = selected[left], selected[right]
+                intervals.append(IntervalOrder(
+                    condition, policy, left, right,
+                    compare_intervals(a.m2_low, a.m2_upper,
+                                      b.m2_low, b.m2_upper)))
+                directions = {"p_act": "higher", "m4": "higher",
+                              "churn": "lower", "keep": "higher"}
+                def counts(row: BatchComparisonRow) -> dict[str, int]:
+                    return {"p_act": row.n, "m4": row.n,
+                            "churn": row.n_churn, "keep": row.n_keep}
+                dominances.append(DominanceOrder(
+                    condition, policy, left, right,
+                    compare_multidim_dominance(
+                        {key: getattr(a, key) for key in directions},
+                        {key: getattr(b, key) for key in directions},
+                        directions, sample_counts_a=counts(a),
+                        sample_counts_b=counts(b), require_equal_counts=True)))
+    return tuple(rankings), tuple(intervals), tuple(dominances)
+
+
+def run_b3_architecture_comparison(
+    *, replicates: int = 10, feasibility_budget: int = 2000,
+    seed: int = 42,
+) -> tuple[tuple[BatchComparisonRow, ...], PairedDisturbanceBatch,
+           PairedAreaJammingBatch, tuple[MetricOrder, ...],
+           tuple[IntervalOrder, ...], tuple[DominanceOrder, ...]]:
+    """B3a 条件配对与 B3b 同规则适应性，逐指标排序且保留不可比结论。"""
+    from .architectures import generate_architecture_network, verify_equal_budget
+
+    names = ("concentrated", "dispersed", "cross_linked")
+    generated = {name: generate_architecture_network(name, 100, seed=seed)
+                 for name in names}
+    verify_equal_budget({name: pair[0] for name, pair in generated.items()})
+    paired_random = generate_paired_random_disturbances(
+        generated, replicates=replicates, seed=seed)
+    paired_area = generate_paired_area_jamming_disturbances(
+        generated, replicates=replicates, seed=seed)
+    policies = (FirstFitReconfiguration(), PrioritySwapReconfiguration())
+    rows = []
+    for name, (network, initial) in generated.items():
+        for condition, disturbances, accepted, attempts in (
+            ("paired_random", paired_random.disturbances,
+             paired_random.accepted, paired_random.attempts),
+            ("paired_area_jamming",
+             paired_area.disturbances_by_architecture[name],
+             paired_area.accepted, paired_area.attempts),
+        ):
+            scenarios = tuple(Scenario(
+                network, initial, disturbance=disturbance,
+                max_reconfig_time=3., name=f"{name}_{condition}_{index + 1}")
+                for index, disturbance in enumerate(disturbances))
+            rows.extend(_single_batch_rows(
+                "B3a", condition, name, scenarios, policies,
+                feasibility_budget, accepted=accepted, attempts=attempts))
+        hub = _attack_scenarios(network, initial, "hub", .20, 1, seed)
+        rows.extend(_single_batch_rows(
+            "B3b", "hub", name, hub, policies, feasibility_budget,
+            unique_disturbances=_hub_unique(network, initial, .20, seed)))
+        function_d = _attack_scenarios(network, initial, "function_D", .20,
+                                       replicates, seed + 200_000)
+        rows.extend(_single_batch_rows(
+            "B3b", "function_D", name, function_d, policies,
+            feasibility_budget))
+        rows.extend(_multi_batch_rows(name, network, initial,
+                                      replicates, feasibility_budget, seed))
+    rows = tuple(rows)
+    rankings, intervals, dominances = _architecture_orders(rows)
+    return rows, paired_random, paired_area, rankings, intervals, dominances
+
+
+def run_stage5_baseline_batch_comparison(
+    *, replicates: int = 10, feasibility_budget: int = 2000,
+    seed: int = 42,
+) -> BatchComparisonResult:
+    """统一运行 B1/B2/B3，不写文件、不绘图。"""
+    if type(replicates) is not int or replicates < 1:
+        raise ValueError("replicates must be a positive integer")
+    if type(feasibility_budget) is not int or feasibility_budget < 0:
+        raise ValueError("feasibility_budget must be a nonnegative integer")
+    if type(seed) is not int:
+        raise ValueError("seed must be an integer")
+    b1 = run_b1_strategy_disturbance_comparison(
+        replicates=replicates, feasibility_budget=feasibility_budget, seed=seed)
+    b2 = run_b2_delay_boundary_comparison(
+        replicates=replicates, feasibility_budget=feasibility_budget, seed=seed)
+    b3, paired_random, paired_area, rankings, intervals, dominances = (
+        run_b3_architecture_comparison(
+            replicates=replicates, feasibility_budget=feasibility_budget,
+            seed=seed))
+    return BatchComparisonResult(b1, b2, b3, paired_random, paired_area,
+                                 rankings, intervals, dominances)

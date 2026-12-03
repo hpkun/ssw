@@ -41,6 +41,7 @@ conda run --no-capture-output -n ssw python examples/stage4_exp3_demo.py
 conda run --no-capture-output -n ssw python examples/stage4_exp4_5_demo.py
 conda run --no-capture-output -n ssw python examples/stage5_feasibility_check.py
 conda run --no-capture-output -n ssw python examples/stage5_baseline_check_1bi.py
+conda run --no-capture-output -n ssw python examples/stage5_baseline_check_1bii.py
 conda run --no-capture-output -n ssw python -m pytest -v
 ```
 
@@ -121,3 +122,14 @@ conda run --no-capture-output -n ssw python examples/stage5_baseline_check_1bi.p
 ```
 
 该脚本只打印 D1–D4c 固定反例，不写盘。D4c 多波反例的 M1a/M1b/M2 取最后一波后的累计网络快照，M3/M4 和跨波过程量取完整观察窗。D4b 的两个内部确定性策略仅服务于诊断，不作为新正式重构算法。此步未进行 100 节点批量对照、报告导出或绘图。
+
+## 评价方法强化第 1B-II 步
+
+`stage5_baseline_check_1bii.py` 在 100 节点参数化网络上打印 B1 三策略与攻击层级、B2 每槽位切换时延跨界、B3a 三构型条件配对扰动、B3b 同攻击规则适应性，以及逐指标排序、M2 区间比较和四维 Pareto 支配结果。默认重复 10 次、可行性预算 2000、种子 42；可通过 `--replicates`、`--budget`、`--seed` 调整，不写文件。
+
+```powershell
+conda run --no-capture-output -n ssw python examples/stage5_baseline_check_1bii.py
+conda run --no-capture-output -n ssw python examples/stage5_baseline_check_1bii.py --replicates 2 --budget 200 --seed 42
+```
+
+B3a 的节点失效集合或物理压制区在三构型间严格共享；只有全部构型均受扰的样本才整体接纳，输出接纳数与尝试数。B3b 的枢纽攻击每构型只作一次指定种子的压力测试，并报告 10 个种子产生的不重复扰动数。单波 M2/B4 全部使用跨策略冻结融合证据；多波 M1a/M1b/M2 取最后一波累计网络快照，其余过程量取完整观察窗。`C_churn`、`S_keep` 同时报告有效样本数，缺值不补 0；四维支配只在样本可比时判断，不捏造单一总体排名。本步未增加报告导出、绘图或第三方依赖。
