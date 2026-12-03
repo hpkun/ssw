@@ -157,3 +157,16 @@ conda run --no-capture-output -n ssw python -m pytest -v
 ```
 
 脚本只打印四张 Markdown 表，不写盘。30/100/500 节点固定出度仅使**启用边数**线性增长；物理候选边数、边长和跨编组比例随节点密度变化。本步只实现空间网络和通信断联场景层，尚无任务空间覆盖约束、自动设计闭环、报告导出或绘图。
+
+## 路径 A 第 A-2b 步：任务空间覆盖与配对消融
+
+`Task.target_position` 和 `Resource.effective_range` 是可选字段；旧任务无目标坐标时沿用原有配置判据。空间任务的 S/A 槽位统一通过 `coverage_violation_reason` 的闭边界距离判据，D 槽位无需作用半径。合法性校验、拓扑索引、回溯搜索、NC2 必要条件、A4/A5 与原有两种策略共用该判据；搜索预算不足仍返回 `UNKNOWN`。
+
+`generate_air_combat_mission_network` 在 A-2a 同一节点与连接上设置三类参数化任务剖面和 S/A 作用半径。`make_coverage_off_twin` 只清除任务目标坐标，可用于严格配对的 Coverage OFF/ON 消融。`compute_spatial_candidate_selectivity` 按 D 节点乘法计数候选链，报告空间过滤率 φ。新增独立 `SpatialNearestReconfiguration` 在检查预算内按参数化切换时延选方案，保留健康任务配置；它不保证找到全局最优重构。
+
+```powershell
+conda run --no-capture-output -n ssw python examples/stage5_a2b_check.py
+conda run --no-capture-output -n ssw python -m pytest -v
+```
+
+脚本只打印三张 Markdown 表，不写盘。策略完整恢复率 `P_act` 仍受时限和**所有任务**同时有效的要求约束；部分任务及时恢复可反映在 `P_eff`、任务剖面恢复率和全过程韧性中。空间半径、任务位置与时延系数均为参数化假设，尚非真实装备数据。本步未加入 A-3 设计闭环、报告导出或绘图。

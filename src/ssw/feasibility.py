@@ -41,6 +41,8 @@ class FeasibilityEvidence:
 
 def check_necessary_conditions(network: Network) -> NecessaryConditionResult:
     """按任务需求阈值检查可参加直接有向 S→D→A 链的容量上界。"""
+    if any(task.target_position is not None for task in network.tasks):
+        return _check_spatial_necessary_conditions(network)
     topology = build_available_topology(network)
     resources = topology.resources
     for threshold in sorted({task.demand for task in network.tasks}):
@@ -68,6 +70,54 @@ def check_necessary_conditions(network: Network) -> NecessaryConditionResult:
                 participating["S"].update(ss)
                 participating["D"].update(ds)
                 participating["A"].update(aa)
+        for kind in ("S", "D", "A"):
+            capacity = sum(((resources[rid].capacity // threshold) * threshold
+                            if equal_demand else resources[rid].capacity)
+                           for rid in participating[kind])
+            if capacity < demand:
+                return NecessaryConditionResult(
+                    False, f"NC2 theta={threshold} function={kind} "
+                           f"available_capacity={capacity} demand={demand}")
+    return NecessaryConditionResult(True)
+
+
+def _check_spatial_necessary_conditions(network: Network) -> NecessaryConditionResult:
+    """空间 NC2-a 局部链与 NC2-b 阈值参与容量；二者均只作必要条件。"""
+    topology = build_available_topology(network)
+    resources = topology.resources
+    per_task: dict[str, dict[str, set[str]]] = {}
+    for task in network.tasks:
+        participating = {kind: set() for kind in ("S", "D", "A")}
+        for d_node, grouped in topology.by_node.items():
+            ds = {rid for rid in grouped["D"]
+                  if resources[rid].capacity >= task.demand}
+            if not ds:
+                continue
+            ss = {rid for s_node in topology.incoming[d_node]
+                  for rid in topology.by_node[s_node]["S"]
+                  if resources[rid].capacity >= task.demand
+                  and topology.covers(rid, task)}
+            aa = {rid for a_node in topology.outgoing[d_node]
+                  for rid in topology.by_node[a_node]["A"]
+                  if resources[rid].capacity >= task.demand
+                  and topology.covers(rid, task)}
+            if ss and aa:
+                participating["S"].update(ss)
+                participating["D"].update(ds)
+                participating["A"].update(aa)
+        if not participating["D"]:
+            return NecessaryConditionResult(
+                False, f"NC2_single_task task={task.task_id} theta={task.demand} "
+                       f"function=chain available_capacity=0 demand={task.demand}")
+        per_task[task.task_id] = participating
+    for threshold in sorted({task.demand for task in network.tasks}):
+        selected = [task for task in network.tasks if task.demand >= threshold]
+        demand = sum(task.demand for task in selected)
+        equal_demand = all(task.demand == threshold for task in selected)
+        participating = {kind: set() for kind in ("S", "D", "A")}
+        for task in selected:
+            for kind in participating:
+                participating[kind].update(per_task[task.task_id][kind])
         for kind in ("S", "D", "A"):
             capacity = sum(((resources[rid].capacity // threshold) * threshold
                             if equal_demand else resources[rid].capacity)
@@ -145,18 +195,23 @@ def find_feasible_configuration(
 
     def candidate_ids(task_id: str) -> Iterator[tuple[str, ...]]:
         """保持原配置优先、其余按 S/D/A ID 排序的确定性顺序。"""
+        task = next(task for task in tasks if task.task_id == task_id)
         preferred = original_by_task.get(task_id)
         preferred_ids = preferred.resource_ids if preferred else None
         if (preferred_ids
                 and all(resource_id in resource_sets[kind] for resource_id, kind in
                         zip(preferred_ids, ("S", "D", "A")))
                 and topology.connected(preferred_ids[0], preferred_ids[1])
-                and topology.connected(preferred_ids[1], preferred_ids[2])):
+                and topology.connected(preferred_ids[1], preferred_ids[2])
+                and topology.covers(preferred_ids[0], task)
+                and topology.covers(preferred_ids[2], task)):
             yield preferred_ids
         for s in resources["S"]:
+            if not topology.covers(s, task):
+                continue
             for d in topology.reachable_d[available[s].node_id]:
                 for a in topology.reachable_a[available[d].node_id]:
-                    if (s, d, a) != preferred_ids:
+                    if (s, d, a) != preferred_ids and topology.covers(a, task):
                         yield s, d, a
 
     examined = 0

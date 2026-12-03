@@ -4,7 +4,7 @@ from collections import Counter, defaultdict
 from dataclasses import dataclass
 from typing import Iterable
 
-from .models import Assignment, Network
+from .models import Assignment, Network, coverage_violation_reason
 
 
 @dataclass(frozen=True)
@@ -47,6 +47,9 @@ def validate_configuration(
                 okay = False
             elif not resource.available or not nodes[resource.node_id].alive:
                 errors.append(f"task {task.task_id}: unavailable resource {resource_id}")
+                okay = False
+            elif (reason := coverage_violation_reason(nodes[resource.node_id], resource, task)) is not None:
+                errors.append(f"task {task.task_id}: resource {resource_id}: {reason}")
                 okay = False
             selected.append(resource)
             if resource is not None:

@@ -173,15 +173,18 @@ def _local_resource_replacement_coverage(network: Network,
     tasks = {task.task_id: task for task in network.tasks}
     covered = 0
     for assignment in initial:
-        demand = tasks[assignment.task_id].demand
+        task = tasks[assignment.task_id]
+        demand = task.demand
         s, d, a = assignment.resource_ids
         s_node, d_node, a_node = (resources[rid].node_id for rid in (s, d, a))
         covered += any(rid != s and resources[rid].capacity >= demand
+                       and topology.covers(rid, task)
                        for rid in _nearby_ids(topology, topology.incoming[d_node], "S"))
         d_nodes = topology.outgoing[s_node] & topology.incoming[a_node]
         covered += any(rid != d and resources[rid].capacity >= demand
                        for rid in _nearby_ids(topology, d_nodes, "D"))
         covered += any(rid != a and resources[rid].capacity >= demand
+                       and topology.covers(rid, task)
                        for rid in _nearby_ids(topology, topology.outgoing[d_node], "A"))
     return covered / (3 * len(network.tasks))
 
@@ -194,7 +197,8 @@ def _task_link_bypass_coverage(network: Network,
     external = 0
     bypassed = 0
     for assignment in initial:
-        demand = tasks[assignment.task_id].demand
+        task = tasks[assignment.task_id]
+        demand = task.demand
         s, d, a = assignment.resource_ids
         for left, right, hop in ((s, d, "SD"), (d, a, "DA")):
             edge = (resources[left].node_id, resources[right].node_id)
@@ -209,11 +213,13 @@ def _task_link_bypass_coverage(network: Network,
                          for rid in _nearby_ids(topology, d_nodes, "D"))
             if hop == "SD":
                 move_end = any(rid != s and resources[rid].capacity >= demand
+                               and topology.covers(rid, task)
                                and topology.connected(rid, d, edge)
                                for rid in _nearby_ids(
                                    topology, topology.incoming[resources[d].node_id], "S"))
             else:
                 move_end = any(rid != a and resources[rid].capacity >= demand
+                               and topology.covers(rid, task)
                                and topology.connected(d, rid, edge)
                                for rid in _nearby_ids(
                                    topology, topology.outgoing[resources[d].node_id], "A"))

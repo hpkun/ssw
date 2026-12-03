@@ -45,6 +45,7 @@ class Resource:
     function_type: FunctionType
     capacity: int = 1
     available: bool = True
+    effective_range: float | None = None
 
     def __post_init__(self) -> None:
         _nonempty(self.resource_id, "resource_id")
@@ -53,6 +54,11 @@ class Resource:
             raise ValueError("function_type must be S, D or A")
         if type(self.capacity) is not int or self.capacity < 1:
             raise ValueError("capacity must be a positive integer")
+        if self.effective_range is not None:
+            value = self.effective_range
+            if isinstance(value, bool) or not isinstance(value, Real) or not isfinite(value) or value <= 0:
+                raise ValueError("effective_range must be a positive finite real number")
+            object.__setattr__(self, "effective_range", float(value))
 
 
 @dataclass(frozen=True)
@@ -72,6 +78,8 @@ class Task:
     required_functions: tuple[str, str, str] = REQUIRED_FUNCTIONS
     demand: int = 1
     weight: float = 1.0
+    target_position: tuple[float, float] | None = None
+    mission_type: str | None = None
 
     def __post_init__(self) -> None:
         _nonempty(self.task_id, "task_id")
@@ -82,6 +90,33 @@ class Task:
             raise ValueError("demand must be a positive integer")
         if isinstance(self.weight, bool) or not isfinite(self.weight) or self.weight <= 0:
             raise ValueError("weight must be finite and positive")
+        if self.target_position is not None:
+            position = self.target_position
+            if (not isinstance(position, (tuple, list)) or len(position) != 2
+                    or any(isinstance(value, bool) or not isinstance(value, Real)
+                           or not isfinite(value) for value in position)):
+                raise ValueError("target_position must contain two finite real coordinates")
+            object.__setattr__(self, "target_position", tuple(float(value) for value in position))
+        if self.mission_type is not None:
+            _nonempty(self.mission_type, "mission_type")
+
+
+def coverage_violation_reason(node: Node, resource: Resource, task: Task) -> str | None:
+    """空间任务 S/A 槽位的唯一闭边界覆盖判据。"""
+    if task.target_position is None or resource.function_type == "D":
+        return None
+    if node.position is None:
+        return "missing host node coordinates"
+    if resource.effective_range is None:
+        return "missing resource effective_range"
+    if hypot(node.position[0] - task.target_position[0],
+             node.position[1] - task.target_position[1]) > resource.effective_range:
+        return "target outside resource effective_range"
+    return None
+
+
+def resource_covers_task(node: Node, resource: Resource, task: Task) -> bool:
+    return coverage_violation_reason(node, resource, task) is None
 
 
 @dataclass(frozen=True)

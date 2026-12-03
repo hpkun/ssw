@@ -1,9 +1,12 @@
 """确定性的运行参考机制。"""
 
 from collections import Counter
+from math import isfinite
+from numbers import Real
+from statistics import fmean
 from typing import Protocol
 
-from .models import Assignment, Network, Resource, Task
+from .models import Assignment, Network, Resource, Task, node_distance
 from .topology import build_available_topology
 from .validation import validate_configuration
 
@@ -70,7 +73,7 @@ class FirstFitReconfiguration:
             s_choices = _ordered(topology.by_type["S"], old_ids[0])
             found = False
             for s in s_choices:
-                if available[s].capacity < task.demand:
+                if available[s].capacity < task.demand or not topology.covers(s, task):
                     continue
                 d_choices = _ordered(topology.reachable_d[available[s].node_id], old_ids[1])
                 for d in d_choices:
@@ -78,6 +81,8 @@ class FirstFitReconfiguration:
                         continue
                     a_choices = _ordered(topology.reachable_a[available[d].node_id], old_ids[2])
                     for a in a_choices:
+                        if not topology.covers(a, task):
+                            continue
                         ids = (s, d, a)
                         if _fits(used, ids, task.demand, available):
                             result[task.task_id] = Assignment(task.task_id, *ids)
@@ -129,7 +134,7 @@ class PrioritySwapReconfiguration:
             old_ids = old.resource_ids if old is not None else (None, None, None)
             s_choices = _ordered(topology.by_type["S"], old_ids[0])
             for s in s_choices:
-                if available[s].capacity < task.demand:
+                if available[s].capacity < task.demand or not topology.covers(s, task):
                     continue
                 d_choices = _ordered(topology.reachable_d[available[s].node_id], old_ids[1])
                 for d in d_choices:
@@ -137,7 +142,7 @@ class PrioritySwapReconfiguration:
                         continue
                     a_choices = _ordered(topology.reachable_a[available[d].node_id], old_ids[2])
                     for a in a_choices:
-                        if available[a].capacity >= task.demand:
+                        if available[a].capacity >= task.demand and topology.covers(a, task):
                             yield Assignment(task_id, s, d, a)
 
         checks = 0
@@ -208,3 +213,107 @@ class PrioritySwapReconfiguration:
         final = validate_configuration(network, planned)
         return (planned if repaired > 0 and planned != tuple(sorted(current, key=lambda a: a.task_id))
                 and final.consistent and all(final.task_valid[tid] for tid in healthy) else None)
+
+
+class SpatialNearestReconfiguration:
+    """保持健康配置，在检查预算内按参数化切换时延选低代价修复。"""
+
+    def __init__(self, per_changed_slot: float = .05,
+                 per_distance_unit: float = .025,
+                 max_candidate_checks: int = 2_000) -> None:
+        for label, value in (("per_changed_slot", per_changed_slot),
+                             ("per_distance_unit", per_distance_unit)):
+            if isinstance(value, bool) or not isinstance(value, Real) or not isfinite(value) or value < 0:
+                raise ValueError(f"{label} must be a finite nonnegative real number")
+        if type(max_candidate_checks) is not int or max_candidate_checks < 1:
+            raise ValueError("max_candidate_checks must be a positive integer")
+        self.per_changed_slot = float(per_changed_slot)
+        self.per_distance_unit = float(per_distance_unit)
+        self.max_candidate_checks = max_candidate_checks
+
+    def plan(self, network: Network,
+             current: tuple[Assignment, ...]) -> tuple[Assignment, ...] | None:
+        tasks = {task.task_id: task for task in network.tasks}
+        ids = [assignment.task_id for assignment in current]
+        if len(ids) != len(set(ids)) or set(ids) - set(tasks):
+            return None
+        before = validate_configuration(network, current)
+        if before.valid:
+            return None
+        original = {assignment.task_id: assignment for assignment in current}
+        healthy = {task_id for task_id, valid in before.task_valid.items() if valid}
+        result = {task_id: original[task_id] for task_id in healthy}
+        affected = sorted((task for task in network.tasks if task.task_id not in healthy),
+                          key=lambda task: (-task.weight, task.task_id))
+        topology = build_available_topology(network)
+        available = topology.resources
+        all_resources = {resource.resource_id: resource for resource in network.resources}
+        nodes = {node.node_id: node for node in network.nodes}
+        used = _usage(result, tasks)
+        checks = 0
+        repaired = 0
+
+        for task in affected:
+            if checks >= self.max_candidate_checks:
+                break
+            old = original.get(task.task_id)
+            old_ids = old.resource_ids if old is not None else (None, None, None)
+
+            def shift(slot: int, rid: str) -> float:
+                old_id = old_ids[slot]
+                if old_id == rid or old_id not in all_resources:
+                    return 0.0
+                left = nodes[all_resources[old_id].node_id]
+                right = nodes[all_resources[rid].node_id]
+                return node_distance(left, right)
+
+            def order(slot: int, choices) -> list[str]:
+                return sorted((rid for rid in choices
+                               if available[rid].capacity >= task.demand
+                               and (slot == 1 or topology.covers(rid, task))),
+                              key=lambda rid: (rid != old_ids[slot],
+                                               shift(slot, rid), rid))
+
+            def score(chosen: tuple[str, str, str]):
+                changed = [(slot, rid) for slot, rid in enumerate(chosen)
+                           if rid != old_ids[slot]]
+                shifts = [shift(slot, rid) for slot, rid in changed
+                          if old_ids[slot] in all_resources
+                          and nodes[all_resources[old_ids[slot]].node_id].position is not None
+                          and nodes[all_resources[rid].node_id].position is not None]
+                mean_shift = fmean(shifts) if shifts else 0.0
+                cost = (self.per_changed_slot * len(changed)
+                        + self.per_distance_unit * mean_shift)
+                return cost, len(changed), mean_shift, chosen
+
+            best: tuple[str, str, str] | None = None
+            best_score = None
+            a_cache: dict[str, list[str]] = {}
+            for s in order(0, topology.by_type["S"]):
+                if checks >= self.max_candidate_checks:
+                    break
+                for d in order(1, topology.reachable_d[available[s].node_id]):
+                    if checks >= self.max_candidate_checks:
+                        break
+                    if d not in a_cache:
+                        a_cache[d] = order(2, topology.reachable_a[available[d].node_id])
+                    for a in a_cache[d]:
+                        if checks >= self.max_candidate_checks:
+                            break
+                        checks += 1
+                        chosen = (s, d, a)
+                        if not _fits(used, chosen, task.demand, available):
+                            continue
+                        value = score(chosen)
+                        if best_score is None or value < best_score:
+                            best, best_score = chosen, value
+            if best is not None:
+                result[task.task_id] = Assignment(task.task_id, *best)
+                _adjust(used, best, task.demand)
+                repaired += 1
+        planned = tuple(result[task_id] for task_id in sorted(result))
+        final = validate_configuration(network, planned)
+        return (planned if repaired > 0
+                and planned != tuple(sorted(current, key=lambda assignment: assignment.task_id))
+                and final.consistent and all(final.task_valid[task_id] for task_id in healthy)
+                else None)

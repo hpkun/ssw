@@ -7,7 +7,7 @@
 from __future__ import annotations
 
 from collections import Counter
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from math import hypot, isfinite
 from numbers import Real
 from random import Random
@@ -23,6 +23,7 @@ from .models import Assignment, Disturbance, Link, Network, Node, Resource, Task
 from .policies import (FirstFitReconfiguration, NoReconfiguration,
                        PrioritySwapReconfiguration, ReconfigurationPolicy)
 from .scenarios import Scenario
+from .topology import build_available_topology
 from .validation import validate_configuration
 
 
@@ -143,7 +144,7 @@ def _structure_stats(bundle: AirCombatNetworkBundle) -> AirCombatStructureStats:
 
 def generate_air_combat_network(
     num_nodes: int, *, seed: int = 42, edges_per_node: int = 5,
-    comm_radius_scale: float = 1.0,
+    comm_radius_scale: float = 1.0, enable_task_coverage: bool = False,
 ) -> AirCombatNetworkBundle:
     """十节点编组精确构造；启用边始终是发送端物理候选边的子集。"""
     if type(num_nodes) is not int or num_nodes < 20 or num_nodes % 10:
@@ -152,8 +153,11 @@ def generate_air_combat_network(
         raise ValueError("seed must be an integer")
     if type(edges_per_node) is not int or edges_per_node <= 0:
         raise ValueError("edges_per_node must be a positive integer")
+    if type(enable_task_coverage) is not bool:
+        raise ValueError("enable_task_coverage must be bool")
     scale = _positive_real(comm_radius_scale, "comm_radius_scale")
     rng = Random(seed)
+    mission_rng = Random(seed + 900_000)
     groups = num_nodes // 10
     nodes: list[Node] = []
     resources: list[Resource] = []
@@ -172,7 +176,14 @@ def generate_air_combat_network(
             node_groups[node_id] = group
             by_kind: dict[str, list[Resource]] = {kind: [] for kind in ("S", "D", "A")}
             for kind, capacity in template:
-                resource = Resource(f"R{len(resources) + 1:05d}", node_id, kind, capacity)
+                ranges = {"AEW_C2": {"S": 190.0},
+                          "MANNED_MULTI": {"S": 125.0, "A": 120.0},
+                          "UAV_SENSOR": {"S": 60.0},
+                          "UAV_EDGE_C2": {},
+                          "UAV_STRIKE": {"A": 60.0}}
+                effective_range = ranges[role].get(kind) if enable_task_coverage else None
+                resource = Resource(f"R{len(resources) + 1:05d}", node_id,
+                                    kind, capacity, effective_range=effective_range)
                 resources.append(resource)
                 by_kind[kind].append(resource)
             slots.append(by_kind)
@@ -190,7 +201,17 @@ def generate_air_combat_network(
         for local, demand, weight, binding in (
                 (0, 2, 2.0, ((0, "S", 2), (1, "D", 2), (8, "A", 2))),
                 (1, 1, 1.0, ((4, "S", 1), (6, "D", 2), (9, "A", 1)))):
-            task = Task(f"T{len(tasks) + 1:04d}", demand=demand, weight=weight)
+            if enable_task_coverage:
+                mission_type = ("SEAD_TST" if group % 2 == 0 else "DCA_OCA") if local == 0 else "ISR_STRIKE"
+                x_bounds = ((182, 196) if group % 2 == 0 else (175, 190)) if local == 0 else (178, 195)
+                target = (mission_rng.uniform(*x_bounds),
+                          min(200.0, max(0.0, (group + .5) * 200.0 / groups
+                                         + mission_rng.uniform(-6.0, 6.0))))
+                weight = 3.0 if local == 0 and group % 2 == 0 else weight
+            else:
+                mission_type, target = None, None
+            task = Task(f"T{len(tasks) + 1:04d}", demand=demand, weight=weight,
+                        target_position=target, mission_type=mission_type)
             selected = [next(r for r in slots[base + index][kind] if r.capacity == capacity)
                         for index, kind, capacity in binding]
             tasks.append(task)
@@ -296,8 +317,91 @@ def verify_air_combat_invariants(bundle: AirCombatNetworkBundle) -> None:
         raise ValueError("functional capacity template mismatch")
     if not validate_configuration(network, bundle.initial_assignments).valid:
         raise ValueError("initial assignments violate joint configuration")
+    if any(task.target_position is not None for task in network.tasks):
+        if any(resource.effective_range is None if resource.function_type in ("S", "A")
+               else resource.effective_range is not None
+               for resource in network.resources):
+            raise ValueError("mission resources have invalid effective ranges")
+        if any(task.target_position is None or task.mission_type is None
+               or any(not 0 <= coordinate <= 200 for coordinate in task.target_position)
+               for task in network.tasks):
+            raise ValueError("mission tasks need in-area target positions and types")
     if bundle.stats != _structure_stats(bundle):
         raise ValueError("structure statistics mismatch")
+
+
+def generate_air_combat_mission_network(
+    num_nodes: int, *, seed: int = 42, edges_per_node: int = 5,
+    comm_radius_scale: float = 1.0,
+) -> AirCombatNetworkBundle:
+    """带三类空间任务剖面的 A-2a 同构网络便捷入口。"""
+    return generate_air_combat_network(
+        num_nodes, seed=seed, edges_per_node=edges_per_node,
+        comm_radius_scale=comm_radius_scale, enable_task_coverage=True)
+
+
+def make_coverage_off_twin(bundle: AirCombatNetworkBundle) -> AirCombatNetworkBundle:
+    """仅清除任务目标坐标；其余网络与任务字段保持逐项相同。"""
+    network = bundle.network
+    twin = Network(network.nodes, network.resources, network.links,
+                   tuple(replace(task, target_position=None) for task in network.tasks))
+    result = AirCombatNetworkBundle(
+        twin, bundle.initial_assignments, bundle.node_roles, bundle.node_groups,
+        bundle.role_specs, bundle.comm_radius_scale, bundle.edges_per_node,
+        bundle.physical_neighbors, bundle.physical_edge_count, bundle.mandatory_links)
+    verify_air_combat_invariants(result)
+    return result
+
+
+@dataclass(frozen=True)
+class SpatialTaskSelectivity:
+    task_id: str
+    unrestricted_candidates: int
+    covered_candidates: int
+    phi: float | None
+
+
+@dataclass(frozen=True)
+class SpatialSelectivityStats:
+    tasks: tuple[SpatialTaskSelectivity, ...]
+    phi_min: float | None
+    phi_mean: float | None
+    phi_max: float | None
+
+
+def compute_spatial_candidate_selectivity(network: Network) -> SpatialSelectivityStats:
+    """按 D 节点乘法计数局部链，不构造三元组列表，也不施加全局容量。"""
+    topology = build_available_topology(network)
+    resources = topology.resources
+    rows = []
+    for task in network.tasks:
+        unrestricted = covered = 0
+        for d_node, grouped in topology.by_node.items():
+            d_count = sum(resources[rid].capacity >= task.demand for rid in grouped["D"])
+            if not d_count:
+                continue
+            s_ids = (rid for source in topology.incoming[d_node]
+                     for rid in topology.by_node[source]["S"]
+                     if resources[rid].capacity >= task.demand)
+            a_ids = (rid for target in topology.outgoing[d_node]
+                     for rid in topology.by_node[target]["A"]
+                     if resources[rid].capacity >= task.demand)
+            s_total = s_covered = a_total = a_covered = 0
+            for rid in s_ids:
+                s_total += 1
+                s_covered += topology.covers(rid, task)
+            for rid in a_ids:
+                a_total += 1
+                a_covered += topology.covers(rid, task)
+            unrestricted += d_count * s_total * a_total
+            covered += d_count * s_covered * a_covered
+        rows.append(SpatialTaskSelectivity(
+            task.task_id, unrestricted, covered,
+            1 - covered / unrestricted if unrestricted else None))
+    defined = [row.phi for row in rows if row.phi is not None]
+    return SpatialSelectivityStats(tuple(rows), min(defined) if defined else None,
+                                   fmean(defined) if defined else None,
+                                   max(defined) if defined else None)
 
 
 @dataclass(frozen=True)
