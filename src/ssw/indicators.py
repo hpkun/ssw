@@ -6,7 +6,9 @@ from statistics import fmean
 from time import perf_counter
 from typing import Iterable
 
-from .feasibility import FeasibilityResult, FeasibilityStatus, find_feasible_configuration
+from .feasibility import (FeasibilityEvidence, FeasibilityResult, FeasibilityStatus,
+                          NecessaryConditionResult, check_necessary_conditions,
+                          find_feasible_configuration, fuse_feasibility_evidence)
 from .metrics import (actual_reconfiguration_result, affected_recovery_ratio,
                       compare_runs, reconfiguration_time, resilience)
 from .models import Assignment, Network, Resource
@@ -118,11 +120,14 @@ class _TimedPolicy:
     def __init__(self, policy: ReconfigurationPolicy) -> None:
         self.policy = policy
         self.elapsed_ms: list[float] = []
+        self.plans: list[tuple[Assignment, ...] | None] = []
 
     def plan(self, network: Network, current: tuple[Assignment, ...]) -> tuple[Assignment, ...] | None:
         start = perf_counter()
         try:
-            return self.policy.plan(network, current)
+            plan = self.policy.plan(network, current)
+            self.plans.append(tuple(plan) if plan is not None else None)
+            return plan
         finally:
             self.elapsed_ms.append((perf_counter() - start) * 1000.0)
 
@@ -291,6 +296,7 @@ def _evaluate_indicators_impl(
     scenarios: tuple[Scenario, ...], policy: ReconfigurationPolicy,
     feasibility_budget: int,
     shared: tuple[_SharedScenario, ...] | None = None,
+    plan_log: list[tuple[Assignment, ...] | None] | None = None,
 ) -> IndicatorReport:
     entries: list[ScenarioIndicators] = []
     for index, scenario in enumerate(scenarios, 1):
@@ -303,11 +309,15 @@ def _evaluate_indicators_impl(
         if shared is not None and type(policy) is NoReconfiguration:
             rec = shared[index - 1].baseline
             compute_ms = shared[index - 1].baseline_compute_ms
+            if plan_log is not None:
+                plan_log.append(None)
         else:
             timed = _TimedPolicy(policy)
             rec = run_simulation(scenario.network, scenario.initial_assignments,
                                  scenario.disturbance, timed, **_simulation_kwargs(scenario))
             compute_ms = fmean(timed.elapsed_ms) if timed.elapsed_ms else None
+            if plan_log is not None:
+                plan_log.extend(timed.plans)
         no = (shared[index - 1].baseline if shared is not None else
               run_simulation(scenario.network, scenario.initial_assignments,
                              scenario.disturbance, NoReconfiguration(),
@@ -381,6 +391,131 @@ def evaluate_indicators(
     if feasibility_budget < 0:
         raise ValueError("feasibility_budget must be nonnegative")
     return _evaluate_indicators_impl(scenarios, policy, feasibility_budget)
+
+
+@dataclass(frozen=True)
+class SharedFeasibilityStatistics:
+    """同一场景批次内、所有被评策略共用的冻结可行性证据。"""
+
+    evidence: tuple[FeasibilityEvidence, ...]
+    necessary_conditions: tuple[NecessaryConditionResult, ...]
+    raw_search: tuple[FeasibilityResult, ...]
+    p_pot_low: float
+    p_pot_upper: float
+    p_unk: float
+    raw_p_pot_low: float
+    raw_p_pot_upper: float
+    raw_p_unk: float
+    feasible_by_search: int
+    feasible_by_witness_only: int
+    infeasible_by_search: int
+    infeasible_by_nc: int
+    unknown_count: int
+
+
+@dataclass(frozen=True)
+class EvidenceIndicatorReport:
+    """原 20 项指标与本轮新增的、按冻结证据计算的 B4 区间。"""
+
+    base_report: IndicatorReport
+    shared: SharedFeasibilityStatistics
+    realization_rate_low: float | None
+    realization_rate_upper: float | None
+
+    @property
+    def policy_name(self) -> str:
+        return self.base_report.policy_name
+
+    @property
+    def p_pot_low(self) -> float:
+        return self.shared.p_pot_low
+
+    @property
+    def p_pot_upper(self) -> float:
+        return self.shared.p_pot_upper
+
+    @property
+    def p_unk(self) -> float:
+        return self.shared.p_unk
+
+
+@dataclass(frozen=True)
+class EvidenceEvaluationResult:
+    shared: SharedFeasibilityStatistics
+    reports: tuple[EvidenceIndicatorReport, ...]
+
+
+def compare_realization_intervals(
+    a_low: float | None, a_upper: float | None,
+    b_low: float | None, b_upper: float | None,
+) -> str:
+    """仅在两个闭区间严格分离时判定支配；接触或相交均不判优。"""
+    if any(value is None for value in (a_low, a_upper, b_low, b_upper)):
+        return "UNDEFINED"
+    if a_low > b_upper:
+        return "A_DOMINATES"
+    if b_low > a_upper:
+        return "B_DOMINATES"
+    return "INCONCLUSIVE_OVERLAP"
+
+
+def evaluate_policies_with_evidence(
+    scenarios: Iterable[Scenario], policies: Iterable[ReconfigurationPolicy], *,
+    feasibility_budget: int = 100_000,
+) -> EvidenceEvaluationResult:
+    """一次搜索/基线/策略仿真后，跨策略共享同一份冻结证据。"""
+    scenarios = tuple(scenarios)
+    policies = tuple(policies)
+    names = tuple(type(policy).__name__ for policy in policies)
+    if not scenarios:
+        raise ValueError("scenarios must not be empty")
+    if not policies or any(policy is None for policy in policies) or len(set(names)) != len(names):
+        raise ValueError("policies must be nonempty with unique class names")
+    if type(feasibility_budget) is not int or feasibility_budget < 0:
+        raise ValueError("feasibility_budget must be a nonnegative integer")
+    prepared = _prepare_shared_scenarios(scenarios, feasibility_budget)
+    necessary = tuple(check_necessary_conditions(item.disturbed) for item in prepared)
+    plans_by_policy: list[list[tuple[Assignment, ...] | None]] = []
+    reports = []
+    for policy in policies:
+        plans: list[tuple[Assignment, ...] | None] = []
+        reports.append(_evaluate_indicators_impl(
+            scenarios, policy, feasibility_budget, prepared, plans))
+        if len(plans) != len(scenarios):
+            raise AssertionError("policy must return exactly one plan per scenario")
+        plans_by_policy.append(plans)
+    evidence = tuple(fuse_feasibility_evidence(
+        item.disturbed, item.feasibility,
+        (plans[index] for plans in plans_by_policy if plans[index] is not None),
+        nc_result=necessary[index])
+        for index, item in enumerate(prepared))
+    total = len(scenarios)
+    raw = tuple(item.feasibility for item in prepared)
+    raw_f = sum(item.status == FeasibilityStatus.FEASIBLE for item in raw)
+    raw_u = sum(item.status == FeasibilityStatus.UNKNOWN for item in raw)
+    fused_f = sum(item.status == FeasibilityStatus.FEASIBLE for item in evidence)
+    fused_u = sum(item.status == FeasibilityStatus.UNKNOWN for item in evidence)
+    shared = SharedFeasibilityStatistics(
+        evidence, necessary, raw,
+        fused_f / total, (fused_f + fused_u) / total, fused_u / total,
+        raw_f / total, (raw_f + raw_u) / total, raw_u / total,
+        raw_f,
+        sum(item.status == FeasibilityStatus.FEASIBLE
+            and old.status != FeasibilityStatus.FEASIBLE
+            for item, old in zip(evidence, raw)),
+        sum(item.status == FeasibilityStatus.INFEASIBLE for item in raw),
+        sum(item.status == FeasibilityStatus.INFEASIBLE
+            and old.status != FeasibilityStatus.INFEASIBLE
+            for item, old in zip(evidence, raw)),
+        fused_u,
+    )
+    evaluated = []
+    for report in reports:
+        successes = sum(record.actual_success for record in report.scenarios)
+        low = (successes / (fused_f + fused_u) if fused_f else None)
+        upper = (successes / fused_f if fused_f else None)
+        evaluated.append(EvidenceIndicatorReport(report, shared, low, upper))
+    return EvidenceEvaluationResult(shared, tuple(evaluated))
 
 
 @dataclass(frozen=True)

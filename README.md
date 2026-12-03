@@ -8,11 +8,11 @@
 | --- | --- |
 | `src/ssw/models.py` | 不可变的网络、资源、任务、配置与扰动模型 |
 | `src/ssw/validation.py` | 统一配置合法性检查，区分部分配置一致性与完整有效性 |
-| `src/ssw/feasibility.py` | 小规模回溯搜索，返回 FEASIBLE/INFEASIBLE/UNKNOWN |
+| `src/ssw/feasibility.py` | 小规模回溯搜索、NC2 链容量必要条件与证据融合 |
 | `src/ssw/policies.py` | 不重构、First Fit 与有限单步腾挪参考机制 |
 | `src/ssw/simulation.py` | 单波次与独立的多波次因果离散事件仿真 |
 | `src/ssw/metrics.py` | 单场景与多场景指标 |
-| `src/ssw/indicators.py` | 阶段 3A 的 A1～D5 共 20 项指标及外层策略计时 |
+| `src/ssw/indicators.py` | A1～D5 共 20 项指标、策略计时与冻结共享证据区间 |
 | `src/ssw/topology.py` | 内部可用资源、节点有向邻接和一步可达索引 |
 | `src/ssw/scaling.py` | 参数化异构网络、受控扰动和规模实测 |
 | `src/ssw/experiments.py` | 四类攻击梯度与参数化时延敏感性统计实验 |
@@ -38,12 +38,13 @@ conda run --no-capture-output -n ssw python examples/stage3b_demo.py
 conda run --no-capture-output -n ssw python examples/stage4_scale_demo.py
 conda run --no-capture-output -n ssw python examples/stage4_exp3_demo.py
 conda run --no-capture-output -n ssw python examples/stage4_exp4_5_demo.py
+conda run --no-capture-output -n ssw python examples/stage5_feasibility_check.py
 conda run --no-capture-output -n ssw python -m pytest -v
 ```
 
 也可以安装为包：`conda run --no-capture-output -n ssw python -m pip install -e .`。示例脚本无需安装包。
 
-七个演示脚本默认把结果保存到 `outputs/<时间戳>_<实验名>/` 并生成图。可使用 `--output-dir 路径` 指定结果根目录、`--no-plot` 仅保存数据、`--no-save` 仅在终端显示。`outputs/` 已列入 `.gitignore`，同秒重复运行会使用 `_01` 等后缀，不覆盖旧结果。
+前七个演示脚本默认把结果保存到 `outputs/<时间戳>_<实验名>/` 并生成图。可使用 `--output-dir 路径` 指定结果根目录、`--no-plot` 仅保存数据、`--no-save` 仅在终端显示。阶段 5 对照脚本只打印表格。`outputs/` 已列入 `.gitignore`，同秒重复运行会使用 `_01` 等后缀，不覆盖旧结果。
 
 第一、二阶段实验目录包含 `run_meta.json`、`run.log`、`summary.json`、`scenario_metrics.csv`、`timelines.csv`、`assignments_diff.csv`。阶段 3A 对照目录包含 `run_meta.json`、`run.log`、`indicators_20.json`、`indicators_20.csv`、`policy_scenario_metrics.csv`；启用绘图时另有 `figures/fig4_policy_comparison` 与 `fig5_gain_vs_cost` 的 PNG/SVG 文件。CSV 使用 UTF-8 BOM 便于 Windows Excel 打开。绘图仅在外层调用时导入 matplotlib；仿真与指标函数仍无文件副作用。
 
@@ -69,7 +70,7 @@ F 使用独立回溯搜索，按可用资源和启用有向连接枚举候选，
 
 阶段 3A 的固定六场景共用 12 节点、15 资源、4 任务网络。`PrioritySwapReconfiguration` 按任务权重修复，必要时最多腾挪指定数量的健康任务；它和 First Fit 都不保证找到所有客观可行的方案。`stage3a_demo.py` 输出 A1～D5 指标、逐场景追溯 CSV 和同量纲对比图。A1 另报上界及未知率；不适用值为 JSON `null`、CSV 空单元格。C4 仅统计时限内有效恢复，须与 B1/B2 联读；D2 仅衡量配置是否保持。D5 是外层计时代理的实际运行耗时，跨运行不保证逐位相同。
 
-多波次仿真只支持累积损毁和单个在途方案，尚无自动维修复活、并发调度或新任务链。任务仍固定为 S→D→A，决策和配置转换耗时为预设值。500 节点实验仅做参数化网络的性能摸底；有限预算的精确回溯不保证给出可行性定论。尚未实现空间坐标、区域电磁压制、参数化时延、同预算构型对比、指标热图、蒙特卡洛框架、复杂优化、三维可视化、飞行运动学、真实通信协议、弹药消耗或体系结构自动优化。
+多波次仿真只支持累积损毁和单个在途方案，尚无自动维修复活、并发调度或新任务链。任务仍固定为 S→D→A；已有参数化时延模型未经实测校准。500 节点实验仅做参数化网络的性能摸底；有限预算的精确回溯不保证给出可行性定论。尚未实现蒙特卡洛框架、复杂优化、三维可视化、飞行运动学、真实通信协议、弹药消耗或体系结构自动优化。
 
 后续可加入节点恢复、更多任务约束及空间/时延要素；这些均不属于当前实现。
 ## 第四阶段实验组 3
@@ -96,3 +97,15 @@ conda run --no-capture-output -n ssw python examples/stage4_exp4_5_demo.py --nod
 ```
 
 构型及攻击均为参数化研究模型；相关性描述所选条件集中的共同变化，不能单独证明因果。A2 等同预算下不敏感项、无跨波可用样本的 `S_persist` 与未证明可行的 `UNKNOWN` 按实际结果报告。
+
+## 评价方法强化第 1A 步
+
+`check_necessary_conditions` 按任务需求阈值，统计至少参与一条直接有向 S→D→A 链的可用资源容量。NC2 只能严格排除部分不可行场景；通过必要条件不证明可行。原 `find_feasible_configuration` 的预算与返回语义不变，预算 0 仍返回 `UNKNOWN`。`fuse_feasibility_evidence` 仅接纳经过统一配置校验的完整见证，并在见证与严格不可行证明冲突时抛出异常。
+
+`evaluate_policies_with_evidence` 对每场景共用一次搜索和无重构基线，捕获各策略原本那次调用返回的方案，再冻结共享证据。返回原始与融合后的潜在可行率区间、未知率、证据来源计数，以及 B4 兑现率区间。若融合后已证可行数为 0，B4 两端均为 `None`；仍有未知场景时，区间上下界分别以“已证可行+未知”和“已证可行”为分母。多波见证必须针对对应波后的网络快照重新校验。
+
+```powershell
+conda run --no-capture-output -n ssw python examples/stage5_feasibility_check.py
+```
+
+脚本用同一批场景、相同预算和随机种子，打印 20～500 节点规模基准与 100 节点高强度攻击切片的前后对照表，不写文件。此步不包含 NC3 最大流；NC2 与见证池可缩小未知区间，但不会把尚未证明的场景强行判为不可行。

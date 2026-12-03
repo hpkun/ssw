@@ -22,6 +22,110 @@ class FeasibilityResult:
     examined: int
 
 
+@dataclass(frozen=True)
+class NecessaryConditionResult:
+    """NC2 只能排除不可行实例；通过不构成可行性证明。"""
+
+    feasible_possible: bool
+    reason: str | None = None
+
+
+@dataclass(frozen=True)
+class FeasibilityEvidence:
+    status: FeasibilityStatus
+    assignments: tuple[Assignment, ...] | None
+    examined: int
+    sources: tuple[str, ...]
+    nc_reason: str | None
+
+
+def check_necessary_conditions(network: Network) -> NecessaryConditionResult:
+    """按任务需求阈值检查可参加直接有向 S→D→A 链的容量上界。"""
+    topology = build_available_topology(network)
+    resources = topology.resources
+    for threshold in sorted({task.demand for task in network.tasks}):
+        selected_tasks = tuple(task for task in network.tasks
+                               if task.demand >= threshold)
+        demand = sum(task.demand for task in selected_tasks)
+        equal_demand = all(task.demand == threshold for task in selected_tasks)
+        eligible = {kind: {rid for rid in topology.by_type[kind]
+                           if resources[rid].capacity >= threshold}
+                    for kind in ("S", "D", "A")}
+        participating = {kind: set() for kind in ("S", "D", "A")}
+        # 一个 D 节点只需存在至少一个合格的 S 前驱和 A 后继；
+        # 同节点协作已由拓扑索引中的自环覆盖。
+        for d_node, grouped in topology.by_node.items():
+            ds = eligible["D"].intersection(grouped["D"])
+            if not ds:
+                continue
+            ss = {rid for s_node in topology.incoming[d_node]
+                  for rid in topology.by_node[s_node]["S"]
+                  if rid in eligible["S"]}
+            aa = {rid for a_node in topology.outgoing[d_node]
+                  for rid in topology.by_node[a_node]["A"]
+                  if rid in eligible["A"]}
+            if ss and aa:
+                participating["S"].update(ss)
+                participating["D"].update(ds)
+                participating["A"].update(aa)
+        for kind in ("S", "D", "A"):
+            capacity = sum(((resources[rid].capacity // threshold) * threshold
+                            if equal_demand else resources[rid].capacity)
+                           for rid in participating[kind])
+            if capacity < demand:
+                return NecessaryConditionResult(
+                    False, f"NC2 theta={threshold} function={kind} "
+                           f"available_capacity={capacity} demand={demand}")
+    return NecessaryConditionResult(True)
+
+
+def fuse_feasibility_evidence(
+    network: Network, search_result: FeasibilityResult,
+    witnesses: Iterable[tuple[Assignment, ...]] = (), *,
+    nc_result: NecessaryConditionResult | None = None,
+) -> FeasibilityEvidence:
+    """融合严格反证与完整合法见证，保留所有实际命中的证据来源。"""
+    sources: set[str] = set()
+    if search_result.status != FeasibilityStatus.UNKNOWN:
+        sources.add("EXACT_SEARCH")
+    nc_impossible = nc_result is not None and not nc_result.feasible_possible
+    if nc_impossible:
+        sources.add("NECESSARY_CONDITION_CAPACITY")
+    verified = None
+    for witness in witnesses:
+        if witness is None:
+            continue
+        candidate = tuple(witness)
+        if (candidate and all(isinstance(item, Assignment) for item in candidate)
+                and validate_configuration(network, candidate).valid):
+            verified = candidate
+            break
+    if verified is not None:
+        sources.add("VERIFIED_WITNESS")
+    if ((search_result.status == FeasibilityStatus.INFEASIBLE or nc_impossible)
+            and (verified is not None or search_result.status == FeasibilityStatus.FEASIBLE)):
+        raise AssertionError("strict infeasibility proof conflicts with a feasible witness")
+    if search_result.status == FeasibilityStatus.FEASIBLE:
+        if (search_result.assignments is None
+                or not validate_configuration(network, search_result.assignments).valid):
+            raise AssertionError("search result contains no valid complete configuration")
+        status = FeasibilityStatus.FEASIBLE
+        assignments = tuple(search_result.assignments)
+    elif verified is not None:
+        status = FeasibilityStatus.FEASIBLE
+        assignments = verified
+    elif search_result.status == FeasibilityStatus.INFEASIBLE or nc_impossible:
+        status = FeasibilityStatus.INFEASIBLE
+        assignments = None
+    else:
+        status = FeasibilityStatus.UNKNOWN
+        assignments = None
+        sources.add("UNRESOLVED")
+    return FeasibilityEvidence(status, assignments, search_result.examined,
+                               tuple(sorted(sources)),
+                               nc_result.reason if nc_impossible else None)
+
+
 def find_feasible_configuration(
     network: Network,
     original: Iterable[Assignment] = (),
