@@ -1,0 +1,28 @@
+SSW 阶段 3A 多策略指标对照
+创建时间: 2026-12-02T16:37:40+08:00
+实验名称: stage3a_compare
+场景数: 6
+场景: B1_单载荷D1失效, B2_节点N2共因失效, B3_链路N1_N2断联_联合调整, B4_双感知失效_权重优先级竞争, B5_重构响应超时, B6_复合载荷失效_负载共享
+C4 为有效恢复条件平均耗时，须与 B1/B2 联读；D2 仅衡量配置保持。
+A1 潜在完整可行率下界 (P_pot,low, ↑): NoReconfiguration=0.833333 | FirstFitReconfiguration=0.833333 | PrioritySwapReconfiguration=0.833333
+A2 功能资源容量冗余率 (R_red, ↑): NoReconfiguration=0.259259 | FirstFitReconfiguration=0.259259 | PrioritySwapReconfiguration=0.259259
+A3 节点功能分布分散度 (D_node, ↑): NoReconfiguration=0.629630 | FirstFitReconfiguration=0.629630 | PrioritySwapReconfiguration=0.629630
+A4 单资源局部可达替代率 (C_res, ↑): NoReconfiguration=0.750000 | FirstFitReconfiguration=0.750000 | PrioritySwapReconfiguration=0.750000
+A5 任务关键链路断联可绕行率 (C_link, ↑): NoReconfiguration=1.000000 | FirstFitReconfiguration=1.000000 | PrioritySwapReconfiguration=1.000000
+B1 实际完整恢复率 (P_act, ↑): NoReconfiguration=0.000000 | FirstFitReconfiguration=0.333333 | PrioritySwapReconfiguration=0.666667
+B2 有效重构触发率 (P_eff, ↑): NoReconfiguration=0.000000 | FirstFitReconfiguration=0.500000 | PrioritySwapReconfiguration=0.833333
+B3 平均受扰任务恢复比例 (mean ρ_aff, ↑): NoReconfiguration=0.000000 | FirstFitReconfiguration=0.375000 | PrioritySwapReconfiguration=0.791667
+B4 已确认可行场景兑现率 (η_feas, ↑): NoReconfiguration=0.000000 | FirstFitReconfiguration=0.400000 | PrioritySwapReconfiguration=0.800000
+B5 期末任务效能水位 (Q_final, ↑): NoReconfiguration=0.571429 | FirstFitReconfiguration=0.833333 | PrioritySwapReconfiguration=0.976190
+C1 平均动态韧性 (mean R_rec, ↑): NoReconfiguration=0.571429 | FirstFitReconfiguration=0.780952 | PrioritySwapReconfiguration=0.895238
+C2 平均净韧性增益 (mean ΔR, ↑): NoReconfiguration=0.000000 | FirstFitReconfiguration=0.209524 | PrioritySwapReconfiguration=0.323810
+C3 韧性损失挽回率 (γ_R, ↑): NoReconfiguration=0.000000 | FirstFitReconfiguration=0.488889 | PrioritySwapReconfiguration=0.755556
+C4 有效恢复条件平均耗时 (mean T_rec, ↓): NoReconfiguration=N/A | FirstFitReconfiguration=2.000000 | PrioritySwapReconfiguration=2.000000
+C5 重构响应超时率 (P_late, ↓): NoReconfiguration=0.000000 | FirstFitReconfiguration=0.166667 | PrioritySwapReconfiguration=0.166667
+D1 配置绑定变更率 (C_churn, ↓): NoReconfiguration=N/A | FirstFitReconfiguration=0.166667 | PrioritySwapReconfiguration=0.194444
+D2 正常任务配置保持率 (S_keep, ↑): NoReconfiguration=N/A | FirstFitReconfiguration=1.000000 | PrioritySwapReconfiguration=0.888889
+D3 期末最大资源负载率 (U_max, ↓): NoReconfiguration=1.000000 | FirstFitReconfiguration=1.000000 | PrioritySwapReconfiguration=1.000000
+D4 期末可用容量裕度率 (M_rem, ↑): NoReconfiguration=0.297653 | FirstFitReconfiguration=0.252770 | PrioritySwapReconfiguration=0.233163
+D5 策略平均求解耗时 (T_cpu, ↓): NoReconfiguration=0.000500 | FirstFitReconfiguration=0.318167 | PrioritySwapReconfiguration=0.578600
+潜在可行率附报: NoReconfiguration: 上界=0.833333, 未知率=0.000000 | FirstFitReconfiguration: 上界=0.833333, 未知率=0.000000 | PrioritySwapReconfiguration: 上界=0.833333, 未知率=0.000000
+关键差异: NoReconfiguration: 完整恢复=0.000, 受扰恢复=0.000, 净韧性增益=0.000, 超时率=0.000 | FirstFitReconfiguration: 完整恢复=0.333, 受扰恢复=0.375, 净韧性增益=0.210, 超时率=0.167 | PrioritySwapReconfiguration: 完整恢复=0.667, 受扰恢复=0.792, 净韧性增益=0.324, 超时率=0.167

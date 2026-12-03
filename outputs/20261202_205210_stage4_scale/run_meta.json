@@ -1,0 +1,28 @@
+{
+  "created_at": "2026-12-02T20:52:10+08:00",
+  "run_name": "stage4_scale",
+  "mode": "scale_benchmark",
+  "scales": [
+    20,
+    50
+  ],
+  "replicates": 2,
+  "disturbance_ratio": 0.1,
+  "feasibility_budget": 500,
+  "seed": 42,
+  "policy_names": [
+    "NoReconfiguration",
+    "FirstFitReconfiguration",
+    "PrioritySwapReconfiguration"
+  ],
+  "git_commit": "29cb835",
+  "git_dirty": true,
+  "plot_enabled": true,
+  "matplotlib_available": true,
+  "figures": [
+    "figures/fig8_scale_performance.png",
+    "figures/fig8_scale_performance.svg",
+    "figures/fig9_scale_capability.png",
+    "figures/fig9_scale_capability.svg"
+  ]
+}

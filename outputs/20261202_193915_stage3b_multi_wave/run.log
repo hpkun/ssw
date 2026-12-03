@@ -1,0 +1,49 @@
+SSW 阶段 3B 连续扰动审计日志
+创建时间: 2026-12-02T19:39:15+08:00
+实验名称: stage3b_multi_wave
+S_persist 无跨波有效转移时记 N/A。
+
+策略: NoReconfiguration
+  M1_顺序双波_连续恢复: R_rec=0.464286, R_no=0.464286, ΔR=+0.000000, Q_final=0.285714, Q_min=0.285714, N_cancel=0, S_persist=N/A(n=0)
+    W1@0s 资源:D1 | N_k=('T1',) U_k=('T1',) | F_w=FEASIBLE | 状态=NO_ACTION | 取消前波=None | ρ_k=0.000000 | T_k=N/A
+    W2@5s 资源:D4 | N_k=('T4',) U_k=('T1', 'T4') | F_w=FEASIBLE | 状态=NO_ACTION | 取消前波=None | ρ_k=0.000000 | T_k=N/A
+  M2_在途方案失效被抢占: R_rec=0.714286, R_no=0.714286, ΔR=+0.000000, Q_final=0.714286, Q_min=0.714286, N_cancel=0, S_persist=N/A(n=0)
+    W1@0s 资源:D1 | N_k=('T1',) U_k=('T1',) | F_w=FEASIBLE | 状态=NO_ACTION | 取消前波=None | ρ_k=0.000000 | T_k=N/A
+    W2@1.5s 资源:D5 | N_k=() U_k=('T1',) | F_w=FEASIBLE | 状态=NO_ACTION | 取消前波=None | ρ_k=0.000000 | T_k=N/A
+  M3_部分恢复后再遭打击: R_rec=0.261905, R_no=0.261905, ΔR=+0.000000, Q_final=0.142857, Q_min=0.142857, N_cancel=0, S_persist=N/A(n=0)
+    W1@0s 资源:S2,S4 | N_k=('T2', 'T4') U_k=('T2', 'T4') | F_w=INFEASIBLE | 状态=NO_ACTION | 取消前波=None | ρ_k=0.000000 | T_k=N/A
+    W2@5s 资源:D1 | N_k=('T1',) U_k=('T1', 'T2', 'T4') | F_w=INFEASIBLE | 状态=NO_ACTION | 取消前波=None | ρ_k=0.000000 | T_k=N/A
+  M4_三波渐进消耗至退化边界: R_rec=0.666667, R_no=0.666667, ΔR=+0.000000, Q_final=0.571429, Q_min=0.571429, N_cancel=0, S_persist=N/A(n=0)
+    W1@0s 资源:D1 | N_k=('T1',) U_k=('T1',) | F_w=FEASIBLE | 状态=NO_ACTION | 取消前波=None | ρ_k=0.000000 | T_k=N/A
+    W2@4s 资源:D5 | N_k=() U_k=('T1',) | F_w=FEASIBLE | 状态=NO_ACTION | 取消前波=None | ρ_k=0.000000 | T_k=N/A
+    W3@8s 节点:N5 | N_k=('T2',) U_k=('T1', 'T2') | F_w=INFEASIBLE | 状态=NO_ACTION | 取消前波=None | ρ_k=0.000000 | T_k=N/A
+
+策略: FirstFitReconfiguration
+  M1_顺序双波_连续恢复: R_rec=0.880952, R_no=0.464286, ΔR=+0.416667, Q_final=1.000000, Q_min=0.571429, N_cancel=0, S_persist=1.000000(n=1)
+    W1@0s 资源:D1 | N_k=('T1',) U_k=('T1',) | F_w=FEASIBLE | 状态=ACTIVATED | 取消前波=None | ρ_k=1.000000 | T_k=2.0
+    W2@5s 资源:D4 | N_k=('T4',) U_k=('T4',) | F_w=FEASIBLE | 状态=ACTIVATED | 取消前波=None | ρ_k=1.000000 | T_k=2.0
+  M2_在途方案失效被抢占: R_rec=0.714286, R_no=0.714286, ΔR=+0.000000, Q_final=0.714286, Q_min=0.714286, N_cancel=1, S_persist=N/A(n=0)
+    W1@0s 资源:D1 | N_k=('T1',) U_k=('T1',) | F_w=FEASIBLE | 状态=CANCELLED | 取消前波=None | ρ_k=0.000000 | T_k=N/A
+    W2@1.5s 资源:D5 | N_k=() U_k=('T1',) | F_w=FEASIBLE | 状态=NO_ACTION | 取消前波=1 | ρ_k=0.000000 | T_k=N/A
+  M3_部分恢复后再遭打击: R_rec=0.500000, R_no=0.261905, ΔR=+0.238095, Q_final=0.571429, Q_min=0.285714, N_cancel=0, S_persist=1.000000(n=1)
+    W1@0s 资源:S2,S4 | N_k=('T2', 'T4') U_k=('T2', 'T4') | F_w=INFEASIBLE | 状态=ACTIVATED | 取消前波=None | ρ_k=0.250000 | T_k=2.0
+    W2@5s 资源:D1 | N_k=('T1',) U_k=('T1', 'T4') | F_w=INFEASIBLE | 状态=ACTIVATED | 取消前波=None | ρ_k=0.400000 | T_k=2.0
+  M4_三波渐进消耗至退化边界: R_rec=0.738095, R_no=0.666667, ΔR=+0.071429, Q_final=0.714286, Q_min=0.571429, N_cancel=0, S_persist=0.000000(n=1)
+    W1@0s 资源:D1 | N_k=('T1',) U_k=('T1',) | F_w=FEASIBLE | 状态=ACTIVATED | 取消前波=None | ρ_k=1.000000 | T_k=2.0
+    W2@4s 资源:D5 | N_k=('T1',) U_k=('T1',) | F_w=FEASIBLE | 状态=NO_ACTION | 取消前波=None | ρ_k=0.000000 | T_k=N/A
+    W3@8s 节点:N5 | N_k=('T2',) U_k=('T1', 'T2') | F_w=INFEASIBLE | 状态=ACTIVATED | 取消前波=None | ρ_k=0.333333 | T_k=2.0
+
+策略: PrioritySwapReconfiguration
+  M1_顺序双波_连续恢复: R_rec=0.880952, R_no=0.464286, ΔR=+0.416667, Q_final=1.000000, Q_min=0.571429, N_cancel=0, S_persist=1.000000(n=1)
+    W1@0s 资源:D1 | N_k=('T1',) U_k=('T1',) | F_w=FEASIBLE | 状态=ACTIVATED | 取消前波=None | ρ_k=1.000000 | T_k=2.0
+    W2@5s 资源:D4 | N_k=('T4',) U_k=('T4',) | F_w=FEASIBLE | 状态=ACTIVATED | 取消前波=None | ρ_k=1.000000 | T_k=2.0
+  M2_在途方案失效被抢占: R_rec=0.916667, R_no=0.714286, ΔR=+0.202381, Q_final=1.000000, Q_min=0.714286, N_cancel=1, S_persist=N/A(n=0)
+    W1@0s 资源:D1 | N_k=('T1',) U_k=('T1',) | F_w=FEASIBLE | 状态=CANCELLED | 取消前波=None | ρ_k=0.000000 | T_k=N/A
+    W2@1.5s 资源:D5 | N_k=() U_k=('T1',) | F_w=FEASIBLE | 状态=ACTIVATED | 取消前波=1 | ρ_k=1.000000 | T_k=2.0
+  M3_部分恢复后再遭打击: R_rec=0.738095, R_no=0.261905, ΔR=+0.476190, Q_final=0.857143, Q_min=0.428571, N_cancel=0, S_persist=1.000000(n=1)
+    W1@0s 资源:S2,S4 | N_k=('T2', 'T4') U_k=('T2', 'T4') | F_w=INFEASIBLE | 状态=ACTIVATED | 取消前波=None | ρ_k=0.750000 | T_k=2.0
+    W2@5s 资源:D1 | N_k=('T1',) U_k=('T1', 'T2') | F_w=INFEASIBLE | 状态=ACTIVATED | 取消前波=None | ρ_k=0.666667 | T_k=2.0
+  M4_三波渐进消耗至退化边界: R_rec=0.809524, R_no=0.666667, ΔR=+0.142857, Q_final=0.714286, Q_min=0.714286, N_cancel=0, S_persist=0.166667(n=2)
+    W1@0s 资源:D1 | N_k=('T1',) U_k=('T1',) | F_w=FEASIBLE | 状态=ACTIVATED | 取消前波=None | ρ_k=1.000000 | T_k=2.0
+    W2@4s 资源:D5 | N_k=('T1',) U_k=('T1',) | F_w=FEASIBLE | 状态=ACTIVATED | 取消前波=None | ρ_k=1.000000 | T_k=2.0
+    W3@8s 节点:N5 | N_k=('T1',) U_k=('T1',) | F_w=INFEASIBLE | 状态=NO_ACTION | 取消前波=None | ρ_k=0.000000 | T_k=N/A

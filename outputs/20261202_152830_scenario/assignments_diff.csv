@@ -1,0 +1,3 @@
+﻿scenario_index,scenario_name,task_id,weight,demand,initial_chain,disturbed_valid,final_chain,final_valid,change_status
+1,S0_单资源R_S1失效,T1,1.0,1,R_S1->R_D1->R_A1,False,R_S3->R_D1->R_A1,True,reconfigured
+1,S0_单资源R_S1失效,T2,1.0,1,R_S2->R_D2->R_A2,True,R_S2->R_D2->R_A2,True,kept

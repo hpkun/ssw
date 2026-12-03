@@ -1,0 +1,19 @@
+SSW 第四阶段第 1 轮规模摸底实测
+创建时间: 2026-12-02T20:54:25+08:00
+规模: (20, 50, 100, 250, 500) | 每档扰动数: 10 | 可行性预算: 2000
+UNKNOWN 计入 P_unk；性能与内存为本次运行实测，不代表普遍上界。
+20节点/60资源/84连边/4任务 | NoReconfiguration | T_cpu=0.000ms | T_feas=5.122ms | 批量耗时=0.016s | 峰值内存=0.360MB | P_unk=0.400, P_pot=[0.600,1.000] | P_act=0.000, ρ_aff=0.000, R_rec=0.686, ΔR=+0.000
+20节点/60资源/84连边/4任务 | FirstFitReconfiguration | T_cpu=1.049ms | T_feas=5.122ms | 批量耗时=0.041s | 峰值内存=0.360MB | P_unk=0.400, P_pot=[0.600,1.000] | P_act=0.600, ρ_aff=0.600, R_rec=0.869, ΔR=+0.183
+20节点/60资源/84连边/4任务 | PrioritySwapReconfiguration | T_cpu=1.086ms | T_feas=5.122ms | 批量耗时=0.041s | 峰值内存=0.360MB | P_unk=0.400, P_pot=[0.600,1.000] | P_act=0.600, ρ_aff=0.600, R_rec=0.869, ΔR=+0.183
+50节点/150资源/210连边/10任务 | NoReconfiguration | T_cpu=0.000ms | T_feas=6.164ms | 批量耗时=0.032s | 峰值内存=0.658MB | P_unk=0.400, P_pot=[0.600,1.000] | P_act=0.000, ρ_aff=0.000, R_rec=0.732, ΔR=+0.000
+50节点/150资源/210连边/10任务 | FirstFitReconfiguration | T_cpu=2.233ms | T_feas=6.164ms | 批量耗时=0.090s | 峰值内存=0.658MB | P_unk=0.400, P_pot=[0.600,1.000] | P_act=0.600, ρ_aff=0.774, R_rec=0.896, ΔR=+0.164
+50节点/150资源/210连边/10任务 | PrioritySwapReconfiguration | T_cpu=3.336ms | T_feas=6.164ms | 批量耗时=0.102s | 峰值内存=0.658MB | P_unk=0.400, P_pot=[0.600,1.000] | P_act=0.600, ρ_aff=0.790, R_rec=0.900, ΔR=+0.168
+100节点/300资源/420连边/20任务 | NoReconfiguration | T_cpu=0.001ms | T_feas=11.578ms | 批量耗时=0.061s | 峰值内存=1.939MB | P_unk=0.900, P_pot=[0.100,1.000] | P_act=0.000, ρ_aff=0.000, R_rec=0.767, ΔR=+0.000
+100节点/300资源/420连边/20任务 | FirstFitReconfiguration | T_cpu=5.480ms | T_feas=11.578ms | 批量耗时=0.177s | 峰值内存=1.939MB | P_unk=0.900, P_pot=[0.100,1.000] | P_act=0.400, ρ_aff=0.749, R_rec=0.900, ΔR=+0.133
+100节点/300资源/420连边/20任务 | PrioritySwapReconfiguration | T_cpu=17.043ms | T_feas=11.578ms | 批量耗时=0.297s | 峰值内存=1.939MB | P_unk=0.900, P_pot=[0.100,1.000] | P_act=0.400, ρ_aff=0.790, R_rec=0.908, ΔR=+0.142
+250节点/750资源/1050连边/50任务 | NoReconfiguration | T_cpu=0.001ms | T_feas=17.936ms | 批量耗时=0.160s | 峰值内存=3.342MB | P_unk=1.000, P_pot=[0.000,1.000] | P_act=0.000, ρ_aff=0.000, R_rec=0.760, ΔR=+0.000
+250节点/750资源/1050连边/50任务 | FirstFitReconfiguration | T_cpu=24.161ms | T_feas=17.936ms | 批量耗时=0.548s | 峰值内存=3.342MB | P_unk=1.000, P_pot=[0.000,1.000] | P_act=0.300, ρ_aff=0.729, R_rec=0.891, ΔR=+0.132
+250节点/750资源/1050连边/50任务 | PrioritySwapReconfiguration | T_cpu=144.726ms | T_feas=17.936ms | 批量耗时=1.765s | 峰值内存=3.342MB | P_unk=1.000, P_pot=[0.000,1.000] | P_act=0.300, ρ_aff=0.705, R_rec=0.886, ΔR=+0.127
+500节点/1500资源/2100连边/100任务 | NoReconfiguration | T_cpu=0.001ms | T_feas=27.963ms | 批量耗时=0.332s | 峰值内存=8.223MB | P_unk=1.000, P_pot=[0.000,1.000] | P_act=0.000, ρ_aff=0.000, R_rec=0.754, ΔR=+0.000
+500节点/1500资源/2100连边/100任务 | FirstFitReconfiguration | T_cpu=68.107ms | T_feas=27.963ms | 批量耗时=1.309s | 峰值内存=8.223MB | P_unk=1.000, P_pot=[0.000,1.000] | P_act=0.300, ρ_aff=0.740, R_rec=0.894, ΔR=+0.140
+500节点/1500资源/2100连边/100任务 | PrioritySwapReconfiguration | T_cpu=149.832ms | T_feas=27.963ms | 批量耗时=2.118s | 峰值内存=8.223MB | P_unk=1.000, P_pot=[0.000,1.000] | P_act=0.300, ρ_aff=0.619, R_rec=0.868, ΔR=+0.113

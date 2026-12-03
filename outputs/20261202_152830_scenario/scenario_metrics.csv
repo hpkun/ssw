@@ -1,0 +1,2 @@
+﻿scenario_index,scenario_name,nodes,resources,tasks,disturbance_desc,feasibility,examined_states,actual_success_Y,affected_recovery_rho,reconfig_time_T_rec,r_rec,r_no,delta_r,horizon,max_reconfig_time
+1,S0_单资源R_S1失效,8,12,2,资源:R_S1,FEASIBLE,3,True,1.0,2.0,0.9,0.5,0.4,10.0,

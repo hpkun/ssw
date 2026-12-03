@@ -1,0 +1,20 @@
+{
+  "created_at": "2026-12-02T15:28:35+08:00",
+  "run_name": "batch",
+  "mode": "batch",
+  "policy_name": "FirstFitReconfiguration",
+  "scenario_count": 4,
+  "feasibility_budget": 100000,
+  "git_commit": "71f9131",
+  "git_dirty": true,
+  "plot_enabled": true,
+  "matplotlib_available": true,
+  "figures": [
+    "figures/fig1_q_timeline_grid.png",
+    "figures/fig1_q_timeline_grid.svg",
+    "figures/fig2_scenario_resilience.png",
+    "figures/fig2_scenario_resilience.svg",
+    "figures/fig3_potential_vs_actual.png",
+    "figures/fig3_potential_vs_actual.svg"
+  ]
+}

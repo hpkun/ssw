@@ -1,0 +1,13 @@
+﻿scenario_index,scenario_name,task_id,weight,demand,initial_chain,disturbed_valid,final_chain,final_valid,change_status
+1,S1_资源D1失效,T1,1.0,2,S1->D1->A1,False,S1->D4->A1,True,reconfigured
+1,S1_资源D1失效,T2,1.0,1,S2->D2->A2,True,S2->D2->A2,True,kept
+1,S1_资源D1失效,T3,1.0,1,S3->D3->A3,True,S3->D3->A3,True,kept
+2,S2_节点N2失效,T1,1.0,2,S1->D1->A1,False,S1->D1->A1,False,failed
+2,S2_节点N2失效,T2,1.0,1,S2->D2->A2,True,S2->D2->A2,True,kept
+2,S2_节点N2失效,T3,1.0,1,S3->D3->A3,True,S3->D3->A3,True,kept
+3,S3_链路N1_N2失效,T1,1.0,2,S1->D1->A1,False,S1->D1->A1,False,failed
+3,S3_链路N1_N2失效,T2,1.0,1,S2->D2->A2,True,S2->D2->A2,True,kept
+3,S3_链路N1_N2失效,T3,1.0,1,S3->D3->A3,True,S3->D3->A3,True,kept
+4,S4_多资源失效_部分恢复,T1,1.0,2,S1->D1->A1,False,S1->D2->A1,True,reconfigured
+4,S4_多资源失效_部分恢复,T2,1.0,1,S2->D2->A2,False,UNASSIGNED,False,unassigned
+4,S4_多资源失效_部分恢复,T3,1.0,1,S3->D3->A3,True,S3->D3->A3,True,kept

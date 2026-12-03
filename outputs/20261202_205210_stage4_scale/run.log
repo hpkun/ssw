@@ -1,0 +1,10 @@
+SSW 第四阶段第 1 轮规模摸底实测
+创建时间: 2026-12-02T20:52:10+08:00
+规模: (20, 50) | 每档扰动数: 2 | 可行性预算: 500
+UNKNOWN 计入 P_unk；性能与内存为本次运行实测，不代表普遍上界。
+20节点/60资源/84连边/4任务 | NoReconfiguration | T_cpu=0.000ms | T_feas=2.086ms | 批量耗时=0.003s | 峰值内存=0.148MB | P_unk=0.500, P_pot=[0.500,1.000] | P_act=0.000, ρ_aff=0.000, R_rec=0.786, ΔR=+0.000
+20节点/60资源/84连边/4任务 | FirstFitReconfiguration | T_cpu=0.953ms | T_feas=2.086ms | 批量耗时=0.008s | 峰值内存=0.148MB | P_unk=0.500, P_pot=[0.500,1.000] | P_act=0.500, ρ_aff=0.500, R_rec=0.900, ΔR=+0.114
+20节点/60资源/84连边/4任务 | PrioritySwapReconfiguration | T_cpu=1.233ms | T_feas=2.086ms | 批量耗时=0.008s | 峰值内存=0.148MB | P_unk=0.500, P_pot=[0.500,1.000] | P_act=0.500, ρ_aff=0.500, R_rec=0.900, ΔR=+0.114
+50节点/150资源/210连边/10任务 | NoReconfiguration | T_cpu=0.000ms | T_feas=2.757ms | 批量耗时=0.006s | 峰值内存=0.342MB | P_unk=0.000, P_pot=[1.000,1.000] | P_act=0.000, ρ_aff=0.000, R_rec=0.763, ΔR=+0.000
+50节点/150资源/210连边/10任务 | FirstFitReconfiguration | T_cpu=2.033ms | T_feas=2.757ms | 批量耗时=0.016s | 峰值内存=0.342MB | P_unk=0.000, P_pot=[1.000,1.000] | P_act=1.000, ρ_aff=1.000, R_rec=0.953, ΔR=+0.189
+50节点/150资源/210连边/10任务 | PrioritySwapReconfiguration | T_cpu=1.832ms | T_feas=2.757ms | 批量耗时=0.016s | 峰值内存=0.342MB | P_unk=0.000, P_pot=[1.000,1.000] | P_act=1.000, ρ_aff=1.000, R_rec=0.953, ΔR=+0.189

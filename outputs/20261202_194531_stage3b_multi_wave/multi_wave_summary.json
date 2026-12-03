@@ -1,0 +1,1029 @@
+{
+  "reports": {
+    "NoReconfiguration": [
+      {
+        "metrics": {
+          "scenario_name": "M1_顺序双波_连续恢复",
+          "policy_name": "NoReconfiguration",
+          "r_rec": 0.46428571428571425,
+          "r_no": 0.46428571428571425,
+          "delta_r": 0.0,
+          "final_quality": 0.2857142857142857,
+          "min_quality": 0.2857142857142857,
+          "mean_wave_recovery": 0.0,
+          "wave_full_recovery_rate": 0.0,
+          "cancelled_plan_count": 0,
+          "reconfig_persistence_ratio": null,
+          "persistence_sample_count": 0,
+          "mean_wave_compute_ms": 0.0004500034265220165
+        },
+        "waves": [
+          {
+            "wave_index": 1,
+            "time": 0.0,
+            "disturbance": {
+              "failed_resources": [
+                "D1"
+              ],
+              "failed_nodes": [],
+              "failed_links": []
+            },
+            "pre_q": 1.0,
+            "post_disturbance_q": 0.7142857142857143,
+            "newly_affected_task_ids": [
+              "T1"
+            ],
+            "unsatisfied_task_ids": [
+              "T1"
+            ],
+            "preempted_previous_wave": null,
+            "plan_status": "NO_ACTION",
+            "decision_time": null,
+            "activation_time": null,
+            "cancelled_time": null,
+            "wave_affected_recovery": 0.0,
+            "wave_full_recovery": false,
+            "wave_reconfig_time": null,
+            "post_wave_feasibility": "FEASIBLE",
+            "examined": 6
+          },
+          {
+            "wave_index": 2,
+            "time": 5.0,
+            "disturbance": {
+              "failed_resources": [
+                "D4"
+              ],
+              "failed_nodes": [],
+              "failed_links": []
+            },
+            "pre_q": 0.7142857142857143,
+            "post_disturbance_q": 0.2857142857142857,
+            "newly_affected_task_ids": [
+              "T4"
+            ],
+            "unsatisfied_task_ids": [
+              "T1",
+              "T4"
+            ],
+            "preempted_previous_wave": null,
+            "plan_status": "NO_ACTION",
+            "decision_time": null,
+            "activation_time": null,
+            "cancelled_time": null,
+            "wave_affected_recovery": 0.0,
+            "wave_full_recovery": false,
+            "wave_reconfig_time": null,
+            "post_wave_feasibility": "FEASIBLE",
+            "examined": 20
+          }
+        ]
+      },
+      {
+        "metrics": {
+          "scenario_name": "M2_在途方案失效被抢占",
+          "policy_name": "NoReconfiguration",
+          "r_rec": 0.7142857142857143,
+          "r_no": 0.7142857142857143,
+          "delta_r": 0.0,
+          "final_quality": 0.7142857142857143,
+          "min_quality": 0.7142857142857143,
+          "mean_wave_recovery": 0.0,
+          "wave_full_recovery_rate": 0.0,
+          "cancelled_plan_count": 0,
+          "reconfig_persistence_ratio": null,
+          "persistence_sample_count": 0,
+          "mean_wave_compute_ms": 0.000800006091594696
+        },
+        "waves": [
+          {
+            "wave_index": 1,
+            "time": 0.0,
+            "disturbance": {
+              "failed_resources": [
+                "D1"
+              ],
+              "failed_nodes": [],
+              "failed_links": []
+            },
+            "pre_q": 1.0,
+            "post_disturbance_q": 0.7142857142857143,
+            "newly_affected_task_ids": [
+              "T1"
+            ],
+            "unsatisfied_task_ids": [
+              "T1"
+            ],
+            "preempted_previous_wave": null,
+            "plan_status": "NO_ACTION",
+            "decision_time": null,
+            "activation_time": null,
+            "cancelled_time": null,
+            "wave_affected_recovery": 0.0,
+            "wave_full_recovery": false,
+            "wave_reconfig_time": null,
+            "post_wave_feasibility": "FEASIBLE",
+            "examined": 6
+          },
+          {
+            "wave_index": 2,
+            "time": 1.5,
+            "disturbance": {
+              "failed_resources": [
+                "D5"
+              ],
+              "failed_nodes": [],
+              "failed_links": []
+            },
+            "pre_q": 0.7142857142857143,
+            "post_disturbance_q": 0.7142857142857143,
+            "newly_affected_task_ids": [],
+            "unsatisfied_task_ids": [
+              "T1"
+            ],
+            "preempted_previous_wave": null,
+            "plan_status": "NO_ACTION",
+            "decision_time": null,
+            "activation_time": null,
+            "cancelled_time": null,
+            "wave_affected_recovery": 0.0,
+            "wave_full_recovery": false,
+            "wave_reconfig_time": null,
+            "post_wave_feasibility": "FEASIBLE",
+            "examined": 28219
+          }
+        ]
+      },
+      {
+        "metrics": {
+          "scenario_name": "M3_部分恢复后再遭打击",
+          "policy_name": "NoReconfiguration",
+          "r_rec": 0.2619047619047619,
+          "r_no": 0.2619047619047619,
+          "delta_r": 0.0,
+          "final_quality": 0.14285714285714285,
+          "min_quality": 0.14285714285714285,
+          "mean_wave_recovery": 0.0,
+          "wave_full_recovery_rate": 0.0,
+          "cancelled_plan_count": 0,
+          "reconfig_persistence_ratio": null,
+          "persistence_sample_count": 0,
+          "mean_wave_compute_ms": 0.0005000001692678779
+        },
+        "waves": [
+          {
+            "wave_index": 1,
+            "time": 0.0,
+            "disturbance": {
+              "failed_resources": [
+                "S2",
+                "S4"
+              ],
+              "failed_nodes": [],
+              "failed_links": []
+            },
+            "pre_q": 1.0,
+            "post_disturbance_q": 0.42857142857142855,
+            "newly_affected_task_ids": [
+              "T2",
+              "T4"
+            ],
+            "unsatisfied_task_ids": [
+              "T2",
+              "T4"
+            ],
+            "preempted_previous_wave": null,
+            "plan_status": "NO_ACTION",
+            "decision_time": null,
+            "activation_time": null,
+            "cancelled_time": null,
+            "wave_affected_recovery": 0.0,
+            "wave_full_recovery": false,
+            "wave_reconfig_time": null,
+            "post_wave_feasibility": "INFEASIBLE",
+            "examined": 3240
+          },
+          {
+            "wave_index": 2,
+            "time": 5.0,
+            "disturbance": {
+              "failed_resources": [
+                "D1"
+              ],
+              "failed_nodes": [],
+              "failed_links": []
+            },
+            "pre_q": 0.42857142857142855,
+            "post_disturbance_q": 0.14285714285714285,
+            "newly_affected_task_ids": [
+              "T1"
+            ],
+            "unsatisfied_task_ids": [
+              "T1",
+              "T2",
+              "T4"
+            ],
+            "preempted_previous_wave": null,
+            "plan_status": "NO_ACTION",
+            "decision_time": null,
+            "activation_time": null,
+            "cancelled_time": null,
+            "wave_affected_recovery": 0.0,
+            "wave_full_recovery": false,
+            "wave_reconfig_time": null,
+            "post_wave_feasibility": "INFEASIBLE",
+            "examined": 2106
+          }
+        ]
+      },
+      {
+        "metrics": {
+          "scenario_name": "M4_三波渐进消耗至退化边界",
+          "policy_name": "NoReconfiguration",
+          "r_rec": 0.6666666666666666,
+          "r_no": 0.6666666666666666,
+          "delta_r": 0.0,
+          "final_quality": 0.5714285714285714,
+          "min_quality": 0.5714285714285714,
+          "mean_wave_recovery": 0.0,
+          "wave_full_recovery_rate": 0.0,
+          "cancelled_plan_count": 0,
+          "reconfig_persistence_ratio": null,
+          "persistence_sample_count": 0,
+          "mean_wave_compute_ms": 0.012499996955739334
+        },
+        "waves": [
+          {
+            "wave_index": 1,
+            "time": 0.0,
+            "disturbance": {
+              "failed_resources": [
+                "D1"
+              ],
+              "failed_nodes": [],
+              "failed_links": []
+            },
+            "pre_q": 1.0,
+            "post_disturbance_q": 0.7142857142857143,
+            "newly_affected_task_ids": [
+              "T1"
+            ],
+            "unsatisfied_task_ids": [
+              "T1"
+            ],
+            "preempted_previous_wave": null,
+            "plan_status": "NO_ACTION",
+            "decision_time": null,
+            "activation_time": null,
+            "cancelled_time": null,
+            "wave_affected_recovery": 0.0,
+            "wave_full_recovery": false,
+            "wave_reconfig_time": null,
+            "post_wave_feasibility": "FEASIBLE",
+            "examined": 6
+          },
+          {
+            "wave_index": 2,
+            "time": 4.0,
+            "disturbance": {
+              "failed_resources": [
+                "D5"
+              ],
+              "failed_nodes": [],
+              "failed_links": []
+            },
+            "pre_q": 0.7142857142857143,
+            "post_disturbance_q": 0.7142857142857143,
+            "newly_affected_task_ids": [],
+            "unsatisfied_task_ids": [
+              "T1"
+            ],
+            "preempted_previous_wave": null,
+            "plan_status": "NO_ACTION",
+            "decision_time": null,
+            "activation_time": null,
+            "cancelled_time": null,
+            "wave_affected_recovery": 0.0,
+            "wave_full_recovery": false,
+            "wave_reconfig_time": null,
+            "post_wave_feasibility": "FEASIBLE",
+            "examined": 28219
+          },
+          {
+            "wave_index": 3,
+            "time": 8.0,
+            "disturbance": {
+              "failed_resources": [],
+              "failed_nodes": [
+                "N5"
+              ],
+              "failed_links": []
+            },
+            "pre_q": 0.7142857142857143,
+            "post_disturbance_q": 0.5714285714285714,
+            "newly_affected_task_ids": [
+              "T2"
+            ],
+            "unsatisfied_task_ids": [
+              "T1",
+              "T2"
+            ],
+            "preempted_previous_wave": null,
+            "plan_status": "NO_ACTION",
+            "decision_time": null,
+            "activation_time": null,
+            "cancelled_time": null,
+            "wave_affected_recovery": 0.0,
+            "wave_full_recovery": false,
+            "wave_reconfig_time": null,
+            "post_wave_feasibility": "INFEASIBLE",
+            "examined": 1500
+          }
+        ]
+      }
+    ],
+    "FirstFitReconfiguration": [
+      {
+        "metrics": {
+          "scenario_name": "M1_顺序双波_连续恢复",
+          "policy_name": "FirstFitReconfiguration",
+          "r_rec": 0.8809523809523809,
+          "r_no": 0.46428571428571425,
+          "delta_r": 0.4166666666666667,
+          "final_quality": 1.0,
+          "min_quality": 0.5714285714285714,
+          "mean_wave_recovery": 1.0,
+          "wave_full_recovery_rate": 1.0,
+          "cancelled_plan_count": 0,
+          "reconfig_persistence_ratio": 1.0,
+          "persistence_sample_count": 1,
+          "mean_wave_compute_ms": 0.10725000174716115
+        },
+        "waves": [
+          {
+            "wave_index": 1,
+            "time": 0.0,
+            "disturbance": {
+              "failed_resources": [
+                "D1"
+              ],
+              "failed_nodes": [],
+              "failed_links": []
+            },
+            "pre_q": 1.0,
+            "post_disturbance_q": 0.7142857142857143,
+            "newly_affected_task_ids": [
+              "T1"
+            ],
+            "unsatisfied_task_ids": [
+              "T1"
+            ],
+            "preempted_previous_wave": null,
+            "plan_status": "ACTIVATED",
+            "decision_time": 1.0,
+            "activation_time": 2.0,
+            "cancelled_time": null,
+            "wave_affected_recovery": 1.0,
+            "wave_full_recovery": true,
+            "wave_reconfig_time": 2.0,
+            "post_wave_feasibility": "FEASIBLE",
+            "examined": 6
+          },
+          {
+            "wave_index": 2,
+            "time": 5.0,
+            "disturbance": {
+              "failed_resources": [
+                "D4"
+              ],
+              "failed_nodes": [],
+              "failed_links": []
+            },
+            "pre_q": 1.0,
+            "post_disturbance_q": 0.5714285714285714,
+            "newly_affected_task_ids": [
+              "T4"
+            ],
+            "unsatisfied_task_ids": [
+              "T4"
+            ],
+            "preempted_previous_wave": null,
+            "plan_status": "ACTIVATED",
+            "decision_time": 6.0,
+            "activation_time": 7.0,
+            "cancelled_time": null,
+            "wave_affected_recovery": 1.0,
+            "wave_full_recovery": true,
+            "wave_reconfig_time": 2.0,
+            "post_wave_feasibility": "FEASIBLE",
+            "examined": 20
+          }
+        ]
+      },
+      {
+        "metrics": {
+          "scenario_name": "M2_在途方案失效被抢占",
+          "policy_name": "FirstFitReconfiguration",
+          "r_rec": 0.7142857142857143,
+          "r_no": 0.7142857142857143,
+          "delta_r": 0.0,
+          "final_quality": 0.7142857142857143,
+          "min_quality": 0.7142857142857143,
+          "mean_wave_recovery": 0.0,
+          "wave_full_recovery_rate": 0.0,
+          "cancelled_plan_count": 1,
+          "reconfig_persistence_ratio": null,
+          "persistence_sample_count": 0,
+          "mean_wave_compute_ms": 0.29045000337646343
+        },
+        "waves": [
+          {
+            "wave_index": 1,
+            "time": 0.0,
+            "disturbance": {
+              "failed_resources": [
+                "D1"
+              ],
+              "failed_nodes": [],
+              "failed_links": []
+            },
+            "pre_q": 1.0,
+            "post_disturbance_q": 0.7142857142857143,
+            "newly_affected_task_ids": [
+              "T1"
+            ],
+            "unsatisfied_task_ids": [
+              "T1"
+            ],
+            "preempted_previous_wave": null,
+            "plan_status": "CANCELLED",
+            "decision_time": 1.0,
+            "activation_time": null,
+            "cancelled_time": 1.5,
+            "wave_affected_recovery": 0.0,
+            "wave_full_recovery": false,
+            "wave_reconfig_time": null,
+            "post_wave_feasibility": "FEASIBLE",
+            "examined": 6
+          },
+          {
+            "wave_index": 2,
+            "time": 1.5,
+            "disturbance": {
+              "failed_resources": [
+                "D5"
+              ],
+              "failed_nodes": [],
+              "failed_links": []
+            },
+            "pre_q": 0.7142857142857143,
+            "post_disturbance_q": 0.7142857142857143,
+            "newly_affected_task_ids": [],
+            "unsatisfied_task_ids": [
+              "T1"
+            ],
+            "preempted_previous_wave": 1,
+            "plan_status": "NO_ACTION",
+            "decision_time": null,
+            "activation_time": null,
+            "cancelled_time": null,
+            "wave_affected_recovery": 0.0,
+            "wave_full_recovery": false,
+            "wave_reconfig_time": null,
+            "post_wave_feasibility": "FEASIBLE",
+            "examined": 28219
+          }
+        ]
+      },
+      {
+        "metrics": {
+          "scenario_name": "M3_部分恢复后再遭打击",
+          "policy_name": "FirstFitReconfiguration",
+          "r_rec": 0.49999999999999994,
+          "r_no": 0.2619047619047619,
+          "delta_r": 0.23809523809523803,
+          "final_quality": 0.5714285714285714,
+          "min_quality": 0.2857142857142857,
+          "mean_wave_recovery": 0.325,
+          "wave_full_recovery_rate": 0.0,
+          "cancelled_plan_count": 0,
+          "reconfig_persistence_ratio": 1.0,
+          "persistence_sample_count": 1,
+          "mean_wave_compute_ms": 0.5208000002312474
+        },
+        "waves": [
+          {
+            "wave_index": 1,
+            "time": 0.0,
+            "disturbance": {
+              "failed_resources": [
+                "S2",
+                "S4"
+              ],
+              "failed_nodes": [],
+              "failed_links": []
+            },
+            "pre_q": 1.0,
+            "post_disturbance_q": 0.42857142857142855,
+            "newly_affected_task_ids": [
+              "T2",
+              "T4"
+            ],
+            "unsatisfied_task_ids": [
+              "T2",
+              "T4"
+            ],
+            "preempted_previous_wave": null,
+            "plan_status": "ACTIVATED",
+            "decision_time": 1.0,
+            "activation_time": 2.0,
+            "cancelled_time": null,
+            "wave_affected_recovery": 0.25,
+            "wave_full_recovery": false,
+            "wave_reconfig_time": 2.0,
+            "post_wave_feasibility": "INFEASIBLE",
+            "examined": 3240
+          },
+          {
+            "wave_index": 2,
+            "time": 5.0,
+            "disturbance": {
+              "failed_resources": [
+                "D1"
+              ],
+              "failed_nodes": [],
+              "failed_links": []
+            },
+            "pre_q": 0.5714285714285714,
+            "post_disturbance_q": 0.2857142857142857,
+            "newly_affected_task_ids": [
+              "T1"
+            ],
+            "unsatisfied_task_ids": [
+              "T1",
+              "T4"
+            ],
+            "preempted_previous_wave": null,
+            "plan_status": "ACTIVATED",
+            "decision_time": 6.0,
+            "activation_time": 7.0,
+            "cancelled_time": null,
+            "wave_affected_recovery": 0.4,
+            "wave_full_recovery": false,
+            "wave_reconfig_time": 2.0,
+            "post_wave_feasibility": "INFEASIBLE",
+            "examined": 2106
+          }
+        ]
+      },
+      {
+        "metrics": {
+          "scenario_name": "M4_三波渐进消耗至退化边界",
+          "policy_name": "FirstFitReconfiguration",
+          "r_rec": 0.7380952380952381,
+          "r_no": 0.6666666666666666,
+          "delta_r": 0.07142857142857151,
+          "final_quality": 0.7142857142857143,
+          "min_quality": 0.5714285714285714,
+          "mean_wave_recovery": 0.4444444444444444,
+          "wave_full_recovery_rate": 0.3333333333333333,
+          "cancelled_plan_count": 0,
+          "reconfig_persistence_ratio": 0.0,
+          "persistence_sample_count": 1,
+          "mean_wave_compute_ms": 0.3407666663406417
+        },
+        "waves": [
+          {
+            "wave_index": 1,
+            "time": 0.0,
+            "disturbance": {
+              "failed_resources": [
+                "D1"
+              ],
+              "failed_nodes": [],
+              "failed_links": []
+            },
+            "pre_q": 1.0,
+            "post_disturbance_q": 0.7142857142857143,
+            "newly_affected_task_ids": [
+              "T1"
+            ],
+            "unsatisfied_task_ids": [
+              "T1"
+            ],
+            "preempted_previous_wave": null,
+            "plan_status": "ACTIVATED",
+            "decision_time": 1.0,
+            "activation_time": 2.0,
+            "cancelled_time": null,
+            "wave_affected_recovery": 1.0,
+            "wave_full_recovery": true,
+            "wave_reconfig_time": 2.0,
+            "post_wave_feasibility": "FEASIBLE",
+            "examined": 6
+          },
+          {
+            "wave_index": 2,
+            "time": 4.0,
+            "disturbance": {
+              "failed_resources": [
+                "D5"
+              ],
+              "failed_nodes": [],
+              "failed_links": []
+            },
+            "pre_q": 1.0,
+            "post_disturbance_q": 0.7142857142857143,
+            "newly_affected_task_ids": [
+              "T1"
+            ],
+            "unsatisfied_task_ids": [
+              "T1"
+            ],
+            "preempted_previous_wave": null,
+            "plan_status": "NO_ACTION",
+            "decision_time": null,
+            "activation_time": null,
+            "cancelled_time": null,
+            "wave_affected_recovery": 0.0,
+            "wave_full_recovery": false,
+            "wave_reconfig_time": null,
+            "post_wave_feasibility": "FEASIBLE",
+            "examined": 28219
+          },
+          {
+            "wave_index": 3,
+            "time": 8.0,
+            "disturbance": {
+              "failed_resources": [],
+              "failed_nodes": [
+                "N5"
+              ],
+              "failed_links": []
+            },
+            "pre_q": 0.7142857142857143,
+            "post_disturbance_q": 0.5714285714285714,
+            "newly_affected_task_ids": [
+              "T2"
+            ],
+            "unsatisfied_task_ids": [
+              "T1",
+              "T2"
+            ],
+            "preempted_previous_wave": null,
+            "plan_status": "ACTIVATED",
+            "decision_time": 9.0,
+            "activation_time": 10.0,
+            "cancelled_time": null,
+            "wave_affected_recovery": 0.3333333333333333,
+            "wave_full_recovery": false,
+            "wave_reconfig_time": 2.0,
+            "post_wave_feasibility": "INFEASIBLE",
+            "examined": 1500
+          }
+        ]
+      }
+    ],
+    "PrioritySwapReconfiguration": [
+      {
+        "metrics": {
+          "scenario_name": "M1_顺序双波_连续恢复",
+          "policy_name": "PrioritySwapReconfiguration",
+          "r_rec": 0.8809523809523809,
+          "r_no": 0.46428571428571425,
+          "delta_r": 0.4166666666666667,
+          "final_quality": 1.0,
+          "min_quality": 0.5714285714285714,
+          "mean_wave_recovery": 1.0,
+          "wave_full_recovery_rate": 1.0,
+          "cancelled_plan_count": 0,
+          "reconfig_persistence_ratio": 1.0,
+          "persistence_sample_count": 1,
+          "mean_wave_compute_ms": 0.09765000140760094
+        },
+        "waves": [
+          {
+            "wave_index": 1,
+            "time": 0.0,
+            "disturbance": {
+              "failed_resources": [
+                "D1"
+              ],
+              "failed_nodes": [],
+              "failed_links": []
+            },
+            "pre_q": 1.0,
+            "post_disturbance_q": 0.7142857142857143,
+            "newly_affected_task_ids": [
+              "T1"
+            ],
+            "unsatisfied_task_ids": [
+              "T1"
+            ],
+            "preempted_previous_wave": null,
+            "plan_status": "ACTIVATED",
+            "decision_time": 1.0,
+            "activation_time": 2.0,
+            "cancelled_time": null,
+            "wave_affected_recovery": 1.0,
+            "wave_full_recovery": true,
+            "wave_reconfig_time": 2.0,
+            "post_wave_feasibility": "FEASIBLE",
+            "examined": 6
+          },
+          {
+            "wave_index": 2,
+            "time": 5.0,
+            "disturbance": {
+              "failed_resources": [
+                "D4"
+              ],
+              "failed_nodes": [],
+              "failed_links": []
+            },
+            "pre_q": 1.0,
+            "post_disturbance_q": 0.5714285714285714,
+            "newly_affected_task_ids": [
+              "T4"
+            ],
+            "unsatisfied_task_ids": [
+              "T4"
+            ],
+            "preempted_previous_wave": null,
+            "plan_status": "ACTIVATED",
+            "decision_time": 6.0,
+            "activation_time": 7.0,
+            "cancelled_time": null,
+            "wave_affected_recovery": 1.0,
+            "wave_full_recovery": true,
+            "wave_reconfig_time": 2.0,
+            "post_wave_feasibility": "FEASIBLE",
+            "examined": 20
+          }
+        ]
+      },
+      {
+        "metrics": {
+          "scenario_name": "M2_在途方案失效被抢占",
+          "policy_name": "PrioritySwapReconfiguration",
+          "r_rec": 0.9166666666666666,
+          "r_no": 0.7142857142857143,
+          "delta_r": 0.20238095238095233,
+          "final_quality": 1.0,
+          "min_quality": 0.7142857142857143,
+          "mean_wave_recovery": 0.5,
+          "wave_full_recovery_rate": 0.5,
+          "cancelled_plan_count": 1,
+          "reconfig_persistence_ratio": null,
+          "persistence_sample_count": 0,
+          "mean_wave_compute_ms": 0.42394999763928354
+        },
+        "waves": [
+          {
+            "wave_index": 1,
+            "time": 0.0,
+            "disturbance": {
+              "failed_resources": [
+                "D1"
+              ],
+              "failed_nodes": [],
+              "failed_links": []
+            },
+            "pre_q": 1.0,
+            "post_disturbance_q": 0.7142857142857143,
+            "newly_affected_task_ids": [
+              "T1"
+            ],
+            "unsatisfied_task_ids": [
+              "T1"
+            ],
+            "preempted_previous_wave": null,
+            "plan_status": "CANCELLED",
+            "decision_time": 1.0,
+            "activation_time": null,
+            "cancelled_time": 1.5,
+            "wave_affected_recovery": 0.0,
+            "wave_full_recovery": false,
+            "wave_reconfig_time": null,
+            "post_wave_feasibility": "FEASIBLE",
+            "examined": 6
+          },
+          {
+            "wave_index": 2,
+            "time": 1.5,
+            "disturbance": {
+              "failed_resources": [
+                "D5"
+              ],
+              "failed_nodes": [],
+              "failed_links": []
+            },
+            "pre_q": 0.7142857142857143,
+            "post_disturbance_q": 0.7142857142857143,
+            "newly_affected_task_ids": [],
+            "unsatisfied_task_ids": [
+              "T1"
+            ],
+            "preempted_previous_wave": 1,
+            "plan_status": "ACTIVATED",
+            "decision_time": 2.5,
+            "activation_time": 3.5,
+            "cancelled_time": null,
+            "wave_affected_recovery": 1.0,
+            "wave_full_recovery": true,
+            "wave_reconfig_time": 2.0,
+            "post_wave_feasibility": "FEASIBLE",
+            "examined": 28219
+          }
+        ]
+      },
+      {
+        "metrics": {
+          "scenario_name": "M3_部分恢复后再遭打击",
+          "policy_name": "PrioritySwapReconfiguration",
+          "r_rec": 0.7380952380952381,
+          "r_no": 0.2619047619047619,
+          "delta_r": 0.4761904761904762,
+          "final_quality": 0.8571428571428571,
+          "min_quality": 0.42857142857142855,
+          "mean_wave_recovery": 0.7083333333333333,
+          "wave_full_recovery_rate": 0.0,
+          "cancelled_plan_count": 0,
+          "reconfig_persistence_ratio": 1.0,
+          "persistence_sample_count": 1,
+          "mean_wave_compute_ms": 2.4502499982190784
+        },
+        "waves": [
+          {
+            "wave_index": 1,
+            "time": 0.0,
+            "disturbance": {
+              "failed_resources": [
+                "S2",
+                "S4"
+              ],
+              "failed_nodes": [],
+              "failed_links": []
+            },
+            "pre_q": 1.0,
+            "post_disturbance_q": 0.42857142857142855,
+            "newly_affected_task_ids": [
+              "T2",
+              "T4"
+            ],
+            "unsatisfied_task_ids": [
+              "T2",
+              "T4"
+            ],
+            "preempted_previous_wave": null,
+            "plan_status": "ACTIVATED",
+            "decision_time": 1.0,
+            "activation_time": 2.0,
+            "cancelled_time": null,
+            "wave_affected_recovery": 0.75,
+            "wave_full_recovery": false,
+            "wave_reconfig_time": 2.0,
+            "post_wave_feasibility": "INFEASIBLE",
+            "examined": 3240
+          },
+          {
+            "wave_index": 2,
+            "time": 5.0,
+            "disturbance": {
+              "failed_resources": [
+                "D1"
+              ],
+              "failed_nodes": [],
+              "failed_links": []
+            },
+            "pre_q": 0.8571428571428571,
+            "post_disturbance_q": 0.5714285714285714,
+            "newly_affected_task_ids": [
+              "T1"
+            ],
+            "unsatisfied_task_ids": [
+              "T1",
+              "T2"
+            ],
+            "preempted_previous_wave": null,
+            "plan_status": "ACTIVATED",
+            "decision_time": 6.0,
+            "activation_time": 7.0,
+            "cancelled_time": null,
+            "wave_affected_recovery": 0.6666666666666666,
+            "wave_full_recovery": false,
+            "wave_reconfig_time": 2.0,
+            "post_wave_feasibility": "INFEASIBLE",
+            "examined": 2106
+          }
+        ]
+      },
+      {
+        "metrics": {
+          "scenario_name": "M4_三波渐进消耗至退化边界",
+          "policy_name": "PrioritySwapReconfiguration",
+          "r_rec": 0.8095238095238096,
+          "r_no": 0.6666666666666666,
+          "delta_r": 0.14285714285714302,
+          "final_quality": 0.7142857142857143,
+          "min_quality": 0.7142857142857143,
+          "mean_wave_recovery": 0.6666666666666666,
+          "wave_full_recovery_rate": 0.6666666666666666,
+          "cancelled_plan_count": 0,
+          "reconfig_persistence_ratio": 0.16666666666666666,
+          "persistence_sample_count": 2,
+          "mean_wave_compute_ms": 0.222066667144342
+        },
+        "waves": [
+          {
+            "wave_index": 1,
+            "time": 0.0,
+            "disturbance": {
+              "failed_resources": [
+                "D1"
+              ],
+              "failed_nodes": [],
+              "failed_links": []
+            },
+            "pre_q": 1.0,
+            "post_disturbance_q": 0.7142857142857143,
+            "newly_affected_task_ids": [
+              "T1"
+            ],
+            "unsatisfied_task_ids": [
+              "T1"
+            ],
+            "preempted_previous_wave": null,
+            "plan_status": "ACTIVATED",
+            "decision_time": 1.0,
+            "activation_time": 2.0,
+            "cancelled_time": null,
+            "wave_affected_recovery": 1.0,
+            "wave_full_recovery": true,
+            "wave_reconfig_time": 2.0,
+            "post_wave_feasibility": "FEASIBLE",
+            "examined": 6
+          },
+          {
+            "wave_index": 2,
+            "time": 4.0,
+            "disturbance": {
+              "failed_resources": [
+                "D5"
+              ],
+              "failed_nodes": [],
+              "failed_links": []
+            },
+            "pre_q": 1.0,
+            "post_disturbance_q": 0.7142857142857143,
+            "newly_affected_task_ids": [
+              "T1"
+            ],
+            "unsatisfied_task_ids": [
+              "T1"
+            ],
+            "preempted_previous_wave": null,
+            "plan_status": "ACTIVATED",
+            "decision_time": 5.0,
+            "activation_time": 6.0,
+            "cancelled_time": null,
+            "wave_affected_recovery": 1.0,
+            "wave_full_recovery": true,
+            "wave_reconfig_time": 2.0,
+            "post_wave_feasibility": "FEASIBLE",
+            "examined": 28219
+          },
+          {
+            "wave_index": 3,
+            "time": 8.0,
+            "disturbance": {
+              "failed_resources": [],
+              "failed_nodes": [
+                "N5"
+              ],
+              "failed_links": []
+            },
+            "pre_q": 1.0,
+            "post_disturbance_q": 0.7142857142857143,
+            "newly_affected_task_ids": [
+              "T1"
+            ],
+            "unsatisfied_task_ids": [
+              "T1"
+            ],
+            "preempted_previous_wave": null,
+            "plan_status": "NO_ACTION",
+            "decision_time": null,
+            "activation_time": null,
+            "cancelled_time": null,
+            "wave_affected_recovery": 0.0,
+            "wave_full_recovery": false,
+            "wave_reconfig_time": null,
+            "post_wave_feasibility": "INFEASIBLE",
+            "examined": 1500
+          }
+        ]
+      }
+    ]
+  }
+}

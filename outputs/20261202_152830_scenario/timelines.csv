@@ -1,0 +1,9 @@
+﻿scenario_index,scenario_name,mode,time,event,q_value,satisfied_tasks,total_tasks
+1,S0_单资源R_S1失效,reconfig,0.0,initial,1.0,2,2
+1,S0_单资源R_S1失效,reconfig,0.0,disturbance,0.5,1,2
+1,S0_单资源R_S1失效,reconfig,1.0,decision,0.5,1,2
+1,S0_单资源R_S1失效,reconfig,2.0,activation,1.0,2,2
+1,S0_单资源R_S1失效,reconfig,10.0,horizon,1.0,2,2
+1,S0_单资源R_S1失效,no_reconfig,0.0,initial,1.0,2,2
+1,S0_单资源R_S1失效,no_reconfig,0.0,disturbance,0.5,1,2
+1,S0_单资源R_S1失效,no_reconfig,10.0,horizon,0.5,1,2

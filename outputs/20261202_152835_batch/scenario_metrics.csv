@@ -1,0 +1,5 @@
+﻿scenario_index,scenario_name,nodes,resources,tasks,disturbance_desc,feasibility,examined_states,actual_success_Y,affected_recovery_rho,reconfig_time_T_rec,r_rec,r_no,delta_r,horizon,max_reconfig_time
+1,S1_资源D1失效,9,10,3,资源:D1,FEASIBLE,5,True,1.0,2.0,0.9333333333333333,0.6666666666666666,0.2666666666666667,10.0,
+2,S2_节点N2失效,9,10,3,节点:N2,INFEASIBLE,115,False,0.0,,0.6666666666666666,0.6666666666666666,0.0,10.0,
+3,S3_链路N1_N2失效,9,10,3,链路:N1->N2,FEASIBLE,214,False,0.0,,0.6666666666666666,0.6666666666666666,0.0,10.0,
+4,S4_多资源失效_部分恢复,9,10,3,"资源:D1,D4,S2",INFEASIBLE,15,False,0.5,2.0,0.6,0.3333333333333333,0.26666666666666666,10.0,

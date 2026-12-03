@@ -4,4 +4,4 @@ __pycache__/
 .pytest_tmp/
 *.egg-info/
 .coverage
-outputs/
+

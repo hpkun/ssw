@@ -1,0 +1,17 @@
+{
+  "created_at": "2026-12-02T19:39:15+08:00",
+  "run_name": "stage3b_multi_wave",
+  "mode": "multi_wave",
+  "policy_names": [
+    "NoReconfiguration",
+    "FirstFitReconfiguration",
+    "PrioritySwapReconfiguration"
+  ],
+  "scenario_count": 4,
+  "feasibility_budget": 100000,
+  "git_commit": "6b4d3df",
+  "git_dirty": true,
+  "plot_enabled": false,
+  "matplotlib_available": true,
+  "figures": []
+}

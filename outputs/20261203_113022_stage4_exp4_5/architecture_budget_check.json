@@ -1,0 +1,32 @@
+{
+  "verified": true,
+  "architectures": {
+    "concentrated": {
+      "nodes": 100,
+      "resources": 300,
+      "capacity_S": 140,
+      "capacity_D": 200,
+      "capacity_A": 140,
+      "enabled_links": 420,
+      "tasks": 20
+    },
+    "dispersed": {
+      "nodes": 100,
+      "resources": 300,
+      "capacity_S": 140,
+      "capacity_D": 200,
+      "capacity_A": 140,
+      "enabled_links": 420,
+      "tasks": 20
+    },
+    "cross_linked": {
+      "nodes": 100,
+      "resources": 300,
+      "capacity_S": 140,
+      "capacity_D": 200,
+      "capacity_A": 140,
+      "enabled_links": 420,
+      "tasks": 20
+    }
+  }
+}

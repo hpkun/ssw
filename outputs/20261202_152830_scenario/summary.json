@@ -1,0 +1,66 @@
+{
+  "summary": null,
+  "scenarios": [
+    {
+      "scenario_index": 1,
+      "scenario_name": "S0_单资源R_S1失效",
+      "disturbance": {
+        "failed_resources": [
+          "R_S1"
+        ],
+        "failed_nodes": [],
+        "failed_links": []
+      },
+      "affected_task_ids": [
+        "T1"
+      ],
+      "healthy_task_ids": [
+        "T2"
+      ],
+      "metrics": {
+        "scenario_index": 1,
+        "scenario_name": "S0_单资源R_S1失效",
+        "nodes": 8,
+        "resources": 12,
+        "tasks": 2,
+        "disturbance_desc": "资源:R_S1",
+        "feasibility": "FEASIBLE",
+        "examined_states": 3,
+        "actual_success_Y": true,
+        "affected_recovery_rho": 1.0,
+        "reconfig_time_T_rec": 2.0,
+        "r_rec": 0.9,
+        "r_no": 0.5,
+        "delta_r": 0.4,
+        "horizon": 10.0,
+        "max_reconfig_time": null
+      },
+      "assignments": [
+        {
+          "scenario_index": 1,
+          "scenario_name": "S0_单资源R_S1失效",
+          "task_id": "T1",
+          "weight": 1.0,
+          "demand": 1,
+          "initial_chain": "R_S1->R_D1->R_A1",
+          "disturbed_valid": false,
+          "final_chain": "R_S3->R_D1->R_A1",
+          "final_valid": true,
+          "change_status": "reconfigured"
+        },
+        {
+          "scenario_index": 1,
+          "scenario_name": "S0_单资源R_S1失效",
+          "task_id": "T2",
+          "weight": 1.0,
+          "demand": 1,
+          "initial_chain": "R_S2->R_D2->R_A2",
+          "disturbed_valid": true,
+          "final_chain": "R_S2->R_D2->R_A2",
+          "final_valid": true,
+          "change_status": "kept"
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,864 @@
+{
+  "num_nodes": 30,
+  "replicates": 8,
+  "feasibility_budget": 500,
+  "seed": 42,
+  "factor_names": [
+    "capacity_redundancy",
+    "node_dispersion",
+    "cross_link_reallocation",
+    "attack_intensity",
+    "deadline_and_delay"
+  ],
+  "entries": [
+    {
+      "factor": "capacity_redundancy",
+      "indicator_code": "A1",
+      "low_value": 1.0,
+      "high_value": 1.0,
+      "delta": 0.0,
+      "response": "insensitive"
+    },
+    {
+      "factor": "capacity_redundancy",
+      "indicator_code": "A2",
+      "low_value": 0.807142857142857,
+      "high_value": 0.8733766233766235,
+      "delta": 0.06623376623376642,
+      "response": "sensitive"
+    },
+    {
+      "factor": "capacity_redundancy",
+      "indicator_code": "A3",
+      "low_value": 0.9515873015873014,
+      "high_value": 0.9437229437229439,
+      "delta": -0.007864357864357574,
+      "response": "sensitive"
+    },
+    {
+      "factor": "capacity_redundancy",
+      "indicator_code": "A4",
+      "low_value": 1.0,
+      "high_value": 1.0,
+      "delta": 0.0,
+      "response": "insensitive"
+    },
+    {
+      "factor": "capacity_redundancy",
+      "indicator_code": "A5",
+      "low_value": 1.0,
+      "high_value": 1.0,
+      "delta": 0.0,
+      "response": "insensitive"
+    },
+    {
+      "factor": "capacity_redundancy",
+      "indicator_code": "B1",
+      "low_value": 1.0,
+      "high_value": 1.0,
+      "delta": 0.0,
+      "response": "insensitive"
+    },
+    {
+      "factor": "capacity_redundancy",
+      "indicator_code": "B2",
+      "low_value": 1.0,
+      "high_value": 1.0,
+      "delta": 0.0,
+      "response": "insensitive"
+    },
+    {
+      "factor": "capacity_redundancy",
+      "indicator_code": "B3",
+      "low_value": 1.0,
+      "high_value": 1.0,
+      "delta": 0.0,
+      "response": "insensitive"
+    },
+    {
+      "factor": "capacity_redundancy",
+      "indicator_code": "B4",
+      "low_value": 1.0,
+      "high_value": 1.0,
+      "delta": 0.0,
+      "response": "insensitive"
+    },
+    {
+      "factor": "capacity_redundancy",
+      "indicator_code": "B5",
+      "low_value": 1.0,
+      "high_value": 1.0,
+      "delta": 0.0,
+      "response": "insensitive"
+    },
+    {
+      "factor": "capacity_redundancy",
+      "indicator_code": "C1",
+      "low_value": 0.9555555555555556,
+      "high_value": 0.9555555555555556,
+      "delta": 0.0,
+      "response": "insensitive"
+    },
+    {
+      "factor": "capacity_redundancy",
+      "indicator_code": "C2",
+      "low_value": 0.28888888888888886,
+      "high_value": 0.28888888888888886,
+      "delta": 0.0,
+      "response": "insensitive"
+    },
+    {
+      "factor": "capacity_redundancy",
+      "indicator_code": "C3",
+      "low_value": 0.8666666666666668,
+      "high_value": 0.8666666666666668,
+      "delta": 0.0,
+      "response": "insensitive"
+    },
+    {
+      "factor": "capacity_redundancy",
+      "indicator_code": "C4",
+      "low_value": 2.0,
+      "high_value": 2.0,
+      "delta": 0.0,
+      "response": "insensitive"
+    },
+    {
+      "factor": "capacity_redundancy",
+      "indicator_code": "C5",
+      "low_value": 0.0,
+      "high_value": 0.0,
+      "delta": 0.0,
+      "response": "insensitive"
+    },
+    {
+      "factor": "capacity_redundancy",
+      "indicator_code": "D1",
+      "low_value": 0.20833333333333331,
+      "high_value": 0.20833333333333331,
+      "delta": 0.0,
+      "response": "insensitive"
+    },
+    {
+      "factor": "capacity_redundancy",
+      "indicator_code": "D2",
+      "low_value": 1.0,
+      "high_value": 1.0,
+      "delta": 0.0,
+      "response": "insensitive"
+    },
+    {
+      "factor": "capacity_redundancy",
+      "indicator_code": "D3",
+      "low_value": 1.0,
+      "high_value": 1.0,
+      "delta": 0.0,
+      "response": "insensitive"
+    },
+    {
+      "factor": "capacity_redundancy",
+      "indicator_code": "D4",
+      "low_value": 0.7936679213855183,
+      "high_value": 0.8621449650518602,
+      "delta": 0.06847704366634189,
+      "response": "sensitive"
+    },
+    {
+      "factor": "capacity_redundancy",
+      "indicator_code": "D5",
+      "low_value": 0.2152124980057124,
+      "high_value": 0.2315125002496643,
+      "delta": 0.016300002243951894,
+      "response": "sensitive"
+    },
+    {
+      "factor": "node_dispersion",
+      "indicator_code": "A1",
+      "low_value": 0.875,
+      "high_value": 1.0,
+      "delta": 0.125,
+      "response": "sensitive"
+    },
+    {
+      "factor": "node_dispersion",
+      "indicator_code": "A2",
+      "low_value": 0.807142857142857,
+      "high_value": 0.807142857142857,
+      "delta": 0.0,
+      "response": "insensitive"
+    },
+    {
+      "factor": "node_dispersion",
+      "indicator_code": "A3",
+      "low_value": 0.8277777777777778,
+      "high_value": 0.9515873015873014,
+      "delta": 0.12380952380952359,
+      "response": "sensitive"
+    },
+    {
+      "factor": "node_dispersion",
+      "indicator_code": "A4",
+      "low_value": 1.0,
+      "high_value": 1.0,
+      "delta": 0.0,
+      "response": "insensitive"
+    },
+    {
+      "factor": "node_dispersion",
+      "indicator_code": "A5",
+      "low_value": 0.5,
+      "high_value": 1.0,
+      "delta": 0.5,
+      "response": "sensitive"
+    },
+    {
+      "factor": "node_dispersion",
+      "indicator_code": "B1",
+      "low_value": 1.0,
+      "high_value": 1.0,
+      "delta": 0.0,
+      "response": "insensitive"
+    },
+    {
+      "factor": "node_dispersion",
+      "indicator_code": "B2",
+      "low_value": 1.0,
+      "high_value": 1.0,
+      "delta": 0.0,
+      "response": "insensitive"
+    },
+    {
+      "factor": "node_dispersion",
+      "indicator_code": "B3",
+      "low_value": 1.0,
+      "high_value": 1.0,
+      "delta": 0.0,
+      "response": "insensitive"
+    },
+    {
+      "factor": "node_dispersion",
+      "indicator_code": "B4",
+      "low_value": 1.0,
+      "high_value": 1.0,
+      "delta": 0.0,
+      "response": "insensitive"
+    },
+    {
+      "factor": "node_dispersion",
+      "indicator_code": "B5",
+      "low_value": 1.0,
+      "high_value": 1.0,
+      "delta": 0.0,
+      "response": "insensitive"
+    },
+    {
+      "factor": "node_dispersion",
+      "indicator_code": "C1",
+      "low_value": 0.9583333333333334,
+      "high_value": 0.9555555555555556,
+      "delta": -0.002777777777777768,
+      "response": "sensitive"
+    },
+    {
+      "factor": "node_dispersion",
+      "indicator_code": "C2",
+      "low_value": 0.27083333333333337,
+      "high_value": 0.28888888888888886,
+      "delta": 0.01805555555555549,
+      "response": "sensitive"
+    },
+    {
+      "factor": "node_dispersion",
+      "indicator_code": "C3",
+      "low_value": 0.8666666666666666,
+      "high_value": 0.8666666666666668,
+      "delta": 2.220446049250313e-16,
+      "response": "insensitive"
+    },
+    {
+      "factor": "node_dispersion",
+      "indicator_code": "C4",
+      "low_value": 2.0,
+      "high_value": 2.0,
+      "delta": 0.0,
+      "response": "insensitive"
+    },
+    {
+      "factor": "node_dispersion",
+      "indicator_code": "C5",
+      "low_value": 0.0,
+      "high_value": 0.0,
+      "delta": 0.0,
+      "response": "insensitive"
+    },
+    {
+      "factor": "node_dispersion",
+      "indicator_code": "D1",
+      "low_value": 0.3125,
+      "high_value": 0.20833333333333331,
+      "delta": -0.10416666666666669,
+      "response": "sensitive"
+    },
+    {
+      "factor": "node_dispersion",
+      "indicator_code": "D2",
+      "low_value": 1.0,
+      "high_value": 1.0,
+      "delta": 0.0,
+      "response": "insensitive"
+    },
+    {
+      "factor": "node_dispersion",
+      "indicator_code": "D3",
+      "low_value": 1.0,
+      "high_value": 1.0,
+      "delta": 0.0,
+      "response": "insensitive"
+    },
+    {
+      "factor": "node_dispersion",
+      "indicator_code": "D4",
+      "low_value": 0.7886018141703998,
+      "high_value": 0.7936679213855183,
+      "delta": 0.005066107215118576,
+      "response": "sensitive"
+    },
+    {
+      "factor": "node_dispersion",
+      "indicator_code": "D5",
+      "low_value": 0.2696999999898253,
+      "high_value": 0.2152124980057124,
+      "delta": -0.054487501984112896,
+      "response": "sensitive"
+    },
+    {
+      "factor": "cross_link_reallocation",
+      "indicator_code": "A1",
+      "low_value": 1.0,
+      "high_value": 1.0,
+      "delta": 0.0,
+      "response": "insensitive"
+    },
+    {
+      "factor": "cross_link_reallocation",
+      "indicator_code": "A2",
+      "low_value": 0.807142857142857,
+      "high_value": 0.807142857142857,
+      "delta": 0.0,
+      "response": "insensitive"
+    },
+    {
+      "factor": "cross_link_reallocation",
+      "indicator_code": "A3",
+      "low_value": 0.9515873015873014,
+      "high_value": 0.9515873015873014,
+      "delta": 0.0,
+      "response": "insensitive"
+    },
+    {
+      "factor": "cross_link_reallocation",
+      "indicator_code": "A4",
+      "low_value": 1.0,
+      "high_value": 1.0,
+      "delta": 0.0,
+      "response": "insensitive"
+    },
+    {
+      "factor": "cross_link_reallocation",
+      "indicator_code": "A5",
+      "low_value": 1.0,
+      "high_value": 1.0,
+      "delta": 0.0,
+      "response": "insensitive"
+    },
+    {
+      "factor": "cross_link_reallocation",
+      "indicator_code": "B1",
+      "low_value": 1.0,
+      "high_value": 1.0,
+      "delta": 0.0,
+      "response": "insensitive"
+    },
+    {
+      "factor": "cross_link_reallocation",
+      "indicator_code": "B2",
+      "low_value": 1.0,
+      "high_value": 1.0,
+      "delta": 0.0,
+      "response": "insensitive"
+    },
+    {
+      "factor": "cross_link_reallocation",
+      "indicator_code": "B3",
+      "low_value": 1.0,
+      "high_value": 1.0,
+      "delta": 0.0,
+      "response": "insensitive"
+    },
+    {
+      "factor": "cross_link_reallocation",
+      "indicator_code": "B4",
+      "low_value": 1.0,
+      "high_value": 1.0,
+      "delta": 0.0,
+      "response": "insensitive"
+    },
+    {
+      "factor": "cross_link_reallocation",
+      "indicator_code": "B5",
+      "low_value": 1.0,
+      "high_value": 1.0,
+      "delta": 0.0,
+      "response": "insensitive"
+    },
+    {
+      "factor": "cross_link_reallocation",
+      "indicator_code": "C1",
+      "low_value": 0.9611111111111111,
+      "high_value": 0.9611111111111111,
+      "delta": 0.0,
+      "response": "insensitive"
+    },
+    {
+      "factor": "cross_link_reallocation",
+      "indicator_code": "C2",
+      "low_value": 0.25277777777777777,
+      "high_value": 0.25277777777777777,
+      "delta": 0.0,
+      "response": "insensitive"
+    },
+    {
+      "factor": "cross_link_reallocation",
+      "indicator_code": "C3",
+      "low_value": 0.8666666666666669,
+      "high_value": 0.8666666666666669,
+      "delta": 0.0,
+      "response": "insensitive"
+    },
+    {
+      "factor": "cross_link_reallocation",
+      "indicator_code": "C4",
+      "low_value": 2.0,
+      "high_value": 2.0,
+      "delta": 0.0,
+      "response": "insensitive"
+    },
+    {
+      "factor": "cross_link_reallocation",
+      "indicator_code": "C5",
+      "low_value": 0.0,
+      "high_value": 0.0,
+      "delta": 0.0,
+      "response": "insensitive"
+    },
+    {
+      "factor": "cross_link_reallocation",
+      "indicator_code": "D1",
+      "low_value": 0.2777777777777778,
+      "high_value": 0.27083333333333337,
+      "delta": -0.00694444444444442,
+      "response": "sensitive"
+    },
+    {
+      "factor": "cross_link_reallocation",
+      "indicator_code": "D2",
+      "low_value": 1.0,
+      "high_value": 1.0,
+      "delta": 0.0,
+      "response": "insensitive"
+    },
+    {
+      "factor": "cross_link_reallocation",
+      "indicator_code": "D3",
+      "low_value": 1.0,
+      "high_value": 1.0,
+      "delta": 0.0,
+      "response": "insensitive"
+    },
+    {
+      "factor": "cross_link_reallocation",
+      "indicator_code": "D4",
+      "low_value": 0.8125,
+      "high_value": 0.8125,
+      "delta": 0.0,
+      "response": "insensitive"
+    },
+    {
+      "factor": "cross_link_reallocation",
+      "indicator_code": "D5",
+      "low_value": 0.2554374987084884,
+      "high_value": 0.24752500212343875,
+      "delta": -0.007912496585049666,
+      "response": "sensitive"
+    },
+    {
+      "factor": "attack_intensity",
+      "indicator_code": "A1",
+      "low_value": 1.0,
+      "high_value": 1.0,
+      "delta": 0.0,
+      "response": "insensitive"
+    },
+    {
+      "factor": "attack_intensity",
+      "indicator_code": "A2",
+      "low_value": 0.807142857142857,
+      "high_value": 0.807142857142857,
+      "delta": 0.0,
+      "response": "insensitive"
+    },
+    {
+      "factor": "attack_intensity",
+      "indicator_code": "A3",
+      "low_value": 0.9515873015873014,
+      "high_value": 0.9515873015873014,
+      "delta": 0.0,
+      "response": "insensitive"
+    },
+    {
+      "factor": "attack_intensity",
+      "indicator_code": "A4",
+      "low_value": 1.0,
+      "high_value": 1.0,
+      "delta": 0.0,
+      "response": "insensitive"
+    },
+    {
+      "factor": "attack_intensity",
+      "indicator_code": "A5",
+      "low_value": 1.0,
+      "high_value": 1.0,
+      "delta": 0.0,
+      "response": "insensitive"
+    },
+    {
+      "factor": "attack_intensity",
+      "indicator_code": "B1",
+      "low_value": 1.0,
+      "high_value": 1.0,
+      "delta": 0.0,
+      "response": "insensitive"
+    },
+    {
+      "factor": "attack_intensity",
+      "indicator_code": "B2",
+      "low_value": 1.0,
+      "high_value": 1.0,
+      "delta": 0.0,
+      "response": "insensitive"
+    },
+    {
+      "factor": "attack_intensity",
+      "indicator_code": "B3",
+      "low_value": 1.0,
+      "high_value": 1.0,
+      "delta": 0.0,
+      "response": "insensitive"
+    },
+    {
+      "factor": "attack_intensity",
+      "indicator_code": "B4",
+      "low_value": 1.0,
+      "high_value": 1.0,
+      "delta": 0.0,
+      "response": "insensitive"
+    },
+    {
+      "factor": "attack_intensity",
+      "indicator_code": "B5",
+      "low_value": 1.0,
+      "high_value": 1.0,
+      "delta": 0.0,
+      "response": "insensitive"
+    },
+    {
+      "factor": "attack_intensity",
+      "indicator_code": "C1",
+      "low_value": 0.9555555555555556,
+      "high_value": 0.8972222222222223,
+      "delta": -0.05833333333333335,
+      "response": "sensitive"
+    },
+    {
+      "factor": "attack_intensity",
+      "indicator_code": "C2",
+      "low_value": 0.28888888888888886,
+      "high_value": 0.6680555555555555,
+      "delta": 0.37916666666666665,
+      "response": "sensitive"
+    },
+    {
+      "factor": "attack_intensity",
+      "indicator_code": "C3",
+      "low_value": 0.8666666666666668,
+      "high_value": 0.8666666666666665,
+      "delta": -3.3306690738754696e-16,
+      "response": "insensitive"
+    },
+    {
+      "factor": "attack_intensity",
+      "indicator_code": "C4",
+      "low_value": 2.0,
+      "high_value": 2.0,
+      "delta": 0.0,
+      "response": "insensitive"
+    },
+    {
+      "factor": "attack_intensity",
+      "indicator_code": "C5",
+      "low_value": 0.0,
+      "high_value": 0.0,
+      "delta": 0.0,
+      "response": "insensitive"
+    },
+    {
+      "factor": "attack_intensity",
+      "indicator_code": "D1",
+      "low_value": 0.20833333333333331,
+      "high_value": 0.4930555555555556,
+      "delta": 0.28472222222222227,
+      "response": "sensitive"
+    },
+    {
+      "factor": "attack_intensity",
+      "indicator_code": "D2",
+      "low_value": 1.0,
+      "high_value": 1.0,
+      "delta": 0.0,
+      "response": "insensitive"
+    },
+    {
+      "factor": "attack_intensity",
+      "indicator_code": "D3",
+      "low_value": 1.0,
+      "high_value": 1.0,
+      "delta": 0.0,
+      "response": "insensitive"
+    },
+    {
+      "factor": "attack_intensity",
+      "indicator_code": "D4",
+      "low_value": 0.7936679213855183,
+      "high_value": 0.7370156214611248,
+      "delta": -0.05665229992439358,
+      "response": "sensitive"
+    },
+    {
+      "factor": "attack_intensity",
+      "indicator_code": "D5",
+      "low_value": 0.2152124980057124,
+      "high_value": 0.24582500373071525,
+      "delta": 0.030612505725002848,
+      "response": "sensitive"
+    },
+    {
+      "factor": "deadline_and_delay",
+      "indicator_code": "A1",
+      "low_value": 1.0,
+      "high_value": 1.0,
+      "delta": 0.0,
+      "response": "insensitive"
+    },
+    {
+      "factor": "deadline_and_delay",
+      "indicator_code": "A2",
+      "low_value": 0.807142857142857,
+      "high_value": 0.807142857142857,
+      "delta": 0.0,
+      "response": "insensitive"
+    },
+    {
+      "factor": "deadline_and_delay",
+      "indicator_code": "A3",
+      "low_value": 0.9515873015873014,
+      "high_value": 0.9515873015873014,
+      "delta": 0.0,
+      "response": "insensitive"
+    },
+    {
+      "factor": "deadline_and_delay",
+      "indicator_code": "A4",
+      "low_value": 1.0,
+      "high_value": 1.0,
+      "delta": 0.0,
+      "response": "insensitive"
+    },
+    {
+      "factor": "deadline_and_delay",
+      "indicator_code": "A5",
+      "low_value": 1.0,
+      "high_value": 1.0,
+      "delta": 0.0,
+      "response": "insensitive"
+    },
+    {
+      "factor": "deadline_and_delay",
+      "indicator_code": "B1",
+      "low_value": 1.0,
+      "high_value": 0.0,
+      "delta": -1.0,
+      "response": "sensitive"
+    },
+    {
+      "factor": "deadline_and_delay",
+      "indicator_code": "B2",
+      "low_value": 1.0,
+      "high_value": 0.0,
+      "delta": -1.0,
+      "response": "sensitive"
+    },
+    {
+      "factor": "deadline_and_delay",
+      "indicator_code": "B3",
+      "low_value": 1.0,
+      "high_value": 0.0,
+      "delta": -1.0,
+      "response": "sensitive"
+    },
+    {
+      "factor": "deadline_and_delay",
+      "indicator_code": "B4",
+      "low_value": 1.0,
+      "high_value": 0.0,
+      "delta": -1.0,
+      "response": "sensitive"
+    },
+    {
+      "factor": "deadline_and_delay",
+      "indicator_code": "B5",
+      "low_value": 1.0,
+      "high_value": 1.0,
+      "delta": 0.0,
+      "response": "insensitive"
+    },
+    {
+      "factor": "deadline_and_delay",
+      "indicator_code": "C1",
+      "low_value": 0.9555555555555556,
+      "high_value": 0.939642979609579,
+      "delta": -0.015912575945976615,
+      "response": "sensitive"
+    },
+    {
+      "factor": "deadline_and_delay",
+      "indicator_code": "C2",
+      "low_value": 0.28888888888888886,
+      "high_value": 0.27297631294291236,
+      "delta": -0.015912575945976504,
+      "response": "sensitive"
+    },
+    {
+      "factor": "deadline_and_delay",
+      "indicator_code": "C3",
+      "low_value": 0.8666666666666668,
+      "high_value": 0.8189289388287371,
+      "delta": -0.04773772783792973,
+      "response": "sensitive"
+    },
+    {
+      "factor": "deadline_and_delay",
+      "indicator_code": "C4",
+      "low_value": 2.0,
+      "high_value": null,
+      "delta": null,
+      "response": "N/A"
+    },
+    {
+      "factor": "deadline_and_delay",
+      "indicator_code": "C5",
+      "low_value": 0.0,
+      "high_value": 1.0,
+      "delta": 1.0,
+      "response": "sensitive"
+    },
+    {
+      "factor": "deadline_and_delay",
+      "indicator_code": "D1",
+      "low_value": 0.20833333333333331,
+      "high_value": 0.20833333333333331,
+      "delta": 0.0,
+      "response": "insensitive"
+    },
+    {
+      "factor": "deadline_and_delay",
+      "indicator_code": "D2",
+      "low_value": 1.0,
+      "high_value": 1.0,
+      "delta": 0.0,
+      "response": "insensitive"
+    },
+    {
+      "factor": "deadline_and_delay",
+      "indicator_code": "D3",
+      "low_value": 1.0,
+      "high_value": 1.0,
+      "delta": 0.0,
+      "response": "insensitive"
+    },
+    {
+      "factor": "deadline_and_delay",
+      "indicator_code": "D4",
+      "low_value": 0.7936679213855183,
+      "high_value": 0.7936679213855183,
+      "delta": 0.0,
+      "response": "insensitive"
+    },
+    {
+      "factor": "deadline_and_delay",
+      "indicator_code": "D5",
+      "low_value": 0.2152124980057124,
+      "high_value": 0.2870874996006023,
+      "delta": 0.07187500159488991,
+      "response": "sensitive"
+    }
+  ],
+  "attribution_cases": [
+    {
+      "category": "结构集中短板",
+      "source_condition": "node_dispersion: concentrated→dispersed",
+      "key_metrics": {
+        "A3_low": 0.8277777777777778,
+        "A3_high": 0.9515873015873014,
+        "C1_low": 0.9583333333333334,
+        "C1_high": 0.9555555555555556
+      },
+      "optimization_direction": "检查高容量功能资源在节点间的集中度。"
+    },
+    {
+      "category": "策略兑现短板",
+      "source_condition": "固定参考案例 B3: 有向链路断联联合调整（搜索预算≥100000）",
+      "key_metrics": {
+        "P_pot_low": 1.0,
+        "FirstFit_P_act": 0.0,
+        "PrioritySwap_P_act": 1.0,
+        "FirstFit_affected_recovery": 0.0,
+        "PrioritySwap_affected_recovery": 1.0
+      },
+      "optimization_direction": "在已证可行场景检验正常任务腾挪与策略兑现。"
+    },
+    {
+      "category": "响应时效短板",
+      "source_condition": "deadline_and_delay: 宽松常数→紧时限参数化",
+      "key_metrics": {
+        "C5_low": 0.0,
+        "C5_high": 1.0,
+        "C4_low": 2.0,
+        "C4_high": null,
+        "B2_delta": -1.0
+      },
+      "optimization_direction": "检查时限及参数化切换耗时；该模型非实测装备延迟。"
+    },
+    {
+      "category": "跨波存续/余量短板",
+      "source_condition": "concentrated/random→hub→area_jamming",
+      "key_metrics": {
+        "S_persist": 0.5,
+        "persistence_sample_count": 2.0,
+        "Q_final": 1.0,
+        "Q_min": 0.6666666666666666,
+        "post_capacity_margin": 0.7652173913043478
+      },
+      "optimization_direction": "联合检查跨波配置存续与期末剩余容量。"
+    }
+  ]
+}

@@ -1,0 +1,85 @@
+SSW 第四阶段实验组 4/5 审计日志
+创建时间: 2026-12-03T11:30:22+08:00
+三构型五项预算硬校验: 通过（节点 ID/坐标、资源数、S/D/A 容量、启用边数、任务集合）
+结构潜力 A2~A5 基于初始网络；UNKNOWN 不冒充不可行。
+相关性零方差或有效配对不足三对记 N/A；时延为参数化假设模型（非实测装备延迟）。
+
+预算核验表:
+concentrated: nodes=100, resources=300, capacity_S=140, capacity_D=200, capacity_A=140, enabled_links=420, tasks=20
+dispersed: nodes=100, resources=300, capacity_S=140, capacity_D=200, capacity_A=140, enabled_links=420, tasks=20
+cross_linked: nodes=100, resources=300, capacity_S=140, capacity_D=200, capacity_A=140, enabled_links=420, tasks=20
+
+结构潜力:
+concentrated: A2=0.807, A3=0.948, A4=1.000, A5=0.500
+dispersed: A2=0.807, A3=0.985, A4=1.000, A5=1.000
+cross_linked: A2=0.807, A3=0.985, A4=1.000, A5=1.000
+
+单波次客观对比（均值；标准差见 CSV/JSON）:
+concentrated/random/NoReconfiguration: R_rec=0.508±0.084, ρ_aff=0.000±0.000, P_act=0.000, F=0/0/15
+concentrated/random/FirstFitReconfiguration: R_rec=0.899±0.018, ρ_aff=0.993±0.019, P_act=0.867, F=0/0/15
+concentrated/random/PrioritySwapReconfiguration: R_rec=0.899±0.018, ρ_aff=0.993±0.019, P_act=0.867, F=0/0/15
+concentrated/hub/NoReconfiguration: R_rec=0.513±0.000, ρ_aff=0.000±0.000, P_act=0.000, F=0/0/15
+concentrated/hub/FirstFitReconfiguration: R_rec=0.513±0.000, ρ_aff=0.000±0.000, P_act=0.000, F=0/0/15
+concentrated/hub/PrioritySwapReconfiguration: R_rec=0.513±0.000, ρ_aff=0.000±0.000, P_act=0.000, F=0/0/15
+concentrated/function_D/NoReconfiguration: R_rec=0.802±0.060, ρ_aff=0.000±0.000, P_act=0.000, F=0/0/15
+concentrated/function_D/FirstFitReconfiguration: R_rec=0.960±0.012, ρ_aff=1.000±0.000, P_act=1.000, F=0/0/15
+concentrated/function_D/PrioritySwapReconfiguration: R_rec=0.960±0.012, ρ_aff=1.000±0.000, P_act=1.000, F=0/0/15
+concentrated/area_jamming/NoReconfiguration: R_rec=0.703±0.044, ρ_aff=0.000±0.000, P_act=0.000, F=0/0/15
+concentrated/area_jamming/FirstFitReconfiguration: R_rec=0.941±0.009, ρ_aff=1.000±0.000, P_act=1.000, F=0/0/15
+concentrated/area_jamming/PrioritySwapReconfiguration: R_rec=0.941±0.009, ρ_aff=1.000±0.000, P_act=1.000, F=0/0/15
+dispersed/random/NoReconfiguration: R_rec=0.540±0.104, ρ_aff=0.000±0.000, P_act=0.000, F=0/0/15
+dispersed/random/FirstFitReconfiguration: R_rec=0.908±0.021, ρ_aff=1.000±0.000, P_act=1.000, F=0/0/15
+dispersed/random/PrioritySwapReconfiguration: R_rec=0.908±0.021, ρ_aff=1.000±0.000, P_act=1.000, F=0/0/15
+dispersed/hub/NoReconfiguration: R_rec=0.381±0.065, ρ_aff=0.000±0.000, P_act=0.000, F=0/0/15
+dispersed/hub/FirstFitReconfiguration: R_rec=0.876±0.013, ρ_aff=1.000±0.000, P_act=1.000, F=0/0/15
+dispersed/hub/PrioritySwapReconfiguration: R_rec=0.876±0.013, ρ_aff=1.000±0.000, P_act=1.000, F=0/0/15
+dispersed/function_D/NoReconfiguration: R_rec=0.793±0.107, ρ_aff=0.000±0.000, P_act=0.000, F=0/0/15
+dispersed/function_D/FirstFitReconfiguration: R_rec=0.959±0.021, ρ_aff=1.000±0.000, P_act=1.000, F=0/0/15
+dispersed/function_D/PrioritySwapReconfiguration: R_rec=0.959±0.021, ρ_aff=1.000±0.000, P_act=1.000, F=0/0/15
+dispersed/area_jamming/NoReconfiguration: R_rec=0.721±0.056, ρ_aff=0.000±0.000, P_act=0.000, F=0/0/15
+dispersed/area_jamming/FirstFitReconfiguration: R_rec=0.944±0.011, ρ_aff=1.000±0.000, P_act=1.000, F=0/0/15
+dispersed/area_jamming/PrioritySwapReconfiguration: R_rec=0.944±0.011, ρ_aff=1.000±0.000, P_act=1.000, F=0/0/15
+cross_linked/random/NoReconfiguration: R_rec=0.540±0.104, ρ_aff=0.000±0.000, P_act=0.000, F=0/0/15
+cross_linked/random/FirstFitReconfiguration: R_rec=0.908±0.021, ρ_aff=1.000±0.000, P_act=1.000, F=0/0/15
+cross_linked/random/PrioritySwapReconfiguration: R_rec=0.908±0.021, ρ_aff=1.000±0.000, P_act=1.000, F=0/0/15
+cross_linked/hub/NoReconfiguration: R_rec=0.381±0.065, ρ_aff=0.000±0.000, P_act=0.000, F=0/0/15
+cross_linked/hub/FirstFitReconfiguration: R_rec=0.876±0.013, ρ_aff=1.000±0.000, P_act=1.000, F=0/0/15
+cross_linked/hub/PrioritySwapReconfiguration: R_rec=0.876±0.013, ρ_aff=1.000±0.000, P_act=1.000, F=0/0/15
+cross_linked/function_D/NoReconfiguration: R_rec=0.793±0.107, ρ_aff=0.000±0.000, P_act=0.000, F=0/0/15
+cross_linked/function_D/FirstFitReconfiguration: R_rec=0.959±0.021, ρ_aff=1.000±0.000, P_act=1.000, F=0/0/15
+cross_linked/function_D/PrioritySwapReconfiguration: R_rec=0.959±0.021, ρ_aff=1.000±0.000, P_act=1.000, F=0/0/15
+cross_linked/area_jamming/NoReconfiguration: R_rec=0.721±0.056, ρ_aff=0.000±0.000, P_act=0.000, F=0/0/15
+cross_linked/area_jamming/FirstFitReconfiguration: R_rec=0.944±0.011, ρ_aff=1.000±0.000, P_act=1.000, F=0/0/15
+cross_linked/area_jamming/PrioritySwapReconfiguration: R_rec=0.944±0.011, ρ_aff=1.000±0.000, P_act=1.000, F=0/0/15
+
+三波连续打击客观对比:
+concentrated/NoReconfiguration: R_rec=0.586±0.077, Q_final=0.441, Q_min=0.441, S_persist=N/A(n=0)
+concentrated/FirstFitReconfiguration: R_rec=0.756±0.050, Q_final=0.718, Q_min=0.574, S_persist=0.642(n=19)
+concentrated/PrioritySwapReconfiguration: R_rec=0.777±0.050, Q_final=0.756, Q_min=0.577, S_persist=0.632(n=19)
+dispersed/NoReconfiguration: R_rec=0.587±0.053, Q_final=0.454, Q_min=0.454, S_persist=N/A(n=0)
+dispersed/FirstFitReconfiguration: R_rec=0.883±0.019, Q_final=1.000, Q_min=0.600, S_persist=0.669(n=20)
+dispersed/PrioritySwapReconfiguration: R_rec=0.883±0.018, Q_final=1.000, Q_min=0.600, S_persist=0.667(n=20)
+cross_linked/NoReconfiguration: R_rec=0.587±0.053, Q_final=0.454, Q_min=0.454, S_persist=N/A(n=0)
+cross_linked/FirstFitReconfiguration: R_rec=0.880±0.022, Q_final=1.000, Q_min=0.587, S_persist=0.641(n=20)
+cross_linked/PrioritySwapReconfiguration: R_rec=0.881±0.021, Q_final=1.000, Q_min=0.590, S_persist=0.646(n=20)
+
+强相关指标对（|ρ_s|≥0.85）:
+B2/B4: ρ_s=+1.000, n=56
+B1/B3: ρ_s=+0.998, n=64
+B1/B5: ρ_s=+0.894, n=64
+B3/B5: ρ_s=+0.889, n=64
+B2/B3: ρ_s=+0.859, n=64
+A3/A5: ρ_s=+0.859, n=64
+
+单因素响应数量（sensitive / insensitive / N/A）:
+capacity_redundancy: {'sensitive': 4, 'insensitive': 16, 'N/A': 0}
+node_dispersion: {'sensitive': 8, 'insensitive': 12, 'N/A': 0}
+cross_link_reallocation: {'sensitive': 2, 'insensitive': 18, 'N/A': 0}
+attack_intensity: {'sensitive': 5, 'insensitive': 15, 'N/A': 0}
+deadline_and_delay: {'sensitive': 8, 'insensitive': 11, 'N/A': 1}
+
+短板归因（均由实际指标计算）:
+结构集中短板 | node_dispersion: concentrated→dispersed | {'A3_low': 0.8277777777777778, 'A3_high': 0.9515873015873014, 'C1_low': 0.9583333333333334, 'C1_high': 0.9555555555555556} | 检查高容量功能资源在节点间的集中度。
+策略兑现短板 | 固定参考案例 B3: 有向链路断联联合调整（搜索预算≥100000） | {'P_pot_low': 1.0, 'FirstFit_P_act': 0.0, 'PrioritySwap_P_act': 1.0, 'FirstFit_affected_recovery': 0.0, 'PrioritySwap_affected_recovery': 1.0} | 在已证可行场景检验正常任务腾挪与策略兑现。
+响应时效短板 | deadline_and_delay: 宽松常数→紧时限参数化 | {'C5_low': 0.0, 'C5_high': 1.0, 'C4_low': 2.0, 'C4_high': None, 'B2_delta': -1.0} | 检查时限及参数化切换耗时；该模型非实测装备延迟。
+跨波存续/余量短板 | concentrated/random→hub→area_jamming | {'S_persist': 0.5, 'persistence_sample_count': 2.0, 'Q_final': 1.0, 'Q_min': 0.6666666666666666, 'post_capacity_margin': 0.7652173913043478} | 联合检查跨波配置存续与期末剩余容量。

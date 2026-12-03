@@ -1,0 +1,42 @@
+{
+  "created_at": "2026-12-03T11:26:07+08:00",
+  "run_name": "stage4_exp4_5",
+  "mode": "stage4_exp4_5",
+  "num_nodes": 100,
+  "replicates": 15,
+  "multi_wave_replicates": 10,
+  "analysis_nodes": 30,
+  "analysis_replicates": 6,
+  "sensitivity_replicates": 8,
+  "analysis_feasibility_budget": 500,
+  "architecture_feasibility_budget": 0,
+  "budget_verified": true,
+  "architectures": [
+    "concentrated",
+    "dispersed",
+    "cross_linked"
+  ],
+  "attack_modes": [
+    "random",
+    "hub",
+    "function_D",
+    "area_jamming"
+  ],
+  "policy_names": [
+    "NoReconfiguration",
+    "FirstFitReconfiguration",
+    "PrioritySwapReconfiguration"
+  ],
+  "git_commit": "29cb835",
+  "git_dirty": true,
+  "plot_enabled": true,
+  "matplotlib_available": true,
+  "figures": [
+    "figures/fig13_architecture_comparison.png",
+    "figures/fig13_architecture_comparison.svg",
+    "figures/fig14_indicator_correlation_heatmap.png",
+    "figures/fig14_indicator_correlation_heatmap.svg",
+    "figures/fig15_indicator_sensitivity.png",
+    "figures/fig15_indicator_sensitivity.svg"
+  ]
+}
