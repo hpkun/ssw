@@ -55,7 +55,7 @@ def main() -> None:
               f"{_num(row.p_late)} | {_counted(row.churn,row.n_churn)} | "
               f"{_counted(row.keep,row.n_keep)} |")
     print("\n表 2｜B2 时延跨界（H=15、T_max=4、base_delay=1、distance_penalty=0.02）")
-    print("| 攻击/每槽位代价 | 策略 | n | M1a | M1b | M2 区间 | P_unk | M3 | M4 | P_act | P_eff | P_late | T_rec | ΔR |")
+    print("| 攻击/每槽位代价 | 策略 | n | M1a | M1b | M2 区间 | P_unk | M3 | M4 | P_act | P_eff | P_late | T_rec（时限内平均恢复时间） | ΔR |")
     print("|---|---|---:|---:|---:|---|---:|---:|---:|---:|---:|---:|---:|---:|")
     for row in result.b2:
         print(f"| {row.condition} | {_POLICY[row.policy]} | {row.n} | {_num(row.m1a)} | "
@@ -65,7 +65,7 @@ def main() -> None:
               f"{_num(row.t_rec)} | {_num(row.delta_r)} |")
     print("\n表 3｜B3a 条件配对与 B3b 同规则适应性（C=集中、D=分散、X=跨链）")
     print(f"B3a paired_random 接纳/尝试={result.paired_random.accepted}/{result.paired_random.attempts}；"
-          f"paired_area_jamming={result.paired_area.accepted}/{result.paired_area.attempts}。"
+          f"paired_area_jamming（等规模空间邻域扰动）={result.paired_area.accepted}/{result.paired_area.attempts}。"
           "两者均为‘全部构型受扰’的条件配对样本。")
     print("| 组 | 攻击 | 构型 | 策略 | n | 接纳/尝试 | uniq | M1a | M1b | M2 区间 | P_unk | M3 | M4 | P_act | B4 | ΔR | C_churn(n) | S_keep(n) | U_max | min_Q | cancelled | S_persist |")
     print("|---|---|---|---|---:|---|---:|---:|---:|---|---:|---:|---:|---:|---|---:|---:|---:|---:|---:|---:|---:|")
@@ -104,7 +104,7 @@ def main() -> None:
                        if item.condition == condition and item.policy == policy]
             print(f"| {condition} | {_POLICY[policy]} | "
                   + " | ".join(item.relation for item in matches) + " |")
-    print("\n表 4c｜B3 四维支配（P_act↑, M4↑, churn↓, keep↑；A/B 优势项仅在权衡时列出）")
+    print("\n表 4c｜B3 四维支配（P_act↑, M4↑, churn↓, keep↑；当前固定样本下的数值权衡，不宣称总体稳定帕累托权衡）")
     print("| 攻击 | 策略 | C-D | C-X | D-X |")
     print("|---|---|---|---|---|")
     for condition in conditions:

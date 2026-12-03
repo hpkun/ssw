@@ -459,6 +459,20 @@ def compare_realization_intervals(
     return "INCONCLUSIVE_OVERLAP"
 
 
+def compare_shared_denominator_realization(
+    report_a: EvidenceIndicatorReport,
+    report_b: EvidenceIndicatorReport,
+) -> str:
+    """同一冻结证据池共享真实可行分母时，按实际完整成功次数判序。"""
+    if report_a.shared is not report_b.shared:
+        raise ValueError("reports must share the same frozen feasibility evidence")
+    if report_a.shared.p_pot_low == 0:
+        return "UNDEFINED"
+    a = sum(record.actual_success for record in report_a.base_report.scenarios)
+    b = sum(record.actual_success for record in report_b.base_report.scenarios)
+    return "A_HIGHER" if a > b else "B_HIGHER" if b > a else "TIE"
+
+
 def evaluate_policies_with_evidence(
     scenarios: Iterable[Scenario], policies: Iterable[ReconfigurationPolicy], *,
     feasibility_budget: int = 100_000,

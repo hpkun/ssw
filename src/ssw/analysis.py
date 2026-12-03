@@ -8,6 +8,7 @@ from typing import Sequence
 from .architectures import generate_architecture_network
 from .experiments import generate_attack_disturbance
 from .indicators import (INDICATOR_SPECS, IndicatorReport,
+                         evaluate_policies_with_evidence,
                          _evaluate_indicators_impl, _evaluate_multi_wave_with_prepared,
                          _post_resource_state, _prepare_multi_wave_scenario,
                          _prepare_shared_scenarios)
@@ -15,6 +16,20 @@ from .models import Disturbance, DisturbanceWave, Network
 from .policies import FirstFitReconfiguration, PrioritySwapReconfiguration
 from .scenarios import MultiWaveScenario, Scenario, stage3_benchmark_scenarios
 from .simulation import TransitionDelayModel
+
+
+def _normative_values(report) -> tuple[float | None, ...]:
+    """A1 取冻结融合证据；B4 仅在分母已证确定时参与点值统计。"""
+    values = []
+    for spec in INDICATOR_SPECS:
+        if spec.code == "A1":
+            values.append(report.p_pot_low)
+        elif spec.code == "B4":
+            values.append(report.realization_rate_low
+                          if report.p_unk == 0 and report.p_pot_low > 0 else None)
+        else:
+            values.append(getattr(report.base_report, spec.field_name))
+    return tuple(values)
 
 
 def _average_ranks(values: Sequence[float]) -> tuple[float, ...]:
@@ -367,3 +382,344 @@ def run_indicator_sensitivity_analysis(
     return IndicatorSensitivityResult(num_nodes, replicates, feasibility_budget,
                                       seed, tuple(name for name, _, _ in factors),
                                       tuple(entries), cases)
+
+
+@dataclass(frozen=True)
+class NormativeCondition:
+    architecture: str
+    attack_mode: str
+    intensity: float
+    policy_name: str
+    profile: str
+    p_unk: float
+    values: tuple[float | None, ...]
+
+
+@dataclass(frozen=True)
+class CorrelationGroup:
+    name: str
+    condition_count: int
+    strong_pairs: tuple[CorrelationPair, ...]
+
+
+@dataclass(frozen=True)
+class StructuralRange:
+    code: str
+    minimum: float
+    maximum: float
+
+
+@dataclass(frozen=True)
+class NormativeCorrelationResult:
+    scope: str
+    conditions: tuple[NormativeCondition, ...]
+    matrix: tuple[tuple[float | None, ...], ...]
+    paired_counts: tuple[tuple[int, ...], ...]
+    strong_pairs: tuple[CorrelationPair, ...]
+    architecture_groups: tuple[CorrelationGroup, ...]
+    policy_groups: tuple[CorrelationGroup, ...]
+    structure_conditions: tuple[NormativeCondition, ...]
+    structure_signatures: tuple[tuple, ...]
+    cross_cluster_link_counts: tuple[int, ...]
+    structural_ranges: tuple[StructuralRange, ...]
+    core_pairs: tuple[tuple[str, str, float | None, int], ...]
+
+
+def _normative_matrix(conditions: Sequence[NormativeCondition]):
+    codes = tuple(spec.code for spec in INDICATOR_SPECS)
+    columns = tuple(tuple(item.values[index] for item in conditions)
+                    for index in range(len(codes)))
+    matrix = []
+    counts = []
+    pairs = []
+    for left, code in enumerate(codes):
+        row = []
+        count_row = []
+        for right in range(len(codes)):
+            rho, count = spearman_correlation(columns[left], columns[right])
+            row.append(rho)
+            count_row.append(count)
+            if left < right and rho is not None:
+                pairs.append(CorrelationPair(code, codes[right], rho, count))
+        matrix.append(tuple(row))
+        counts.append(tuple(count_row))
+    strong = tuple(sorted((pair for pair in pairs if abs(pair.rho) >= .85),
+                          key=lambda pair: (-abs(pair.rho), pair.left, pair.right)))
+    return tuple(matrix), tuple(counts), strong
+
+
+def _structural_networks(num_nodes: int, seed: int):
+    """三种节点模板、两档备份容量和两档备份可用性组成 12 个真结构。"""
+    for architecture in ("concentrated", "dispersed", "cross_linked"):
+        base, initial = generate_architecture_network(architecture, num_nodes, seed=seed)
+        active = {rid for assignment in initial for rid in assignment.resource_ids}
+        for tier in (0, 1):
+            for backup_mode in ("all", "sparse"):
+                resources = tuple(replace(
+                    resource,
+                    capacity=resource.capacity + tier
+                    if resource.resource_id not in active else resource.capacity,
+                    available=(resource.available if backup_mode == "all" else
+                               resource.resource_id in active or
+                               int(resource.resource_id[1:]) % 3 == 0))
+                    for resource in base.resources)
+                candidate = Network(base.nodes, resources, base.links, base.tasks)
+                signature = (architecture, tier, backup_mode,
+                             tuple((r.resource_id, r.capacity, r.available)
+                                   for r in resources),
+                             tuple((l.source, l.target) for l in base.links))
+                yield architecture, tier, backup_mode, candidate, initial, signature
+
+
+def run_normative_indicator_correlation_analysis(
+    *, num_nodes: int = 30, replicates: int = 6,
+    feasibility_budget: int = 500, seed: int = 42,
+) -> NormativeCorrelationResult:
+    """融合证据下的条件级探索性相关；分组和真结构样本分别复核。"""
+    _validate_options(num_nodes, replicates, feasibility_budget, seed)
+    policies = (FirstFitReconfiguration(), PrioritySwapReconfiguration())
+    generated = {name: generate_architecture_network(name, num_nodes, seed=seed)
+                 for name in ("concentrated", "dispersed", "cross_linked")}
+    conditions: list[NormativeCondition] = []
+
+    def add(label, mode, intensity, profile, scenarios):
+        result = evaluate_policies_with_evidence(
+            scenarios, policies, feasibility_budget=feasibility_budget)
+        for report in result.reports:
+            conditions.append(NormativeCondition(
+                label, mode, intensity, report.policy_name, profile,
+                report.p_unk, _normative_values(report)))
+
+    for architecture, (network, initial) in generated.items():
+        for intensity in (.10, .20, .30):
+            for mode_index, mode in enumerate(("random", "hub", "area_jamming")):
+                add(architecture, mode, intensity, "常数基线",
+                    _scenarios(network, initial, mode, intensity, replicates,
+                               seed + 1000 * mode_index))
+    network, initial = generated["dispersed"]
+    original = _scenarios(network, initial, "random", .20,
+                          replicates, seed + 20000)
+    add("dispersed", "random", .20, "紧时限",
+        tuple(replace(item, max_reconfig_time=1.5) for item in original))
+    add("dispersed", "random", .20, "参数化时延",
+        tuple(replace(item, transition_delay_model=TransitionDelayModel(1, .1, .02))
+              for item in original))
+    active = {rid for item in initial for rid in item.resource_ids}
+    richer = Network(network.nodes,
+                     tuple(replace(r, capacity=r.capacity + 1)
+                           if r.resource_id not in active else r for r in network.resources),
+                     network.links, network.tasks)
+    sparse_base, sparse_initial = generated["concentrated"]
+    sparse_active = {rid for item in sparse_initial for rid in item.resource_ids}
+    sparse = Network(sparse_base.nodes,
+                     tuple(replace(r, available=False)
+                           if r.resource_id not in sparse_active else r
+                           for r in sparse_base.resources),
+                     sparse_base.links, sparse_base.tasks)
+    for label, candidate, assignments in (("capacity_tier", richer, initial),
+                                          ("backup_sparse", sparse, sparse_initial)):
+        add(label, "random", .20, "常数基线",
+            _scenarios(candidate, assignments, "random", .20,
+                       replicates, seed + 21000))
+    reference = stage3_benchmark_scenarios()[2]
+    # 参考小图保持原有高预算诊断语义；仍使用同一冻结证据引擎。
+    reference_result = evaluate_policies_with_evidence(
+        (reference,), policies, feasibility_budget=max(feasibility_budget, 100_000))
+    for report in reference_result.reports:
+        conditions.append(NormativeCondition(
+            "reference_B3", "directed_link", 0, report.policy_name,
+            "常数基线", report.p_unk, _normative_values(report)))
+    matrix, counts, strong = _normative_matrix(conditions)
+    architecture_groups = tuple(CorrelationGroup(
+        name, len(group), _normative_matrix(group)[2])
+        for name in generated
+        if (group := tuple(item for item in conditions if item.architecture == name)))
+    policy_groups = tuple(CorrelationGroup(
+        type(policy).__name__, len(group), _normative_matrix(group)[2])
+        for policy in policies
+        if (group := tuple(item for item in conditions
+                           if item.policy_name == type(policy).__name__)))
+    structures = []
+    signatures = []
+    cross_counts = []
+    for architecture, tier, backup_mode, candidate, assignments, signature in (
+            _structural_networks(num_nodes, seed)):
+        scenario = _scenarios(candidate, assignments, "random", .20,
+                              replicates, seed + 31000)
+        report = evaluate_policies_with_evidence(
+            scenario, (FirstFitReconfiguration(),),
+            feasibility_budget=feasibility_budget).reports[0]
+        structures.append(NormativeCondition(
+            architecture, "random", .20, report.policy_name,
+            f"tier={tier},backup={backup_mode}", report.p_unk,
+            _normative_values(report)))
+        signatures.append(signature)
+        cluster_by_node = {node.node_id: index // 10
+                           for index, node in enumerate(candidate.nodes)}
+        cross_counts.append(sum(cluster_by_node[link.source]
+                                != cluster_by_node[link.target]
+                                for link in candidate.links if link.enabled))
+    codes = tuple(spec.code for spec in INDICATOR_SPECS)
+    ranges = tuple(StructuralRange(code, min(values), max(values))
+                   for code in ("A2", "A3", "A4", "A5")
+                   if (values := [item.values[codes.index(code)] for item in structures
+                                  if item.values[codes.index(code)] is not None]))
+    core = tuple((left, right, *spearman_correlation(
+        [item.values[codes.index(left)] for item in structures],
+        [item.values[codes.index(right)] for item in structures]))
+        for left, right in (("A3", "A5"), ("B1", "B3"), ("B1", "B5")))
+    return NormativeCorrelationResult(
+        "条件级探索性秩相关（存在共享结构与扰动，非独立网络样本）",
+        tuple(conditions), matrix, counts, strong, architecture_groups,
+        policy_groups, tuple(structures), tuple(signatures),
+        tuple(cross_counts), ranges, core)
+
+
+@dataclass(frozen=True)
+class NormativeSensitivityEntry:
+    factor: str
+    control_type: str
+    indicator_code: str
+    low_value: float | None
+    high_value: float | None
+    delta: float | None
+    unit: str
+    response: str
+    note: str
+
+
+@dataclass(frozen=True)
+class NormativeFactor:
+    name: str
+    control_type: str
+    low_scenarios: tuple[Scenario, ...]
+    high_scenarios: tuple[Scenario, ...]
+    low_failed_nodes_mean: float
+    high_failed_nodes_mean: float
+    paired_regions: tuple[tuple[str, ...], ...] | None
+
+
+@dataclass(frozen=True)
+class NormativeSensitivityResult:
+    factors: tuple[NormativeFactor, ...]
+    entries: tuple[NormativeSensitivityEntry, ...]
+    attribution_cases: tuple[AttributionCase, ...]
+
+
+def run_normative_indicator_sensitivity_analysis(
+    *, num_nodes: int = 30, replicates: int = 8,
+    feasibility_budget: int = 500, seed: int = 42,
+) -> NormativeSensitivityResult:
+    """六组受控对照；所有 20 项均来自冻结共享证据口径。"""
+    from .baselines import generate_paired_area_jamming_disturbances
+
+    _validate_options(num_nodes, replicates, feasibility_budget, seed)
+    concentrated, concentrated_initial = generate_architecture_network(
+        "concentrated", num_nodes, seed=seed)
+    dispersed, initial = generate_architecture_network(
+        "dispersed", num_nodes, seed=seed)
+    cross, cross_initial = generate_architecture_network(
+        "cross_linked", num_nodes, seed=seed)
+    baseline = _scenarios(dispersed, initial, "random", .10,
+                          replicates, seed + 10000)
+    disturbances = tuple(item.disturbance for item in baseline)
+    active = {rid for item in initial for rid in item.resource_ids}
+    richer = Network(dispersed.nodes,
+                     tuple(replace(r, capacity=r.capacity + 1)
+                           if r.resource_id not in active else r
+                           for r in dispersed.resources),
+                     dispersed.links, dispersed.tasks)
+    capacity_high = _scenarios(richer, initial, "random", .10,
+                               replicates, seed + 10000, disturbances=disturbances)
+    concentrated_random = _scenarios(
+        concentrated, concentrated_initial, "random", .10,
+        replicates, seed + 10000, disturbances=disturbances)
+    paired_area = generate_paired_area_jamming_disturbances(
+        {"dispersed": (dispersed, initial),
+         "cross_linked": (cross, cross_initial)},
+        intensity=.20, replicates=replicates, seed=seed + 20000)
+    area_low = _scenarios(dispersed, initial, "area_jamming", .20,
+                          replicates, seed + 20000,
+                          disturbances=paired_area.disturbances_by_architecture["dispersed"])
+    area_high = _scenarios(cross, cross_initial, "area_jamming", .20,
+                           replicates, seed + 20000,
+                           disturbances=paired_area.disturbances_by_architecture["cross_linked"])
+    # 高强度攻击在原失效节点集合上嵌套加点。
+    target = max(1, round(num_nodes * .30))
+    all_ids = {node.node_id for node in dispersed.nodes}
+    high_disturbances = []
+    for index, disturbance in enumerate(disturbances):
+        failed = set(disturbance.failed_nodes)
+        failed.update(Random(seed + 50000 + index).sample(
+            sorted(all_ids - failed), max(0, target - len(failed))))
+        high_disturbances.append(Disturbance(failed_nodes=tuple(sorted(failed))))
+    intense = _scenarios(dispersed, initial, "random", .30,
+                         replicates, seed + 10000,
+                         disturbances=tuple(high_disturbances))
+    deadline = tuple(replace(item, max_reconfig_time=1.5) for item in baseline)
+    delay = tuple(replace(
+        item, transition_delay_model=TransitionDelayModel(1.0, .10, .02))
+        for item in baseline)
+    definitions = (
+        ("capacity_redundancy", "approx_single_factor", baseline, capacity_high, None),
+        ("architecture_dispersion_contrast", "structural_contrast",
+         concentrated_random, baseline, None),
+        ("cross_link_topology_contrast", "structural_contrast",
+         area_low, area_high, paired_area.jammed_nodes),
+        ("attack_intensity", "condition_intensity", baseline, intense, None),
+        ("deadline_only", "strict_single_factor", baseline, deadline, None),
+        ("transition_delay_only", "strict_single_factor", baseline, delay, None),
+    )
+    factors = []
+    entries = []
+    cache = {}
+
+    def report_for(scenarios):
+        if scenarios not in cache:
+            cache[scenarios] = evaluate_policies_with_evidence(
+                scenarios, (FirstFitReconfiguration(),),
+                feasibility_budget=feasibility_budget).reports[0]
+        return cache[scenarios]
+
+    for name, control, low_scenarios, high_scenarios, regions in definitions:
+        low = report_for(low_scenarios)
+        high = report_for(high_scenarios)
+        factors.append(NormativeFactor(
+            name, control, low_scenarios, high_scenarios,
+            sum(len(item.disturbance.failed_nodes) for item in low_scenarios)
+            / len(low_scenarios),
+            sum(len(item.disturbance.failed_nodes) for item in high_scenarios)
+            / len(high_scenarios), regions))
+        low_values, high_values = _normative_values(low), _normative_values(high)
+        for spec, left, right in zip(INDICATOR_SPECS, low_values, high_values):
+            delta = right - left if left is not None and right is not None else None
+            response = ("N/A" if delta is None else
+                        "unchanged" if abs(delta) <= 1e-12 else "changed")
+            unit = "s" if spec.code == "C4" else "ms" if spec.code == "D5" else "ratio"
+            note = ("墙钟计时含系统波动，单次差值不代表确定性结构敏感性"
+                    if spec.code == "D5" else
+                    "构型布局同时改变，非严格单因素" if name == "architecture_dispersion_contrast"
+                    else "")
+            entries.append(NormativeSensitivityEntry(
+                name, control, spec.code, left, right, delta,
+                unit, response, note))
+    # 同一空间节点区域在分散和跨链构型施加；原有边集决定不同失效边。
+    concentrated_hub = _scenarios(concentrated, concentrated_initial,
+                                  "hub", .20, replicates, seed + 60000)
+    dispersed_hub = _scenarios(dispersed, initial, "hub", .20,
+                               replicates, seed + 60000)
+    ch, dh = report_for(concentrated_hub), report_for(dispersed_hub)
+    cr, dr = report_for(concentrated_random), report_for(baseline)
+    cases = (AttributionCase(
+        "结构集中短板的威胁模式条件性",
+        "concentrated/dispersed × random 0.10/hub 0.20",
+        {"concentrated_random_C1": cr.base_report.mean_r_rec,
+         "dispersed_random_C1": dr.base_report.mean_r_rec,
+         "concentrated_hub_C1": ch.base_report.mean_r_rec,
+         "dispersed_hub_C1": dh.base_report.mean_r_rec,
+         "concentrated_random_B1": cr.base_report.p_act,
+         "dispersed_random_B1": dr.base_report.p_act,
+         "concentrated_hub_B1": ch.base_report.p_act,
+         "dispersed_hub_B1": dh.base_report.p_act},
+        "按攻击模式分别解读集中/分散差异；hub 同种子不等于相同受损节点。"),)
+    return NormativeSensitivityResult(tuple(factors), tuple(entries), cases)

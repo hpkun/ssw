@@ -4,12 +4,14 @@ from dataclasses import dataclass, replace
 from math import hypot, isfinite
 from numbers import Real
 from random import Random
-from statistics import fmean
+from statistics import fmean, pstdev
 from typing import Mapping
 
 from .feasibility import (FeasibilityStatus, check_necessary_conditions,
                           find_feasible_configuration, fuse_feasibility_evidence)
-from .indicators import evaluate_multi_wave_scenario, evaluate_policies_with_evidence
+from .indicators import (compare_shared_denominator_realization,
+                         evaluate_multi_wave_scenario,
+                         evaluate_policies_with_evidence)
 from .models import Assignment, Disturbance, DisturbanceWave, Link, Network, Node, Resource, Task
 from .policies import FirstFitReconfiguration, NoReconfiguration, PrioritySwapReconfiguration
 from .scenarios import MultiWaveScenario, Scenario, small_scenario, stage3_benchmark_scenarios, stage3b_multi_wave_scenarios
@@ -144,6 +146,8 @@ def compare_multidim_dominance(
     directions: Mapping[str, str], *,
     sample_counts_a: Mapping[str, int] | None = None,
     sample_counts_b: Mapping[str, int] | None = None,
+    sample_indices_a: Mapping[str, frozenset[int] | set[int]] | None = None,
+    sample_indices_b: Mapping[str, frozenset[int] | set[int]] | None = None,
     require_equal_counts: bool = False, tol: float = 1e-9,
 ) -> DominanceResult:
     """逐指标 Pareto 比较；缺值或不具可比样本时不作支配结论。"""
@@ -161,6 +165,15 @@ def compare_multidim_dominance(
                 or (sample_counts_b is not None and (cb is None or cb <= 0))
                 or (require_equal_counts and (ca is None or cb is None or ca != cb))):
             return DominanceResult("INSUFFICIENT_DATA", (), ())
+        if require_equal_counts and (sample_indices_a is not None
+                                     or sample_indices_b is not None):
+            ia = sample_indices_a.get(name) if sample_indices_a is not None else None
+            ib = sample_indices_b.get(name) if sample_indices_b is not None else None
+            if (ia is None or ib is None or not ia or not ib
+                    or set(ia) != set(ib)
+                    or (ca is not None and len(ia) != ca)
+                    or (cb is not None and len(ib) != cb)):
+                return DominanceResult("INSUFFICIENT_DATA", (), ())
         if not isfinite(a) or not isfinite(b):
             raise ValueError(f"metric {name} must be finite or None")
         difference = (a - b) if direction == "higher" else (b - a)
@@ -416,7 +429,7 @@ def generate_paired_area_jamming_disturbances(
     intensity: float = .20, replicates: int = 10, seed: int = 42,
     max_attempts: int | None = None,
 ) -> PairedAreaJammingBatch:
-    """共享压制中心和物理节点区域；边故障仅由各构型原有边集决定。"""
+    """等规模空间邻域扰动：共享压制中心及节点区域，边故障由各构型边集决定。"""
     names, node_ids = _paired_inputs(architectures_data, coordinates=True)
     limit = _paired_options(intensity, replicates, max_attempts)
     if type(seed) is not int:
@@ -483,6 +496,8 @@ class BatchComparisonRow:
     s_persist: float | None
     n_churn: int
     n_keep: int
+    churn_indices: frozenset[int]
+    keep_indices: frozenset[int]
     snapshot_scope: str
 
 
@@ -559,6 +574,10 @@ def _single_batch_rows(
         sum(record.binding_churn is not None for record in item.base_report.scenarios),
         sum(record.healthy_preservation is not None
             for record in item.base_report.scenarios),
+        frozenset(index for index, record in enumerate(item.base_report.scenarios)
+                  if record.binding_churn is not None),
+        frozenset(index for index, record in enumerate(item.base_report.scenarios)
+                  if record.healthy_preservation is not None),
         "扰动后结构 vs 全观察窗")
         for item in evaluated.reports)
 
@@ -689,7 +708,8 @@ def _multi_batch_rows(
         fmean(item.min_quality for item in values),
         fmean(item.cancelled_plan_count for item in values),
         _mean(item.reconfig_persistence_ratio for item in values),
-        0, 0, "最后一波累计结构快照 vs 全观察窗")
+        0, 0, frozenset(), frozenset(),
+        "最后一波累计结构快照 vs 全观察窗")
         for name, values in measurements.items())
 
 
@@ -735,13 +755,21 @@ def _architecture_orders(rows: tuple[BatchComparisonRow, ...]) -> tuple[
                 def counts(row: BatchComparisonRow) -> dict[str, int]:
                     return {"p_act": row.n, "m4": row.n,
                             "churn": row.n_churn, "keep": row.n_keep}
+                def indices(row: BatchComparisonRow) -> dict[str, frozenset[int]]:
+                    return {"p_act": frozenset(range(row.n)),
+                            "m4": frozenset(range(row.n)),
+                            "churn": row.churn_indices,
+                            "keep": row.keep_indices}
                 dominances.append(DominanceOrder(
                     condition, policy, left, right,
                     compare_multidim_dominance(
                         {key: getattr(a, key) for key in directions},
                         {key: getattr(b, key) for key in directions},
                         directions, sample_counts_a=counts(a),
-                        sample_counts_b=counts(b), require_equal_counts=True)))
+                        sample_counts_b=counts(b),
+                        sample_indices_a=indices(a),
+                        sample_indices_b=indices(b),
+                        require_equal_counts=True)))
     return tuple(rankings), tuple(intervals), tuple(dominances)
 
 
@@ -751,7 +779,7 @@ def run_b3_architecture_comparison(
 ) -> tuple[tuple[BatchComparisonRow, ...], PairedDisturbanceBatch,
            PairedAreaJammingBatch, tuple[MetricOrder, ...],
            tuple[IntervalOrder, ...], tuple[DominanceOrder, ...]]:
-    """B3a 条件配对与 B3b 同规则适应性，逐指标排序且保留不可比结论。"""
+    """B3a 条件配对与 B3b 同规则适应性；固定样本数值权衡不作总体推断。"""
     from .architectures import generate_architecture_network, verify_equal_budget
 
     names = ("concentrated", "dispersed", "cross_linked")
@@ -816,3 +844,197 @@ def run_stage5_baseline_batch_comparison(
             seed=seed))
     return BatchComparisonResult(b1, b2, b3, paired_random, paired_area,
                                  rankings, intervals, dominances)
+
+
+@dataclass(frozen=True)
+class RangeStatistics:
+    mean: float
+    minimum: float
+    maximum: float
+    std: float
+
+
+def _range(values) -> RangeStatistics:
+    values = tuple(float(value) for value in values)
+    minimum, maximum = min(values), max(values)
+    mean = min(max(fmean(values), minimum), maximum)
+    return RangeStatistics(mean, minimum, maximum,
+                           pstdev(values))
+
+
+@dataclass(frozen=True)
+class HubArchitectureRepeat:
+    architecture: str
+    unique_disturbances: int
+    m1a: RangeStatistics
+    m1b: RangeStatistics
+    m2_low: RangeStatistics
+    m2_upper: RangeStatistics
+    m4_first_fit: RangeStatistics
+    m4_priority_swap: RangeStatistics
+
+
+@dataclass(frozen=True)
+class HubRepeatCheckResult:
+    replicates: int
+    seed: int
+    rows: tuple[HubArchitectureRepeat, ...]
+    reversal_first_fit_count: int
+    reversal_first_fit_ratio: float
+    reversal_priority_swap_count: int
+    reversal_priority_swap_ratio: float
+    sample_scope: str
+
+
+def run_hub_tie_breaking_repeat_check(
+    *, replicates: int = 10, feasibility_budget: int = 2000,
+    seed: int = 42,
+) -> HubRepeatCheckResult:
+    """同一构型的枢纽并列破除重复；反转频次只描述当前种子样本。"""
+    from .architectures import generate_architecture_network
+
+    if type(replicates) is not int or replicates < 1:
+        raise ValueError("replicates must be positive")
+    if type(feasibility_budget) is not int or feasibility_budget < 0:
+        raise ValueError("feasibility_budget must be nonnegative")
+    if type(seed) is not int:
+        raise ValueError("seed must be an integer")
+    names = ("concentrated", "dispersed", "cross_linked")
+    rows = []
+    observations = {}
+    for name in names:
+        network, initial = generate_architecture_network(name, 100, seed=seed)
+        scenarios = _attack_scenarios(network, initial, "hub", .20,
+                                      replicates, seed)
+        evaluated = evaluate_policies_with_evidence(
+            scenarios, (FirstFitReconfiguration(), PrioritySwapReconfiguration()),
+            feasibility_budget=feasibility_budget)
+        m1a = tuple(lcc_ratio(network.apply_disturbance(scenario.disturbance),
+                              network) for scenario in scenarios)
+        m1b = tuple(directed_reachability_ratio(
+            network.apply_disturbance(scenario.disturbance), network)
+            for scenario in scenarios)
+        statuses = evaluated.shared.evidence
+        m2_low = tuple(float(item.status == FeasibilityStatus.FEASIBLE)
+                       for item in statuses)
+        m2_upper = tuple(float(item.status != FeasibilityStatus.INFEASIBLE)
+                         for item in statuses)
+        ff = tuple(item.r_rec for item in evaluated.reports[0].base_report.scenarios)
+        ps = tuple(item.r_rec for item in evaluated.reports[1].base_report.scenarios)
+        rows.append(HubArchitectureRepeat(
+            name, len({scenario.disturbance for scenario in scenarios}),
+            _range(m1a), _range(m1b), _range(m2_low), _range(m2_upper),
+            _range(ff), _range(ps)))
+        observations[name] = (m1a, m1b, ff, ps)
+    c, d = observations["concentrated"], observations["dispersed"]
+    def reversal(index: int, policy_index: int) -> bool:
+        return ((c[0][index] >= d[0][index] or c[1][index] >= d[1][index])
+                and d[policy_index][index] > c[policy_index][index])
+    first_fit = sum(reversal(index, 2) for index in range(replicates))
+    priority = sum(reversal(index, 3) for index in range(replicates))
+    return HubRepeatCheckResult(
+        replicates, seed, tuple(rows), first_fit, first_fit / replicates,
+        priority, priority / replicates,
+        "同一构型下的并列破除扰动重复；非独立网络实例，频次不外推为概率")
+
+
+@dataclass(frozen=True)
+class UnknownPolicyEvidence:
+    policy: str
+    p_act: float
+    b4_low: float | None
+    b4_upper: float | None
+
+
+@dataclass(frozen=True)
+class UnknownBudgetResult:
+    budget: int
+    total: int
+    nc_pass_count: int
+    feasible_count: int
+    unknown_count: int
+    p_pot_low: float
+    p_pot_upper: float
+    w_pot: float
+    p_unk: float
+    policies: tuple[UnknownPolicyEvidence, ...]
+    shared_ff_vs_ps: str
+    conservative_ff_vs_ps: str
+
+
+@dataclass(frozen=True)
+class NonZeroUnknownSliceResult:
+    rows: tuple[UnknownBudgetResult, ...]
+    control_nc_pass: bool
+    control_exhaustive_status: FeasibilityStatus
+    scenario_names: tuple[str, ...]
+
+
+def _packing_scenarios() -> tuple[Scenario, ...]:
+    """容量总量足够但不可拆分任务装箱失败；另有可恢复对照。"""
+    nodes = (Node("N"),)
+    resources = tuple(Resource(f"S{i}", "N", "S", 4)
+                      for i in range(1, 6)) + (Resource("S6", "N", "S", 2),)
+    resources += tuple(Resource(f"{kind}{i}", "N", kind, 4)
+                       for kind in ("D", "A") for i in range(1, 7))
+    tasks = tuple(Task(f"T{i}", demand=(3 if i <= 4 else 2))
+                  for i in range(1, 7))
+    initial = tuple(Assignment(f"T{i}", f"S{min(i, 5)}",
+                               f"D{min(i, 5)}", f"A{min(i, 5)}")
+                    for i in range(1, 7))
+    network = Network(nodes, resources, (), tasks)
+    if not validate_configuration(network, initial).valid:
+        raise AssertionError("packing example initial configuration must be valid")
+    failures = tuple(f"S{i}" for i in range(1, 6)) + ("D1", "D2", "A1", "A2")
+    cases = tuple(Scenario(
+        network, initial,
+        disturbance=Disturbance(failed_resources=(resource_id,)),
+        max_reconfig_time=3.0, name=f"packing_{resource_id}")
+        for resource_id in failures)
+    return cases + (stage3_benchmark_scenarios()[2],)
+
+
+def _nc_not_sufficient_control() -> Network:
+    return Network(
+        (Node("N"),),
+        tuple(Resource(f"{kind}{i}", "N", kind, 4)
+              for kind in ("S", "D", "A") for i in range(2)),
+        (), tuple(Task(f"T{i}", demand=demand)
+                  for i, demand in enumerate((3, 3, 2))))
+
+
+def run_nonzero_unknown_validation_slice(
+    *, budgets: tuple[int, ...] = (50, 500, 2000),
+) -> NonZeroUnknownSliceResult:
+    """正预算下保留真实 UNKNOWN，并展示共享分母与独立区间的不同结论。"""
+    budgets = tuple(budgets)
+    if not budgets or any(type(budget) is not int or budget <= 0
+                          for budget in budgets):
+        raise ValueError("budgets must contain positive integers")
+    scenarios = _packing_scenarios()
+    policies = (NoReconfiguration(), FirstFitReconfiguration(),
+                PrioritySwapReconfiguration())
+    rows = []
+    for budget in budgets:
+        evaluated = evaluate_policies_with_evidence(
+            scenarios, policies, feasibility_budget=budget)
+        shared = evaluated.shared
+        ff, ps = evaluated.reports[1:]
+        rows.append(UnknownBudgetResult(
+            budget, len(scenarios),
+            sum(item.feasible_possible for item in shared.necessary_conditions),
+            sum(item.status == FeasibilityStatus.FEASIBLE for item in shared.evidence),
+            shared.unknown_count, shared.p_pot_low, shared.p_pot_upper,
+            shared.p_pot_upper - shared.p_pot_low, shared.p_unk,
+            tuple(UnknownPolicyEvidence(
+                item.policy_name, item.base_report.p_act,
+                item.realization_rate_low, item.realization_rate_upper)
+                for item in evaluated.reports),
+            compare_shared_denominator_realization(ff, ps),
+            compare_intervals(ff.realization_rate_low, ff.realization_rate_upper,
+                              ps.realization_rate_low, ps.realization_rate_upper)))
+    control = _nc_not_sufficient_control()
+    return NonZeroUnknownSliceResult(
+        tuple(rows), check_necessary_conditions(control).feasible_possible,
+        find_feasible_configuration(control, budget=1000).status,
+        tuple(scenario.name for scenario in scenarios))
