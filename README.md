@@ -18,6 +18,7 @@
 | `src/ssw/experiments.py` | 四类攻击梯度与参数化时延敏感性统计实验 |
 | `src/ssw/architectures.py` | 严格同预算三构型生成与单波/多波对照 |
 | `src/ssw/analysis.py` | 20 项指标秩相关、单因素响应与短板归因 |
+| `src/ssw/baselines.py` | 静态拓扑基线、保守比较工具与确定性诊断反例 |
 | `src/ssw/scenarios.py` | 第一阶段案例与固定三任务场景集 |
 | `src/ssw/reporting.py` | 独立运行、审计日志及 JSON/CSV 导出 |
 | `src/ssw/plotting.py` | 可选的无界面阶跃图与汇总图 |
@@ -39,6 +40,7 @@ conda run --no-capture-output -n ssw python examples/stage4_scale_demo.py
 conda run --no-capture-output -n ssw python examples/stage4_exp3_demo.py
 conda run --no-capture-output -n ssw python examples/stage4_exp4_5_demo.py
 conda run --no-capture-output -n ssw python examples/stage5_feasibility_check.py
+conda run --no-capture-output -n ssw python examples/stage5_baseline_check_1bi.py
 conda run --no-capture-output -n ssw python -m pytest -v
 ```
 
@@ -109,3 +111,13 @@ conda run --no-capture-output -n ssw python examples/stage5_feasibility_check.py
 ```
 
 脚本用同一批场景、相同预算和随机种子，打印 20～500 节点规模基准与 100 节点高强度攻击切片的前后对照表，不写文件。此步不包含 NC3 最大流；NC2 与见证池可缩小未知区间，但不会把尚未证明的场景强行判为不可行。
+
+## 评价方法强化第 1B-I 步
+
+`baselines.py` 提供最大弱连通分支比例 M1a 和任意跳数有向可达节点对比例 M1b。它们只读取节点存活和有向边启用状态；M1b 的任意跳数定义不同于 SSW 功能链合法性要求的直接单跳或同节点协作。`compare_intervals` 仅在区间严格分离时判高低，重叠区间不视为并列；`rank_by_metric` 单项排序并保留未定义值；多维支配比较只给出逐指标 Pareto 关系，不计算加权总分。缺失指标或样本数不具可比性时返回 `INSUFFICIENT_DATA`。
+
+```powershell
+conda run --no-capture-output -n ssw python examples/stage5_baseline_check_1bi.py
+```
+
+该脚本只打印 D1–D4c 固定反例，不写盘。D4c 多波反例的 M1a/M1b/M2 取最后一波后的累计网络快照，M3/M4 和跨波过程量取完整观察窗。D4b 的两个内部确定性策略仅服务于诊断，不作为新正式重构算法。此步未进行 100 节点批量对照、报告导出或绘图。
