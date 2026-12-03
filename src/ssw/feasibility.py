@@ -5,6 +5,7 @@ from enum import Enum
 from typing import Iterable, Iterator
 
 from .models import Assignment, Network
+from .topology import build_available_topology
 from .validation import validate_configuration
 
 
@@ -33,57 +34,62 @@ def find_feasible_configuration(
     original_status = validate_configuration(network, original_by_task.values())
     # 未受扰任务先固定尝试原配置；如有必要，回溯仍可改动它们。
     tasks = sorted(network.tasks, key=lambda t: (not original_status.task_valid[t.task_id], t.task_id))
-    alive_nodes = {node.node_id for node in network.nodes if node.alive}
-    available = {r.resource_id: r for r in network.resources
-                 if r.available and r.node_id in alive_nodes}
-    resources = {
-        kind: sorted(r.resource_id for r in available.values() if r.function_type == kind)
-        for kind in ("S", "D", "A")
-    }
-    links = {(link.source, link.target) for link in network.links if link.enabled}
-
-    def connected(left: str, right: str) -> bool:
-        source, target = available[left].node_id, available[right].node_id
-        return source == target or (source, target) in links
+    topology = build_available_topology(network)
+    available = topology.resources
+    resources = topology.by_type
+    resource_sets = {kind: set(ids) for kind, ids in resources.items()}
 
     def candidate_ids(task_id: str) -> Iterator[tuple[str, ...]]:
         """保持原配置优先、其余按 S/D/A ID 排序的确定性顺序。"""
         preferred = original_by_task.get(task_id)
         preferred_ids = preferred.resource_ids if preferred else None
         if (preferred_ids
-                and all(resource_id in resources[kind] for resource_id, kind in
+                and all(resource_id in resource_sets[kind] for resource_id, kind in
                         zip(preferred_ids, ("S", "D", "A")))
-                and connected(preferred_ids[0], preferred_ids[1])
-                and connected(preferred_ids[1], preferred_ids[2])):
+                and topology.connected(preferred_ids[0], preferred_ids[1])
+                and topology.connected(preferred_ids[1], preferred_ids[2])):
             yield preferred_ids
         for s in resources["S"]:
-            for d in resources["D"]:
-                if not connected(s, d):
-                    continue
-                for a in resources["A"]:
-                    if connected(d, a) and (s, d, a) != preferred_ids:
+            for d in topology.reachable_d[available[s].node_id]:
+                for a in topology.reachable_a[available[d].node_id]:
+                    if (s, d, a) != preferred_ids:
                         yield s, d, a
 
     examined = 0
     exhausted = False
     solution: tuple[Assignment, ...] | None = None
+    used: dict[str, int] = {}
 
     def visit(index: int, chosen: list[Assignment]) -> bool:
         nonlocal examined, exhausted, solution
         if index == len(tasks):
-            solution = tuple(sorted(chosen, key=lambda a: a.task_id))
-            return True
-        task_id = tasks[index].task_id
+            candidate_solution = tuple(sorted(chosen, key=lambda a: a.task_id))
+            if validate_configuration(network, candidate_solution).valid:
+                solution = candidate_solution
+                return True
+            return False
+        task = tasks[index]
+        task_id = task.task_id
         for ids in candidate_ids(task_id):
             if examined >= budget:
                 exhausted = True
                 return False
             examined += 1
+            if any(used.get(rid, 0) + task.demand > available[rid].capacity for rid in ids):
+                continue
             candidate = Assignment(task_id, *ids)
-            partial = chosen + [candidate]
-            check = validate_configuration(network, partial)
-            if all(check.task_valid[a.task_id] for a in partial) and visit(index + 1, partial):
+            chosen.append(candidate)
+            for rid in ids:
+                used[rid] = used.get(rid, 0) + task.demand
+            if visit(index + 1, chosen):
                 return True
+            chosen.pop()
+            for rid in ids:
+                remaining = used[rid] - task.demand
+                if remaining:
+                    used[rid] = remaining
+                else:
+                    del used[rid]
             if exhausted:
                 return False
         return False

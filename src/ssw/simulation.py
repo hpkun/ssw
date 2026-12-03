@@ -3,11 +3,13 @@
 from dataclasses import dataclass
 from enum import Enum
 from math import isfinite
+from numbers import Real
+from statistics import fmean
 from types import MappingProxyType
 from typing import Iterable, Mapping
 
 from .metrics import quality
-from .models import Assignment, Disturbance, DisturbanceWave, Network
+from .models import Assignment, Disturbance, DisturbanceWave, Network, node_distance
 from .policies import ReconfigurationPolicy
 from .validation import validate_configuration
 
@@ -50,6 +52,47 @@ class SimulationResult:
         return self.samples[-1].assignments
 
 
+@dataclass(frozen=True)
+class TransitionDelayModel:
+    """参数化假设模型（非实测装备延迟）：槽位变更与平均空间位移增加切换耗时。"""
+
+    base_delay: float = 1.0
+    per_changed_slot: float = 0.0
+    per_distance_unit: float = 0.0
+
+    def __post_init__(self) -> None:
+        for name in ("base_delay", "per_changed_slot", "per_distance_unit"):
+            value = getattr(self, name)
+            if (isinstance(value, bool) or not isinstance(value, Real)
+                    or not isfinite(value) or value < 0):
+                raise ValueError(f"{name} must be a finite nonnegative real number")
+
+    def compute(self, network: Network, before: tuple[Assignment, ...],
+                after: tuple[Assignment, ...]) -> float:
+        """按 task_id 对齐配置；仅有坐标的改接槽位参与平均空间位移。"""
+        previous = {assignment.task_id: assignment for assignment in before}
+        current = {assignment.task_id: assignment for assignment in after}
+        resources = {resource.resource_id: resource for resource in network.resources}
+        nodes = {node.node_id: node for node in network.nodes}
+        changed = 0
+        shifts = []
+        for task_id in previous.keys() | current.keys():
+            old, new = previous.get(task_id), current.get(task_id)
+            if old is None or new is None:
+                changed += 3
+                continue
+            for old_id, new_id in zip(old.resource_ids, new.resource_ids):
+                if old_id == new_id:
+                    continue
+                changed += 1
+                old_node = nodes[resources[old_id].node_id]
+                new_node = nodes[resources[new_id].node_id]
+                if old_node.position is not None and new_node.position is not None:
+                    shifts.append(node_distance(old_node, new_node))
+        return (self.base_delay + self.per_changed_slot * changed
+                + self.per_distance_unit * (fmean(shifts) if shifts else 0.0))
+
+
 def run_simulation(
     network: Network,
     initial_assignments: Iterable[Assignment],
@@ -61,6 +104,7 @@ def run_simulation(
     decision_delay: float = 1.0,
     transition_delay: float = 1.0,
     max_reconfig_time: float | None = None,
+    transition_delay_model: TransitionDelayModel | None = None,
 ) -> SimulationResult:
     """策略在扰动后规划；只有 ACTIVATION 事件才替换正在运行的配置。"""
     if not isfinite(horizon) or horizon <= 0 or not isfinite(disturbance_time) or not 0 <= disturbance_time <= horizon:
@@ -69,6 +113,8 @@ def run_simulation(
         raise ValueError("delays must be finite and nonnegative")
     if max_reconfig_time is not None and (not isfinite(max_reconfig_time) or max_reconfig_time < 0):
         raise ValueError("max_reconfig_time must be finite and nonnegative")
+    if transition_delay_model is not None and not isinstance(transition_delay_model, TransitionDelayModel):
+        raise TypeError("transition_delay_model must be a TransitionDelayModel")
     if isinstance(disturbance, str):
         disturbance = Disturbance(failed_resources=(disturbance,))
     if not isinstance(disturbance, Disturbance):
@@ -96,7 +142,9 @@ def run_simulation(
                 and all(checked.task_valid[tid] for tid in healthy)
                 and any(checked.task_valid[tid] for tid in affected)):
             decision_time = disturbance_time + decision_delay
-            activation_time = decision_time + transition_delay
+            actual_transition_delay = (transition_delay_model.compute(network, initial, plan)
+                                       if transition_delay_model is not None else transition_delay)
+            activation_time = decision_time + actual_transition_delay
             if decision_time <= horizon:
                 record(decision_time, EventKind.DECISION, disturbed_network, initial)
             if activation_time <= horizon:
@@ -182,6 +230,7 @@ def run_multi_wave_simulation(
     decision_delay: float = 1.0,
     transition_delay: float = 1.0,
     max_reconfig_time: float | None = None,
+    transition_delay_model: TransitionDelayModel | None = None,
 ) -> MultiWaveSimulationResult:
     """累积损毁下的单在途方案仿真；新波先打击，再复核同刻生效。"""
     if not _valid_time(horizon, positive=True):
@@ -190,6 +239,8 @@ def run_multi_wave_simulation(
         raise ValueError("delays must be finite and nonnegative")
     if max_reconfig_time is not None and not _valid_time(max_reconfig_time):
         raise ValueError("max_reconfig_time must be finite and nonnegative")
+    if transition_delay_model is not None and not isinstance(transition_delay_model, TransitionDelayModel):
+        raise TypeError("transition_delay_model must be a TransitionDelayModel")
     waves = tuple(waves)
     if not waves:
         raise ValueError("waves must not be empty")
@@ -286,7 +337,10 @@ def run_multi_wave_simulation(
                         and all(checked.task_valid[tid] for tid in healthy)
                         and any(checked.task_valid[tid] for tid in unsatisfied)):
                     decision_time = time + decision_delay
-                    activation_time = decision_time + transition_delay
+                    actual_transition_delay = (
+                        transition_delay_model.compute(current_net, current_assignments, plan)
+                        if transition_delay_model is not None else transition_delay)
+                    activation_time = decision_time + actual_transition_delay
                     pending = _PendingPlan(index, decision_time, activation_time, plan)
                     if decision_time == time:
                         record(time, EventKind.DECISION)

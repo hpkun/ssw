@@ -12,6 +12,10 @@ if TYPE_CHECKING:
     from .simulation import SimulationResult
     from .indicators import IndicatorReport
     from .indicators import MultiWaveMetrics
+    from .scaling import ScaleBenchmarkResult
+    from .experiments import AttackGradientResult, DelaySensitivityResult
+    from .architectures import ArchitectureComparisonResult
+    from .analysis import IndicatorCorrelationResult, IndicatorSensitivityResult
 
 
 def _new_figure(width: float, height: float) -> "Figure":
@@ -320,3 +324,272 @@ def render_multi_wave_figures(
     directory.mkdir()
     return (_save_figure(timeline, directory, "fig6_multi_wave_timelines", formats)
             + _save_figure(resilience, directory, "fig7_multi_wave_resilience", formats))
+
+
+def render_scale_figures(
+    result: "ScaleBenchmarkResult", output_dir: Path, formats: tuple[str, ...],
+) -> tuple[Path, ...]:
+    """分别展示求解耗时、内存/可行性边界和同量纲恢复能力。"""
+    palette = ("#b34a3c", "#1768ac", "#16805d", "#d99530", "#7b4b9a")
+    by_policy = {name: tuple(row for row in result.metrics if row.policy_name == name)
+                 for name in result.policy_names}
+    reference = by_policy[result.policy_names[0]]
+    sizes = [row.num_nodes for row in reference]
+
+    figure8 = _new_figure(18, 5.8)
+    cpu_axis, memory_axis, potential_axis = figure8.subplots(1, 3)
+    for index, (name, rows) in enumerate(by_policy.items()):
+        points = [(row.num_nodes, row.mean_policy_compute_ms) for row in rows
+                  if row.mean_policy_compute_ms is not None]
+        if points:
+            cpu_axis.plot([x for x, _ in points], [y for _, y in points],
+                          marker="o", color=palette[index % len(palette)], label=name)
+    cpu_axis.set(xlabel="节点数 |V|", ylabel="T_cpu (ms)", title="策略平均求解耗时")
+    cpu_axis.grid(alpha=0.25)
+    cpu_axis.legend(fontsize=8)
+
+    memory_axis.plot(sizes, [row.peak_memory_mb for row in reference], marker="s",
+                     color="#7b4b9a", label="峰值内存")
+    for row in reference:
+        memory_axis.annotate(f"F={row.mean_feasibility_ms:.1f}ms",
+                             (row.num_nodes, row.peak_memory_mb),
+                             xytext=(0, 8), textcoords="offset points", ha="center",
+                             fontsize=8)
+    memory_axis.set(xlabel="节点数 |V|", ylabel="峰值内存 (MB)",
+                    title="内存与平均可行性搜索耗时")
+    memory_axis.grid(alpha=0.25)
+    memory_axis.legend(fontsize=8)
+
+    low = [row.p_pot_low for row in reference]
+    high = [row.p_pot_upper for row in reference]
+    potential_axis.plot(sizes, low, marker="o", color="#1768ac", label="P_pot 下界")
+    potential_axis.plot(sizes, high, marker="o", color="#16805d", label="P_pot 上界")
+    potential_axis.fill_between(sizes, low, high, color="#a9c9df", alpha=0.38,
+                                label="UNKNOWN 区间")
+    potential_axis.plot(sizes, [row.p_unk for row in reference], marker="^",
+                        linestyle="--", color="#b34a3c", label="P_unk")
+    potential_axis.set(xlabel="节点数 |V|", ylabel="比例", ylim=(-0.03, 1.05),
+                       title="预算内潜在可行性")
+    potential_axis.grid(alpha=0.25)
+    potential_axis.legend(fontsize=8)
+    figure8.suptitle("参数化异构网络规模性能实测", fontsize=14)
+
+    figure9 = _new_figure(13, 5.8)
+    resilience_axis, recovery_axis = figure9.subplots(1, 2)
+    for index, (name, rows) in enumerate(by_policy.items()):
+        color = palette[index % len(palette)]
+        xs = [row.num_nodes for row in rows]
+        resilience_axis.plot(xs, [row.mean_r_rec for row in rows], marker="o",
+                             color=color, label=name)
+        recovery_axis.plot(xs, [row.mean_affected_recovery for row in rows], marker="o",
+                           color=color, label=f"{name} ρ_aff")
+        recovery_axis.plot(xs, [row.mean_delta_r for row in rows], marker="s",
+                           linestyle="--", color=color, label=f"{name} ΔR")
+    resilience_axis.set(xlabel="节点数 |V|", ylabel="mean R_rec",
+                        ylim=(-0.03, 1.05), title="平均动态韧性")
+    resilience_axis.grid(alpha=0.25)
+    resilience_axis.legend(fontsize=8)
+    recovery_axis.axhline(0, color="#444444", linewidth=1)
+    recovery_axis.set(xlabel="节点数 |V|", ylabel="比例 / 净增益",
+                      title="受扰恢复比例与净韧性增益")
+    recovery_axis.grid(alpha=0.25)
+    recovery_axis.legend(fontsize=7)
+    figure9.suptitle("参数化异构网络规模能力对比", fontsize=14)
+    directory = output_dir / "figures"
+    directory.mkdir()
+    return (_save_figure(figure8, directory, "fig8_scale_performance", formats)
+            + _save_figure(figure9, directory, "fig9_scale_capability", formats))
+
+
+def render_exp3_figures(
+    gradient: "AttackGradientResult", delay: "DelaySensitivityResult",
+    output_dir: Path, formats: tuple[str, ...],
+) -> tuple[Path, ...]:
+    """实验组 3 的攻击梯度及参数化切换时延假设模型图。"""
+    palette = ("#b34a3c", "#1768ac", "#16805d", "#d99530", "#7b4b9a")
+    figures = []
+    for metric, stem, ylabel, title in (
+        ("r_rec", "fig10_attack_gradient_resilience", "mean R_rec", "动态韧性"),
+        ("affected_recovery", "fig11_attack_gradient_recovery", "mean ρ_aff", "受扰恢复比例"),
+    ):
+        rows = max(2, ceil(len(gradient.modes) / 2))
+        figure = _new_figure(15, 5.2 * rows)
+        axes = tuple(figure.subplots(rows, 2).flat)
+        for axis, mode in zip(axes, gradient.modes):
+            for index, policy in enumerate(gradient.policy_names):
+                points = sorted((cell for cell in gradient.cells
+                                 if cell.attack_mode == mode and cell.policy_name == policy
+                                 and getattr(cell, f"{metric}_mean") is not None),
+                                key=lambda cell: cell.intensity)
+                if not points:
+                    continue
+                xs = [cell.intensity for cell in points]
+                ys = [getattr(cell, f"{metric}_mean") for cell in points]
+                spread = [getattr(cell, f"{metric}_std") for cell in points]
+                color = palette[index % len(palette)]
+                axis.plot(xs, ys, marker="o", linewidth=1.8, color=color,
+                          label=policy)
+                axis.fill_between(xs, [max(0, y - s) for y, s in zip(ys, spread)],
+                                  [min(1, y + s) for y, s in zip(ys, spread)],
+                                  color=color, alpha=0.16)
+            axis.set(xlabel="毁伤强度 f", ylabel=ylabel, ylim=(-0.02, 1.02),
+                     title=mode)
+            axis.grid(alpha=0.25)
+            if axis.get_legend_handles_labels()[0]:
+                axis.legend(fontsize=8)
+        for axis in axes[len(gradient.modes):]:
+            axis.set_visible(False)
+        figure.suptitle(f"四类攻击模式的{title}梯度：均值 ± 总体标准差", fontsize=14)
+        figures.append((figure, stem))
+
+    figure12 = _new_figure(18, 6.2)
+    axes = figure12.subplots(1, 3)
+    labels = list(dict.fromkeys(point.profile_label for point in delay.points))
+    for index, policy in enumerate(delay.policy_names):
+        points = [next(point for point in delay.points
+                       if point.profile_label == label and point.policy_name == policy)
+                  for label in labels]
+        color = palette[index % len(palette)]
+        for axis, field, marker in zip(
+            axes, ("r_rec_mean", "reconfig_time_mean", "overtime_rate_mean"),
+            ("o", "s", "^"),
+        ):
+            valid = [(position, getattr(point, field)) for position, point in enumerate(points)
+                     if getattr(point, field) is not None]
+            if valid:
+                axis.plot([position for position, _ in valid],
+                          [value for _, value in valid], color=color,
+                          marker=marker, linewidth=1.8, label=policy)
+    for axis, title, ylabel in zip(
+        axes, ("平均动态韧性", "有效恢复耗时", "超时恢复率"),
+        ("mean R_rec", "mean T_rec (s)", "P_late"),
+    ):
+        axis.set_xticks(range(len(labels)), labels, rotation=28, ha="right")
+        axis.set(xlabel="时延配置档位", ylabel=ylabel, title=title)
+        axis.grid(alpha=0.25)
+        if axis.get_legend_handles_labels()[0]:
+            axis.legend(fontsize=8)
+    axes[0].set_ylim(-0.02, 1.02)
+    axes[2].set_ylim(-0.02, 1.02)
+    figure12.suptitle("参数化切换时延假设模型（非实测装备延迟）", fontsize=14)
+    figures.append((figure12, "fig12_delay_sensitivity"))
+    directory = output_dir / "figures"
+    directory.mkdir()
+    return tuple(path for figure, stem in figures
+                 for path in _save_figure(figure, directory, stem, formats))
+
+
+def render_exp45_figures(
+    architecture: "ArchitectureComparisonResult",
+    correlation: "IndicatorCorrelationResult",
+    sensitivity: "IndicatorSensitivityResult",
+    output_dir: Path, formats: tuple[str, ...],
+) -> tuple[Path, ...]:
+    """同预算构型、20×20 秩相关与原始单因素变化量。"""
+    palette = ("#b34a3c", "#1768ac", "#16805d", "#d99530", "#7b4b9a")
+    names = architecture.architectures
+    labels = architecture.attack_modes
+    selected_policy = ("FirstFitReconfiguration" if
+                       "FirstFitReconfiguration" in architecture.policy_names
+                       else architecture.policy_names[0])
+    figure13 = _new_figure(16, 11)
+    upper_left, upper_right, lower_left, lower_right = figure13.subplots(2, 2).flat
+
+    def grouped(axis, categories, series, ylabel, title, *, upper=1.05):
+        width = 0.78 / len(series)
+        for index, (name, values) in enumerate(series):
+            labeled = False
+            for position, value in enumerate(values):
+                x = position - 0.39 + width * (index + 0.5)
+                if value is None:
+                    axis.text(x, 0.025, "N/A", rotation=90, ha="center", va="bottom",
+                              fontsize=7, color=palette[index % len(palette)])
+                    continue
+                axis.bar(x, value, width=width * .9,
+                         color=palette[index % len(palette)],
+                         label=name if not labeled else None)
+                labeled = True
+        axis.set_xticks(range(len(categories)), categories, rotation=20, ha="right")
+        axis.set(ylabel=ylabel, title=title, ylim=(0, upper))
+        axis.grid(axis="y", alpha=.2)
+        if axis.get_legend_handles_labels()[0]:
+            axis.legend(fontsize=8)
+
+    rows = {(row.architecture, row.attack_mode, row.policy_name): row
+            for row in architecture.single_wave}
+    grouped(upper_left, labels,
+            [(name, [rows[name, mode, selected_policy].r_rec_mean for mode in labels])
+             for name in names], "mean R_rec",
+            f"单波次动态韧性（{selected_policy}）")
+    grouped(upper_right, labels,
+            [(name, [rows[name, mode, selected_policy].affected_recovery_mean
+                     for mode in labels]) for name in names], "mean ρ_aff",
+            f"受扰恢复比例（{selected_policy}）")
+    structural = {row.architecture: row for row in architecture.structural}
+    structural_fields = ("capacity_redundancy", "node_dispersion",
+                         "local_resource_replacement_coverage",
+                         "task_link_bypass_coverage")
+    grouped(lower_left, ("A2", "A3", "A4", "A5"),
+            [(name, [getattr(structural[name], field) for field in structural_fields])
+             for name in names], "结构潜力", "固有结构指标（初始网络）")
+    multi = {(row.architecture, row.policy_name): row
+             for row in architecture.multi_wave}
+    multi_fields = ("r_rec_mean", "final_quality_mean", "min_quality_mean",
+                    "reconfig_persistence_ratio_mean")
+    grouped(lower_right, ("R_rec", "Q_final", "Q_min", "S_persist"),
+            [(name, [getattr(multi[name, selected_policy], field)
+                     for field in multi_fields]) for name in names], "比例",
+            f"三波连续打击（{selected_policy}；N/A 为无样本）")
+    figure13.suptitle("严格同预算体系构型对照：节点/资源/容量/连边/任务一致", fontsize=14)
+
+    codes = correlation.codes
+    figure14 = _new_figure(14, 12.5)
+    axis14 = figure14.subplots()
+    import matplotlib
+
+    cmap = matplotlib.colormaps["coolwarm"].with_extremes(bad="#e5e5e5")
+    values14 = [[float("nan") if value is None else value for value in row]
+                for row in correlation.matrix]
+    image14 = axis14.imshow(values14, cmap=cmap, vmin=-1, vmax=1, aspect="equal")
+    axis14.set_xticks(range(20), codes, rotation=90)
+    axis14.set_yticks(range(20), codes)
+    for row_index, row in enumerate(correlation.matrix):
+        for col_index, value in enumerate(row):
+            axis14.text(col_index, row_index, "-" if value is None else f"{value:.2f}",
+                        ha="center", va="center", fontsize=6.2,
+                        color="white" if value is not None and abs(value) > .7 else "black")
+    figure14.colorbar(image14, ax=axis14, label="Spearman ρ_s", fraction=.045)
+    axis14.set_title("20 项指标 Spearman 秩相关（灰色：零方差/配对不足）")
+
+    factors = sensitivity.factor_names
+    by_key = {(entry.factor, entry.indicator_code): entry
+              for entry in sensitivity.entries}
+    figure15 = _new_figure(13, 11.5)
+    axis15 = figure15.subplots()
+    raw = [[by_key[factor, code].delta for factor in factors] for code in codes]
+    scale = max((abs(value) for row in raw for value in row if value is not None),
+                default=1.0) or 1.0
+    values15 = [[float("nan") if value is None else value for value in row]
+                for row in raw]
+    image15 = axis15.imshow(values15, cmap=cmap, vmin=-scale, vmax=scale,
+                            aspect="auto")
+    axis15.set_xticks(range(len(factors)), factors, rotation=25, ha="right")
+    axis15.set_yticks(range(20),
+                     [f"{code} ({'s' if code == 'C4' else 'ms'})"
+                      if code in {"C4", "D5"} else code for code in codes])
+    for row_index, row in enumerate(raw):
+        for col_index, value in enumerate(row):
+            axis15.text(col_index, row_index, "-" if value is None else f"{value:+.2f}",
+                        ha="center", va="center", fontsize=7,
+                        color="white" if value is not None and abs(value) > .55 * scale
+                        else "black")
+    figure15.colorbar(image15, ax=axis15, label="原始变化量 Δ (high − low)",
+                      fraction=.045)
+    axis15.set_title("20 项指标 × 5 单因素响应；灰色为 N/A")
+    directory = output_dir / "figures"
+    directory.mkdir()
+    return tuple(path for figure, stem in (
+        (figure13, "fig13_architecture_comparison"),
+        (figure14, "fig14_indicator_correlation_heatmap"),
+        (figure15, "fig15_indicator_sensitivity"))
+        for path in _save_figure(figure, directory, stem, formats))

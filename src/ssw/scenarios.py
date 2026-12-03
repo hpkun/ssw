@@ -4,6 +4,7 @@ from dataclasses import dataclass, replace
 from random import Random
 
 from .models import Assignment, Disturbance, DisturbanceWave, Link, Network, Node, Resource, Task
+from .simulation import TransitionDelayModel
 
 
 @dataclass(frozen=True)
@@ -18,6 +19,7 @@ class Scenario:
     disturbance: Disturbance | None = None
     max_reconfig_time: float | None = None
     name: str = ""
+    transition_delay_model: TransitionDelayModel | None = None
 
     def __post_init__(self) -> None:
         object.__setattr__(self, "initial_assignments", tuple(self.initial_assignments))
@@ -185,6 +187,7 @@ class MultiWaveScenario:
     transition_delay: float = 1.0
     max_reconfig_time: float | None = 3.0
     name: str = ""
+    transition_delay_model: TransitionDelayModel | None = None
 
     def __post_init__(self) -> None:
         object.__setattr__(self, "initial_assignments", tuple(self.initial_assignments))

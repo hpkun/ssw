@@ -21,6 +21,17 @@ from .metrics import (Comparison, MultiScenarioSummary, actual_reconfiguration_r
 from .models import Assignment, Disturbance
 from .policies import NoReconfiguration, ReconfigurationPolicy
 from .scenarios import MultiWaveScenario, Scenario
+from .scaling import ScaleBenchmarkResult, ScalePolicyMetrics, run_scale_benchmark
+from .experiments import (AttackGradientResult, DelaySensitivityResult,
+                          GradientCellStats, DelaySensitivityPoint,
+                          run_attack_gradient_experiment,
+                          run_delay_sensitivity_experiment)
+from .architectures import (ArchitectureComparisonResult,
+                            ArchitectureMultiWaveStats, ArchitectureSingleWaveStats,
+                            run_architecture_comparison_experiment)
+from .analysis import (IndicatorCorrelationResult, IndicatorSensitivityResult,
+                       SensitivityEntry, run_indicator_correlation_analysis,
+                       run_indicator_sensitivity_analysis)
 from .simulation import EventKind, SimulationResult, run_simulation
 
 
@@ -73,7 +84,8 @@ def _evaluate_one(index: int, scenario: Scenario, policy: ReconfigurationPolicy,
     kwargs = dict(disturbance_time=scenario.disturbance_time, horizon=scenario.horizon,
                   decision_delay=scenario.decision_delay,
                   transition_delay=scenario.transition_delay,
-                  max_reconfig_time=scenario.max_reconfig_time)
+                  max_reconfig_time=scenario.max_reconfig_time,
+                  transition_delay_model=scenario.transition_delay_model)
     rec = run_simulation(scenario.network, scenario.initial_assignments,
                          scenario.disturbance, policy, **kwargs)
     no = run_simulation(scenario.network, scenario.initial_assignments,
@@ -259,6 +271,10 @@ def _log_text(records: tuple[ScenarioRecord, ...], summary: MultiScenarioSummary
         originals = {a.task_id: a for a in result.initial_assignments}
         decision_text = f"{decision:g}s" if decision is not None else "未发生"
         activation_text = f"{activation:g}s" if activation is not None else "未发生"
+        transition_text = (f"{scenario.transition_delay:g}s" if scenario.transition_delay_model is None
+                           else (f"{activation - decision:g}s；参数化假设模型（非实测装备延迟）"
+                                 if activation is not None and decision is not None
+                                 else "未生效；参数化假设模型（非实测装备延迟）"))
         lines.extend([
             "", f"[{record.index}] {record.name}",
             f"网络规模: {len(scenario.network.nodes)}节点 / "
@@ -271,7 +287,7 @@ def _log_text(records: tuple[ScenarioRecord, ...], summary: MultiScenarioSummary
             f"理论可行性 F={record.feasibility_result.status.value} | "
             f"搜索候选数 examined={record.feasibility_result.examined}",
             f"决策完成: {decision_text} | "
-            f"配置切换耗时: {scenario.transition_delay:g}s | "
+            f"配置切换耗时: {transition_text} | "
             f"配置生效: {activation_text}",
             "任务配置对照:",
         ])
@@ -698,3 +714,361 @@ def run_and_save_multi_wave_comparison(
                 for row in _multi_timeline_rows(metric)))
     return SavedMultiWaveComparison(output_dir, tuple(reports), reports, files,
                                     figures, tuple(warnings))
+
+
+@dataclass(frozen=True)
+class SavedScaleBenchmark:
+    output_dir: Path
+    result: ScaleBenchmarkResult
+    files: dict[str, Path]
+    figures: tuple[Path, ...]
+    warnings: tuple[str, ...]
+
+
+_SCALE_COLUMNS = tuple(field.name for field in fields(ScalePolicyMetrics))
+
+
+def run_and_save_scale_benchmark(
+    scales: Iterable[int] = (20, 50, 100, 250, 500),
+    policies: Iterable[ReconfigurationPolicy] | None = None, *,
+    replicates: int = 10, disturbance_ratio: float = 0.10,
+    feasibility_budget: int = 2_000, seed: int = 42,
+    output_root: str | Path = "outputs", run_name: str = "stage4_scale",
+    plot: bool = True, formats: tuple[str, ...] = ("png", "svg"),
+) -> SavedScaleBenchmark:
+    """完成五档内存/耗时实测后，再导出审计结果。"""
+    formats = tuple(formats)
+    _validate_options(feasibility_budget, formats, 1)
+    result = run_scale_benchmark(
+        scales, policies, replicates=replicates,
+        disturbance_ratio=disturbance_ratio,
+        feasibility_budget=feasibility_budget, seed=seed)
+    now = datetime.now().astimezone()
+    output_dir = _create_run_dir(output_root, run_name, now.strftime("%Y%m%d_%H%M%S"))
+    warnings: list[str] = []
+    figures: tuple[Path, ...] = ()
+    available = importlib.util.find_spec("matplotlib") is not None
+    if not plot:
+        warnings.append("已跳过绘图（plot=False）。")
+    elif not available:
+        warnings.append("matplotlib 未安装，已跳过绘图；数据文件已保存。")
+    else:
+        from .plotting import render_scale_figures
+        try:
+            figures = render_scale_figures(result, output_dir, formats)
+        except ImportError:
+            available = False
+            warnings.append("matplotlib 无法导入，已跳过绘图；数据文件已保存。")
+    created_at = now.isoformat(timespec="seconds")
+    git_commit, git_dirty = _git_info()
+    meta = {"created_at": created_at, "run_name": run_name,
+            "mode": "scale_benchmark", "scales": result.scales,
+            "replicates": result.replicates,
+            "disturbance_ratio": result.disturbance_ratio,
+            "feasibility_budget": result.feasibility_budget,
+            "seed": result.seed, "policy_names": result.policy_names,
+            "git_commit": git_commit, "git_dirty": git_dirty,
+            "plot_enabled": plot, "matplotlib_available": available,
+            "figures": [path.relative_to(output_dir).as_posix() for path in figures]}
+    files = {name: output_dir / name for name in (
+        "run_meta.json", "run.log", "scale_benchmark.json", "scale_benchmark.csv")}
+    files["run_meta.json"].write_text(json.dumps(meta, ensure_ascii=False, indent=2) + "\n",
+                                      encoding="utf-8")
+    log = ["SSW 第四阶段第 1 轮规模摸底实测", f"创建时间: {created_at}",
+           f"规模: {result.scales} | 每档扰动数: {result.replicates} | "
+           f"可行性预算: {result.feasibility_budget}",
+           "UNKNOWN 计入 P_unk；性能与内存为本次运行实测，不代表普遍上界。"]
+    for row in result.metrics:
+        cpu = "N/A" if row.mean_policy_compute_ms is None else f"{row.mean_policy_compute_ms:.3f}ms"
+        log.append(
+            f"{row.num_nodes}节点/{row.num_resources}资源/{row.num_links}连边/"
+            f"{row.num_tasks}任务 | {row.policy_name} | "
+            f"T_cpu={cpu} | T_feas={row.mean_feasibility_ms:.3f}ms | "
+            f"批量耗时={row.batch_elapsed_s:.3f}s | 峰值内存={row.peak_memory_mb:.3f}MB | "
+            f"P_unk={row.p_unk:.3f}, P_pot=[{row.p_pot_low:.3f},{row.p_pot_upper:.3f}] | "
+            f"P_act={row.p_act:.3f}, ρ_aff={row.mean_affected_recovery:.3f}, "
+            f"R_rec={row.mean_r_rec:.3f}, ΔR={row.mean_delta_r:+.3f}")
+    files["run.log"].write_text("\n".join(log) + "\n", encoding="utf-8")
+    files["scale_benchmark.json"].write_text(
+        json.dumps(asdict(result), ensure_ascii=False, indent=2) + "\n",
+        encoding="utf-8")
+    _write_csv(files["scale_benchmark.csv"], _SCALE_COLUMNS,
+               ({name: "" if getattr(row, name) is None else getattr(row, name)
+                 for name in _SCALE_COLUMNS} for row in result.metrics))
+    return SavedScaleBenchmark(output_dir, result, files, figures, tuple(warnings))
+
+
+@dataclass(frozen=True)
+class SavedExp3Results:
+    output_dir: Path
+    attack_gradient: AttackGradientResult
+    delay_sensitivity: DelaySensitivityResult
+    files: dict[str, Path]
+    figures: tuple[Path, ...]
+    warnings: tuple[str, ...]
+
+
+def run_and_save_exp3(
+    *, num_nodes: int = 100, replicates: int = 20, seed: int = 42,
+    modes: tuple[str, ...] = ("random", "hub", "function_D", "area_jamming"),
+    intensities: tuple[float, ...] = (0.05, 0.10, 0.15, 0.20, 0.30, 0.40),
+    attack_mode: str = "hub", intensity: float = 0.15,
+    slot_penalties: tuple[float, ...] = (0.0, 0.05, 0.15, 0.30, 0.50),
+    distance_penalty: float = 0.02, base_delay: float = 1.0,
+    decision_delay: float = 1.0, policies: Iterable[ReconfigurationPolicy] | None = None,
+    output_root: str | Path = "outputs", run_name: str = "stage4_exp3",
+    plot: bool = True, formats: tuple[str, ...] = ("png", "svg"),
+) -> SavedExp3Results:
+    """完成实验 3.1/3.2 后落盘；参数化假设模型（非实测装备延迟）。"""
+    formats = tuple(formats)
+    _validate_options(0, formats, 1)
+    policies = tuple(policies) if policies is not None else None
+    gradient = run_attack_gradient_experiment(
+        num_nodes=num_nodes, modes=modes, intensities=intensities,
+        replicates=replicates, policies=policies, seed=seed)
+    delay = run_delay_sensitivity_experiment(
+        num_nodes=num_nodes, attack_mode=attack_mode, intensity=intensity,
+        replicates=replicates, slot_penalties=slot_penalties,
+        distance_penalty=distance_penalty, base_delay=base_delay,
+        decision_delay=decision_delay, policies=policies, seed=seed)
+    now = datetime.now().astimezone()
+    output_dir = _create_run_dir(output_root, run_name, now.strftime("%Y%m%d_%H%M%S"))
+    warnings: list[str] = []
+    figures: tuple[Path, ...] = ()
+    available = importlib.util.find_spec("matplotlib") is not None
+    if not plot:
+        warnings.append("已跳过绘图（plot=False）。")
+    elif not available:
+        warnings.append("matplotlib 未安装，已跳过绘图；数据文件已保存。")
+    else:
+        from .plotting import render_exp3_figures
+        try:
+            figures = render_exp3_figures(gradient, delay, output_dir, formats)
+        except ImportError:
+            available = False
+            warnings.append("matplotlib 无法导入，已跳过绘图；数据文件已保存。")
+    created_at = now.isoformat(timespec="seconds")
+    git_commit, git_dirty = _git_info()
+    meta = {
+        "created_at": created_at, "run_name": run_name, "mode": "stage4_exp3",
+        "num_nodes": num_nodes, "num_resources": gradient.num_resources,
+        "num_tasks": gradient.num_tasks, "replicates": replicates,
+        "attack_modes": gradient.modes, "attack_intensities": gradient.intensities,
+        "gradient_horizon": gradient.horizon,
+        "gradient_max_reconfig_time": gradient.max_reconfig_time,
+        "delay_attack_mode": delay.attack_mode, "delay_attack_intensity": delay.intensity,
+        "delay_assumption": "参数化假设模型（非实测装备延迟）",
+        "base_delay": delay.base_delay, "decision_delay": delay.decision_delay,
+        "slot_penalties": delay.slot_penalties,
+        "distance_penalty": delay.distance_penalty,
+        "max_reconfig_time": delay.max_reconfig_time,
+        "delay_horizon": delay.horizon,
+        "policy_names": gradient.policy_names,
+        "git_commit": git_commit, "git_dirty": git_dirty,
+        "plot_enabled": plot, "matplotlib_available": available,
+        "figures": [path.relative_to(output_dir).as_posix() for path in figures],
+    }
+    files = {name: output_dir / name for name in (
+        "run_meta.json", "run.log", "attack_gradient.json", "attack_gradient.csv",
+        "delay_sensitivity.json", "delay_sensitivity.csv")}
+    files["run_meta.json"].write_text(
+        json.dumps(meta, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    lines = ["SSW 第四阶段实验组 3 审计日志", f"创建时间: {created_at}",
+             f"网络: {num_nodes}节点 / {gradient.num_resources}资源 / {gradient.num_tasks}任务",
+             f"重复: {replicates}轮；同单元三策略共用扰动与无重构基线。",
+             "切换时延为参数化假设模型（非实测装备延迟）。",
+             "标准差为重复样本的总体标准差；无有效样本记 N/A。", "", "实验 3.1 攻击梯度:"]
+
+    def metric_text(row, names: tuple[str, ...]) -> str:
+        parts = []
+        for name in names:
+            mean, std = getattr(row, f"{name}_mean"), getattr(row, f"{name}_std")
+            parts.append(f"{name}=" + ("N/A" if mean is None else f"{mean:.3f}±{std:.3f}"))
+        return ", ".join(parts)
+
+    for cell in gradient.cells:
+        lines.append(
+            f"{cell.attack_mode} f={cell.intensity:.2f} {cell.policy_name}: "
+            + metric_text(cell, ("r_rec", "delta_r", "affected_recovery", "p_act",
+                                 "p_eff", "reconfig_time", "overtime_rate",
+                                 "binding_churn", "policy_compute_ms")))
+    lines.extend(["", "实验 3.2 时延敏感性（参数化假设模型，非实测装备延迟）:"])
+    for point in delay.points:
+        lines.append(
+            f"{point.profile_label} {point.policy_name}: "
+            + metric_text(point, ("r_rec", "delta_r", "affected_recovery", "p_act",
+                                  "reconfig_time", "overtime_rate", "binding_churn")))
+    files["run.log"].write_text("\n".join(lines) + "\n", encoding="utf-8")
+    files["attack_gradient.json"].write_text(
+        json.dumps(asdict(gradient), ensure_ascii=False, indent=2) + "\n",
+        encoding="utf-8")
+    files["delay_sensitivity.json"].write_text(
+        json.dumps(asdict(delay), ensure_ascii=False, indent=2) + "\n",
+        encoding="utf-8")
+    _write_csv(files["attack_gradient.csv"],
+               tuple(field.name for field in fields(GradientCellStats)),
+               ({key: "" if value is None else value for key, value in asdict(cell).items()}
+                for cell in gradient.cells))
+    _write_csv(files["delay_sensitivity.csv"],
+               tuple(field.name for field in fields(DelaySensitivityPoint)),
+               ({key: "" if value is None else value for key, value in asdict(point).items()}
+                for point in delay.points))
+    return SavedExp3Results(output_dir, gradient, delay, files, figures, tuple(warnings))
+
+
+@dataclass(frozen=True)
+class SavedExp45Results:
+    output_dir: Path
+    architecture: ArchitectureComparisonResult
+    correlation: IndicatorCorrelationResult
+    sensitivity: IndicatorSensitivityResult
+    files: dict[str, Path]
+    figures: tuple[Path, ...]
+    warnings: tuple[str, ...]
+
+
+def run_and_save_exp4_5(
+    *, num_nodes: int = 100, replicates: int = 15,
+    multi_wave_replicates: int = 10, analysis_nodes: int = 30,
+    analysis_replicates: int = 6, sensitivity_replicates: int = 8,
+    analysis_feasibility_budget: int = 500, seed: int = 42,
+    output_root: str | Path = "outputs", run_name: str = "stage4_exp4_5",
+    plot: bool = True, formats: tuple[str, ...] = ("png", "svg"),
+) -> SavedExp45Results:
+    """全部计算成功后才创建目录；空值在 CSV 留空，在 JSON 保持 null。"""
+    formats = tuple(formats)
+    _validate_options(0, formats, 1)
+    architecture = run_architecture_comparison_experiment(
+        num_nodes=num_nodes, replicates=replicates,
+        multi_wave_replicates=multi_wave_replicates, seed=seed)
+    correlation = run_indicator_correlation_analysis(
+        num_nodes=analysis_nodes, replicates=analysis_replicates,
+        feasibility_budget=analysis_feasibility_budget, seed=seed)
+    sensitivity = run_indicator_sensitivity_analysis(
+        num_nodes=analysis_nodes, replicates=sensitivity_replicates,
+        feasibility_budget=analysis_feasibility_budget, seed=seed)
+    now = datetime.now().astimezone()
+    output_dir = _create_run_dir(output_root, run_name, now.strftime("%Y%m%d_%H%M%S"))
+    warnings: list[str] = []
+    figures: tuple[Path, ...] = ()
+    available = importlib.util.find_spec("matplotlib") is not None
+    if not plot:
+        warnings.append("已跳过绘图（plot=False）。")
+    elif not available:
+        warnings.append("matplotlib 未安装，已跳过绘图；数据文件已保存。")
+    else:
+        from .plotting import render_exp45_figures
+        try:
+            figures = render_exp45_figures(architecture, correlation,
+                                           sensitivity, output_dir, formats)
+        except ImportError:
+            available = False
+            warnings.append("matplotlib 无法导入，已跳过绘图；数据文件已保存。")
+    created_at = now.isoformat(timespec="seconds")
+    git_commit, git_dirty = _git_info()
+    meta = {
+        "created_at": created_at, "run_name": run_name, "mode": "stage4_exp4_5",
+        "num_nodes": num_nodes, "replicates": replicates,
+        "multi_wave_replicates": multi_wave_replicates,
+        "analysis_nodes": analysis_nodes,
+        "analysis_replicates": analysis_replicates,
+        "sensitivity_replicates": sensitivity_replicates,
+        "analysis_feasibility_budget": analysis_feasibility_budget,
+        "architecture_feasibility_budget": architecture.feasibility_budget,
+        "budget_verified": True, "architectures": architecture.architectures,
+        "attack_modes": architecture.attack_modes,
+        "policy_names": architecture.policy_names,
+        "git_commit": git_commit, "git_dirty": git_dirty,
+        "plot_enabled": plot, "matplotlib_available": available,
+        "figures": [path.relative_to(output_dir).as_posix() for path in figures],
+    }
+    files = {name: output_dir / name for name in (
+        "run_meta.json", "run.log", "architecture_budget_check.json",
+        "architecture_single_wave.csv", "architecture_single_wave.json",
+        "architecture_multi_wave.csv", "architecture_multi_wave.json",
+        "indicator_correlation_20x20.csv", "indicator_correlation.json",
+        "indicator_sensitivity.csv", "indicator_sensitivity.json")}
+    files["run_meta.json"].write_text(
+        json.dumps(meta, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    files["architecture_budget_check.json"].write_text(
+        json.dumps({"verified": True, "architectures": architecture.budget_check},
+                   ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    files["architecture_single_wave.json"].write_text(
+        json.dumps([asdict(row) for row in architecture.single_wave],
+                   ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    files["architecture_multi_wave.json"].write_text(
+        json.dumps([asdict(row) for row in architecture.multi_wave],
+                   ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    files["indicator_correlation.json"].write_text(
+        json.dumps(asdict(correlation), ensure_ascii=False, indent=2) + "\n",
+        encoding="utf-8")
+    files["indicator_sensitivity.json"].write_text(
+        json.dumps(asdict(sensitivity), ensure_ascii=False, indent=2) + "\n",
+        encoding="utf-8")
+    _write_csv(files["architecture_single_wave.csv"],
+               tuple(field.name for field in fields(ArchitectureSingleWaveStats)),
+               ({key: "" if value is None else value for key, value in asdict(row).items()}
+                for row in architecture.single_wave))
+    _write_csv(files["architecture_multi_wave.csv"],
+               tuple(field.name for field in fields(ArchitectureMultiWaveStats)),
+               ({key: "" if value is None else value for key, value in asdict(row).items()}
+                for row in architecture.multi_wave))
+    _write_csv(files["indicator_correlation_20x20.csv"],
+               ("indicator",) + correlation.codes,
+               ({"indicator": code,
+                 **{other: "" if rho is None else rho
+                    for other, rho in zip(correlation.codes, row)}}
+                for code, row in zip(correlation.codes, correlation.matrix)))
+    _write_csv(files["indicator_sensitivity.csv"],
+               tuple(field.name for field in fields(SensitivityEntry)),
+               ({key: "" if value is None else value for key, value in asdict(row).items()}
+                for row in sensitivity.entries))
+
+    def display(value: float | None) -> str:
+        return "N/A" if value is None else f"{value:.3f}"
+
+    log = ["SSW 第四阶段实验组 4/5 审计日志", f"创建时间: {created_at}",
+           "三构型五项预算硬校验: 通过（节点 ID/坐标、资源数、S/D/A 容量、启用边数、任务集合）",
+           "结构潜力 A2~A5 基于初始网络；UNKNOWN 不冒充不可行。",
+           "相关性零方差或有效配对不足三对记 N/A；时延为参数化假设模型（非实测装备延迟）。",
+           "", "预算核验表:"]
+    for name, summary in architecture.budget_check.items():
+        log.append(f"{name}: " + ", ".join(f"{key}={value}" for key, value in summary.items()))
+    log.extend(["", "结构潜力:"])
+    for row in architecture.structural:
+        log.append(f"{row.architecture}: A2={row.capacity_redundancy:.3f}, "
+                   f"A3={row.node_dispersion:.3f}, "
+                   f"A4={row.local_resource_replacement_coverage:.3f}, "
+                   f"A5={display(row.task_link_bypass_coverage)}")
+    log.extend(["", "单波次客观对比（均值；标准差见 CSV/JSON）:"])
+    for row in architecture.single_wave:
+        log.append(f"{row.architecture}/{row.attack_mode}/{row.policy_name}: "
+                   f"R_rec={display(row.r_rec_mean)}±{display(row.r_rec_std)}, "
+                   f"ρ_aff={display(row.affected_recovery_mean)}±"
+                   f"{display(row.affected_recovery_std)}, "
+                   f"P_act={display(row.p_act_mean)}, "
+                   f"F={row.feasible_count}/{row.infeasible_count}/{row.unknown_count}")
+    log.extend(["", "三波连续打击客观对比:"])
+    for row in architecture.multi_wave:
+        log.append(f"{row.architecture}/{row.policy_name}: "
+                   f"R_rec={display(row.r_rec_mean)}±{display(row.r_rec_std)}, "
+                   f"Q_final={display(row.final_quality_mean)}, "
+                   f"Q_min={display(row.min_quality_mean)}, "
+                   f"S_persist={display(row.reconfig_persistence_ratio_mean)}"
+                   f"(n={row.persistence_sample_count_total})")
+    log.extend(["", "强相关指标对（|ρ_s|≥0.85）:"])
+    log.extend(f"{pair.left}/{pair.right}: ρ_s={pair.rho:+.3f}, n={pair.paired_count}"
+               for pair in correlation.strong_pairs)
+    log.extend(["", "单因素响应数量（sensitive / insensitive / N/A）:"])
+    for factor in sensitivity.factor_names:
+        counts = {label: sum(entry.factor == factor and entry.response == label
+                             for entry in sensitivity.entries)
+                  for label in ("sensitive", "insensitive", "N/A")}
+        log.append(f"{factor}: {counts}")
+    log.extend(["", "短板归因（均由实际指标计算）:"])
+    for case in sensitivity.attribution_cases:
+        log.append(f"{case.category} | {case.source_condition} | "
+                   f"{case.key_metrics} | {case.optimization_direction}")
+    files["run.log"].write_text("\n".join(log) + "\n", encoding="utf-8")
+    return SavedExp45Results(output_dir, architecture, correlation, sensitivity,
+                             files, figures, tuple(warnings))

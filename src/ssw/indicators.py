@@ -14,6 +14,7 @@ from .policies import NoReconfiguration, ReconfigurationPolicy
 from .scenarios import MultiWaveScenario, Scenario
 from .simulation import (EventKind, MultiWaveSimulationResult, SimulationResult,
                          WaveRecord, run_multi_wave_simulation, run_simulation)
+from .topology import AvailableTopology, build_available_topology
 
 
 @dataclass(frozen=True)
@@ -154,41 +155,36 @@ def _node_dispersion(network: Network) -> float:
     return fmean(values)
 
 
-def _initial_reachability(network: Network):
-    available = _available(network)
-    resources = {r.resource_id: r for r in available}
-    by_kind = {kind: tuple(r for r in available if r.function_type == kind)
-               for kind in ("S", "D", "A")}
-    links = {(link.source, link.target) for link in network.links if link.enabled}
-
-    def connected(left: str, right: str, removed: tuple[str, str] | None = None) -> bool:
-        source, target = resources[left].node_id, resources[right].node_id
-        return source == target or ((source, target) in links and (source, target) != removed)
-
-    return resources, by_kind, connected
+def _nearby_ids(topology: AvailableTopology, nodes: frozenset[str] | set[str],
+                kind: str):
+    for node_id in sorted(nodes):
+        yield from topology.by_node[node_id][kind]
 
 
 def _local_resource_replacement_coverage(network: Network,
                                          initial: tuple[Assignment, ...]) -> float:
-    _, by_kind, connected = _initial_reachability(network)
+    topology = build_available_topology(network)
+    resources = topology.resources
     tasks = {task.task_id: task for task in network.tasks}
     covered = 0
     for assignment in initial:
         demand = tasks[assignment.task_id].demand
         s, d, a = assignment.resource_ids
-        covered += any(r.resource_id != s and r.capacity >= demand and connected(r.resource_id, d)
-                       for r in by_kind["S"])
-        covered += any(r.resource_id != d and r.capacity >= demand
-                       and connected(s, r.resource_id) and connected(r.resource_id, a)
-                       for r in by_kind["D"])
-        covered += any(r.resource_id != a and r.capacity >= demand and connected(d, r.resource_id)
-                       for r in by_kind["A"])
+        s_node, d_node, a_node = (resources[rid].node_id for rid in (s, d, a))
+        covered += any(rid != s and resources[rid].capacity >= demand
+                       for rid in _nearby_ids(topology, topology.incoming[d_node], "S"))
+        d_nodes = topology.outgoing[s_node] & topology.incoming[a_node]
+        covered += any(rid != d and resources[rid].capacity >= demand
+                       for rid in _nearby_ids(topology, d_nodes, "D"))
+        covered += any(rid != a and resources[rid].capacity >= demand
+                       for rid in _nearby_ids(topology, topology.outgoing[d_node], "A"))
     return covered / (3 * len(network.tasks))
 
 
 def _task_link_bypass_coverage(network: Network,
                                initial: tuple[Assignment, ...]) -> float | None:
-    resources, by_kind, connected = _initial_reachability(network)
+    topology = build_available_topology(network)
+    resources = topology.resources
     tasks = {task.task_id: task for task in network.tasks}
     external = 0
     bypassed = 0
@@ -200,15 +196,22 @@ def _task_link_bypass_coverage(network: Network,
             if edge[0] == edge[1]:
                 continue
             external += 1
-            move_d = any(r.resource_id != d and r.capacity >= demand
-                         and connected(s, r.resource_id, edge)
-                         and connected(r.resource_id, a, edge) for r in by_kind["D"])
+            d_nodes = (topology.outgoing[resources[s].node_id]
+                       & topology.incoming[resources[a].node_id])
+            move_d = any(rid != d and resources[rid].capacity >= demand
+                         and topology.connected(s, rid, edge)
+                         and topology.connected(rid, a, edge)
+                         for rid in _nearby_ids(topology, d_nodes, "D"))
             if hop == "SD":
-                move_end = any(r.resource_id != s and r.capacity >= demand
-                               and connected(r.resource_id, d, edge) for r in by_kind["S"])
+                move_end = any(rid != s and resources[rid].capacity >= demand
+                               and topology.connected(rid, d, edge)
+                               for rid in _nearby_ids(
+                                   topology, topology.incoming[resources[d].node_id], "S"))
             else:
-                move_end = any(r.resource_id != a and r.capacity >= demand
-                               and connected(d, r.resource_id, edge) for r in by_kind["A"])
+                move_end = any(rid != a and resources[rid].capacity >= demand
+                               and topology.connected(d, rid, edge)
+                               for rid in _nearby_ids(
+                                   topology, topology.outgoing[resources[d].node_id], "A"))
             bypassed += bool(move_d or move_end)
     return bypassed / external if external else None
 
@@ -258,11 +261,12 @@ class _SharedScenario:
     baseline_compute_ms: float | None
 
 
-def _simulation_kwargs(scenario: Scenario) -> dict[str, float | None]:
+def _simulation_kwargs(scenario: Scenario) -> dict[str, object]:
     return dict(disturbance_time=scenario.disturbance_time, horizon=scenario.horizon,
                 decision_delay=scenario.decision_delay,
                 transition_delay=scenario.transition_delay,
-                max_reconfig_time=scenario.max_reconfig_time)
+                max_reconfig_time=scenario.max_reconfig_time,
+                transition_delay_model=scenario.transition_delay_model)
 
 
 def _prepare_shared_scenarios(scenarios: tuple[Scenario, ...],
@@ -412,10 +416,11 @@ class _PreparedMultiWave:
     baseline_compute_ms: float | None
 
 
-def _multi_wave_kwargs(scenario: MultiWaveScenario) -> dict[str, float | None]:
+def _multi_wave_kwargs(scenario: MultiWaveScenario) -> dict[str, object]:
     return dict(horizon=scenario.horizon, decision_delay=scenario.decision_delay,
                 transition_delay=scenario.transition_delay,
-                max_reconfig_time=scenario.max_reconfig_time)
+                max_reconfig_time=scenario.max_reconfig_time,
+                transition_delay_model=scenario.transition_delay_model)
 
 
 def _prepare_multi_wave_scenario(scenario: MultiWaveScenario,

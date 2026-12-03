@@ -162,7 +162,8 @@ def evaluate_scenarios(
         counts[status] += 1
         kwargs = dict(disturbance_time=scenario.disturbance_time, horizon=scenario.horizon,
                       decision_delay=scenario.decision_delay, transition_delay=scenario.transition_delay,
-                      max_reconfig_time=scenario.max_reconfig_time)
+                      max_reconfig_time=scenario.max_reconfig_time,
+                      transition_delay_model=scenario.transition_delay_model)
         rec = run_simulation(scenario.network, scenario.initial_assignments,
                              scenario.disturbance, policy, **kwargs)
         no = run_simulation(scenario.network, scenario.initial_assignments,

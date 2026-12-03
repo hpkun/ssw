@@ -3,7 +3,8 @@
 from collections import Counter
 from typing import Protocol
 
-from .models import Assignment, Network
+from .models import Assignment, Network, Resource, Task
+from .topology import build_available_topology
 from .validation import validate_configuration
 
 
@@ -14,6 +15,29 @@ class ReconfigurationPolicy(Protocol):
 class NoReconfiguration:
     def plan(self, network: Network, current: tuple[Assignment, ...]) -> None:
         return None
+
+
+def _ordered(ids: tuple[str, ...], preferred: str | None) -> tuple[str, ...]:
+    return ((preferred,) + tuple(rid for rid in ids if rid != preferred)
+            if preferred in ids else ids)
+
+
+def _usage(assignments: dict[str, Assignment], tasks: dict[str, Task]) -> Counter[str]:
+    used: Counter[str] = Counter()
+    for assignment in assignments.values():
+        for rid in assignment.resource_ids:
+            used[rid] += tasks[assignment.task_id].demand
+    return used
+
+
+def _fits(used: Counter[str], ids: tuple[str, str, str], demand: int,
+          available: dict[str, Resource]) -> bool:
+    return all(used[rid] + demand <= available[rid].capacity for rid in ids)
+
+
+def _adjust(used: Counter[str], ids: tuple[str, str, str], amount: int) -> None:
+    for rid in ids:
+        used[rid] += amount
 
 
 class FirstFitReconfiguration:
@@ -31,18 +55,10 @@ class FirstFitReconfiguration:
         original = {a.task_id: a for a in current}
         # 失效任务先解除旧绑定，幸存资源可以参与其他任务的修复。
         result = {a.task_id: a for a in current if a.task_id in healthy}
-        alive_nodes = {n.node_id for n in network.nodes if n.alive}
-        available = {r.resource_id: r for r in network.resources
-                     if r.available and r.node_id in alive_nodes}
-        resources = {
-            kind: sorted(r.resource_id for r in available.values() if r.function_type == kind)
-            for kind in ("S", "D", "A")
-        }
-        links = {(link.source, link.target) for link in network.links if link.enabled}
-
-        def connected(left: str, right: str) -> bool:
-            source, target = available[left].node_id, available[right].node_id
-            return source == target or (source, target) in links
+        topology = build_available_topology(network)
+        available = topology.resources
+        tasks = {task.task_id: task for task in network.tasks}
+        used = _usage(result, tasks)
 
         repaired = 0
         for task in sorted(network.tasks, key=lambda t: t.task_id):
@@ -50,29 +66,22 @@ class FirstFitReconfiguration:
                 continue
             old = original.get(task.task_id)
             # 保留未失效的绑定优先；候选三元组仍由统一校验器判定。
-            choices = []
             old_ids = old.resource_ids if old is not None else (None, None, None)
-            for old_id, kind in zip(old_ids, ("S", "D", "A")):
-                ids = resources[kind].copy()
-                if old_id in ids:
-                    ids.remove(old_id)
-                    ids.insert(0, old_id)
-                choices.append(ids)
+            s_choices = _ordered(topology.by_type["S"], old_ids[0])
             found = False
-            for s in choices[0]:
-                for d in choices[1]:
-                    if not connected(s, d):
+            for s in s_choices:
+                if available[s].capacity < task.demand:
+                    continue
+                d_choices = _ordered(topology.reachable_d[available[s].node_id], old_ids[1])
+                for d in d_choices:
+                    if available[d].capacity < task.demand:
                         continue
-                    for a in choices[2]:
-                        if not connected(d, a):
-                            continue
-                        proposal = Assignment(task.task_id, s, d, a)
-                        trial = dict(result)
-                        trial[task.task_id] = proposal
-                        check = validate_configuration(network, trial.values())
-                        if (check.consistent and check.task_valid[task.task_id]
-                                and all(check.task_valid[tid] for tid in healthy)):
-                            result = trial
+                    a_choices = _ordered(topology.reachable_a[available[d].node_id], old_ids[2])
+                    for a in a_choices:
+                        ids = (s, d, a)
+                        if _fits(used, ids, task.demand, available):
+                            result[task.task_id] = Assignment(task.task_id, *ids)
+                            _adjust(used, ids, task.demand)
                             repaired += 1
                             found = True
                             break
@@ -110,61 +119,39 @@ class PrioritySwapReconfiguration:
         result = {tid: original[tid] for tid in healthy}
         affected = sorted((task for task in network.tasks if task.task_id not in healthy),
                           key=lambda task: (-task.weight, task.task_id))
-        alive = {node.node_id for node in network.nodes if node.alive}
-        available = {r.resource_id: r for r in network.resources
-                     if r.available and r.node_id in alive}
-        by_type = {kind: sorted(r.resource_id for r in available.values()
-                                if r.function_type == kind)
-                   for kind in ("S", "D", "A")}
-        adjacent = {node_id: {node_id} for node_id in alive}
-        for link in network.links:
-            if link.enabled and link.source in alive and link.target in alive:
-                adjacent[link.source].add(link.target)
-
-        def connected(left: str, right: str) -> bool:
-            return available[right].node_id in adjacent[available[left].node_id]
+        topology = build_available_topology(network)
+        available = topology.resources
+        used = _usage(result, tasks)
 
         def candidates(task_id: str):
             task = tasks[task_id]
-            choices = []
             old = original.get(task_id)
             old_ids = old.resource_ids if old is not None else (None, None, None)
-            for old_id, kind in zip(old_ids, ("S", "D", "A")):
-                ids = [rid for rid in by_type[kind] if available[rid].capacity >= task.demand]
-                if old_id in ids:
-                    ids.remove(old_id)
-                    ids.insert(0, old_id)
-                choices.append(ids)
-            for s in choices[0]:
-                for d in choices[1]:
-                    if not connected(s, d):
+            s_choices = _ordered(topology.by_type["S"], old_ids[0])
+            for s in s_choices:
+                if available[s].capacity < task.demand:
+                    continue
+                d_choices = _ordered(topology.reachable_d[available[s].node_id], old_ids[1])
+                for d in d_choices:
+                    if available[d].capacity < task.demand:
                         continue
-                    for a in choices[2]:
-                        if connected(d, a):
+                    a_choices = _ordered(topology.reachable_a[available[d].node_id], old_ids[2])
+                    for a in a_choices:
+                        if available[a].capacity >= task.demand:
                             yield Assignment(task_id, s, d, a)
 
         checks = 0
-
-        def checked(assignments: dict[str, Assignment]):
-            nonlocal checks
-            if checks >= self.max_candidate_checks:
-                return None
-            checks += 1
-            return validate_configuration(network, assignments.values())
-
         repaired = 0
         relocations_used = 0
         for task in affected:
             found = False
             for proposal in candidates(task.task_id):
-                trial = dict(result)
-                trial[task.task_id] = proposal
-                validation = checked(trial)
-                if validation is None:
+                if checks >= self.max_candidate_checks:
                     break
-                if (validation.consistent and validation.task_valid[task.task_id]
-                        and all(validation.task_valid[tid] for tid in healthy)):
-                    result = trial
+                checks += 1
+                if _fits(used, proposal.resource_ids, task.demand, available):
+                    result[task.task_id] = proposal
+                    _adjust(used, proposal.resource_ids, task.demand)
                     repaired += 1
                     found = True
                     break
@@ -174,33 +161,39 @@ class PrioritySwapReconfiguration:
                 break
             if relocations_used < self.max_relocations:
                 for proposal in candidates(task.task_id):
-                    trial = dict(result)
-                    trial[task.task_id] = proposal
-                    usage: Counter[str] = Counter()
-                    for assignment in trial.values():
-                        for rid in assignment.resource_ids:
-                            usage[rid] += tasks[assignment.task_id].demand
-                    overloaded = {rid for rid, amount in usage.items()
-                                  if amount > available[rid].capacity}
+                    overloaded = {rid for rid in proposal.resource_ids
+                                  if used[rid] + task.demand > available[rid].capacity}
                     blockers = sorted(tid for tid in healthy if tid in result
                                       and overloaded.intersection(result[tid].resource_ids))
                     for healthy_id in blockers:
-                        without_healthy = dict(trial)
-                        del without_healthy[healthy_id]
-                        partial = checked(without_healthy)
-                        if partial is None:
+                        if checks >= self.max_candidate_checks:
                             break
-                        if not partial.consistent:
+                        checks += 1
+                        blocker = result[healthy_id]
+                        blocker_demand = tasks[healthy_id].demand
+                        partial_used = used.copy()
+                        _adjust(partial_used, blocker.resource_ids, -blocker_demand)
+                        if not _fits(partial_used, proposal.resource_ids,
+                                     task.demand, available):
                             continue
+                        _adjust(partial_used, proposal.resource_ids, task.demand)
                         for replacement in candidates(healthy_id):
-                            complete = dict(without_healthy)
-                            complete[healthy_id] = replacement
-                            validation = checked(complete)
-                            if validation is None:
+                            if checks >= self.max_candidate_checks:
                                 break
-                            if (validation.consistent and validation.task_valid[task.task_id]
-                                    and all(validation.task_valid[tid] for tid in healthy)):
+                            checks += 1
+                            if _fits(partial_used, replacement.resource_ids,
+                                     blocker_demand, available):
+                                complete = dict(result)
+                                complete[task.task_id] = proposal
+                                complete[healthy_id] = replacement
+                                validation = validate_configuration(network, complete.values())
+                                if not (validation.consistent
+                                        and validation.task_valid[task.task_id]
+                                        and all(validation.task_valid[tid] for tid in healthy)):
+                                    continue
                                 result = complete
+                                used = partial_used
+                                _adjust(used, replacement.resource_ids, blocker_demand)
                                 repaired += 1
                                 relocations_used += 1
                                 found = True

@@ -1,7 +1,8 @@
 """不可变的网络、任务与配置数据模型。"""
 
 from dataclasses import dataclass, replace
-from math import isfinite
+from math import hypot, isfinite
+from numbers import Real
 from typing import Literal
 
 FunctionType = Literal["S", "D", "A"]
@@ -17,9 +18,24 @@ def _nonempty(value: str, name: str) -> None:
 class Node:
     node_id: str
     alive: bool = True
+    position: tuple[float, float] | None = None
 
     def __post_init__(self) -> None:
         _nonempty(self.node_id, "node_id")
+        if self.position is not None:
+            if (not isinstance(self.position, (tuple, list)) or len(self.position) != 2
+                    or any(isinstance(value, bool) or not isinstance(value, Real)
+                           or not isfinite(value) for value in self.position)):
+                raise ValueError("position must contain two finite real coordinates")
+            object.__setattr__(self, "position", tuple(float(value) for value in self.position))
+
+
+def node_distance(left: Node, right: Node) -> float:
+    """两节点均有坐标时返回欧氏距离；无坐标时沿用零空间代价。"""
+    if left.position is None or right.position is None:
+        return 0.0
+    return hypot(left.position[0] - right.position[0],
+                 left.position[1] - right.position[1])
 
 
 @dataclass(frozen=True)

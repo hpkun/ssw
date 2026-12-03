@@ -1,6 +1,6 @@
 # 分布式功能网络动态重构评估原型
 
-本项目是小规模动态重构能力评价原型。网络由装备节点、S（感知）/D（决策）/A（执行）功能资源、有向连接和固定的 S→D→A 任务构成。第二阶段增加多场景统计；阶段 3A 增加 20 项指标与三策略对照；阶段 3B 增加连续多波次损毁、在途方案复核和跨波保持评估。
+本项目是分布式功能网络动态重构能力评价原型。网络由装备节点、S（感知）/D（决策）/A（执行）功能资源、有向连接和固定的 S→D→A 任务构成。阶段 3A 提供 20 项指标与三策略对照；阶段 3B 提供连续多波次仿真；第四阶段第 1 轮加入邻接表检索底座和参数化异构网络规模摸底，第 2 轮加入空间坐标、区域电磁压制与实验组 3。
 
 ## 结构
 
@@ -13,6 +13,11 @@
 | `src/ssw/simulation.py` | 单波次与独立的多波次因果离散事件仿真 |
 | `src/ssw/metrics.py` | 单场景与多场景指标 |
 | `src/ssw/indicators.py` | 阶段 3A 的 A1～D5 共 20 项指标及外层策略计时 |
+| `src/ssw/topology.py` | 内部可用资源、节点有向邻接和一步可达索引 |
+| `src/ssw/scaling.py` | 参数化异构网络、受控扰动和规模实测 |
+| `src/ssw/experiments.py` | 四类攻击梯度与参数化时延敏感性统计实验 |
+| `src/ssw/architectures.py` | 严格同预算三构型生成与单波/多波对照 |
+| `src/ssw/analysis.py` | 20 项指标秩相关、单因素响应与短板归因 |
 | `src/ssw/scenarios.py` | 第一阶段案例与固定三任务场景集 |
 | `src/ssw/reporting.py` | 独立运行、审计日志及 JSON/CSV 导出 |
 | `src/ssw/plotting.py` | 可选的无界面阶跃图与汇总图 |
@@ -30,16 +35,21 @@ conda run --no-capture-output -n ssw python examples/small_demo.py
 conda run --no-capture-output -n ssw python examples/stage2_demo.py
 conda run --no-capture-output -n ssw python examples/stage3a_demo.py
 conda run --no-capture-output -n ssw python examples/stage3b_demo.py
+conda run --no-capture-output -n ssw python examples/stage4_scale_demo.py
+conda run --no-capture-output -n ssw python examples/stage4_exp3_demo.py
+conda run --no-capture-output -n ssw python examples/stage4_exp4_5_demo.py
 conda run --no-capture-output -n ssw python -m pytest -v
 ```
 
 也可以安装为包：`conda run --no-capture-output -n ssw python -m pip install -e .`。示例脚本无需安装包。
 
-四个演示脚本默认把结果保存到 `outputs/<时间戳>_<实验名>/` 并生成图。可使用 `--output-dir 路径` 指定结果根目录、`--no-plot` 仅保存数据、`--no-save` 仅在终端显示。`outputs/` 已列入 `.gitignore`，同秒重复运行会使用 `_01` 等后缀，不覆盖旧结果。
+七个演示脚本默认把结果保存到 `outputs/<时间戳>_<实验名>/` 并生成图。可使用 `--output-dir 路径` 指定结果根目录、`--no-plot` 仅保存数据、`--no-save` 仅在终端显示。`outputs/` 已列入 `.gitignore`，同秒重复运行会使用 `_01` 等后缀，不覆盖旧结果。
 
 第一、二阶段实验目录包含 `run_meta.json`、`run.log`、`summary.json`、`scenario_metrics.csv`、`timelines.csv`、`assignments_diff.csv`。阶段 3A 对照目录包含 `run_meta.json`、`run.log`、`indicators_20.json`、`indicators_20.csv`、`policy_scenario_metrics.csv`；启用绘图时另有 `figures/fig4_policy_comparison` 与 `fig5_gain_vs_cost` 的 PNG/SVG 文件。CSV 使用 UTF-8 BOM 便于 Windows Excel 打开。绘图仅在外层调用时导入 matplotlib；仿真与指标函数仍无文件副作用。
 
 阶段 3B 使用 `DisturbanceWave` 定义严格递增的连续损毁；新波到达时先施加扰动，再复核单个在途方案，必要时取消并重规划。`stage3b_demo.py` 比较四个固定场景的三策略轨迹、波后恢复比例与跨波功能链保持率。其独立结果目录包含 `multi_wave_summary.json`、`multi_wave_metrics.csv`、`multi_wave_waves.csv`、`multi_wave_timelines.csv`，以及图 6/7 的 PNG/SVG 文件。无有效跨波转移时保持率为 `None`；多波次净韧性增益允许为负。策略耗时只在外层测量。
+
+第四阶段第 1 轮的 `stage4_scale_demo.py` 默认实跑 20、50、100、250、500 节点，每档 10 组资源/节点/链路扰动、搜索预算 2000。可用 `--scales 20,50 --replicates 2 --budget 500 --seed 42 --no-plot` 做轻量摸底。默认 500 节点网络含 1500 个独立功能资源、约 4.2 的平均有向出度和 100 项初始任务；它是**参数化异构仿真模型**，并非真实装备或已校准的作战系统。`scale_benchmark.csv/json`、审计日志和图 8/9 记录策略求解耗时、可行性搜索耗时、峰值内存及预算导致的 `P_unk`；`UNKNOWN` 只作为潜在可行率上下界的间隔报告。
 
 ## 固定案例与评价定义
 
@@ -59,6 +69,30 @@ F 使用独立回溯搜索，按可用资源和启用有向连接枚举候选，
 
 阶段 3A 的固定六场景共用 12 节点、15 资源、4 任务网络。`PrioritySwapReconfiguration` 按任务权重修复，必要时最多腾挪指定数量的健康任务；它和 First Fit 都不保证找到所有客观可行的方案。`stage3a_demo.py` 输出 A1～D5 指标、逐场景追溯 CSV 和同量纲对比图。A1 另报上界及未知率；不适用值为 JSON `null`、CSV 空单元格。C4 仅统计时限内有效恢复，须与 B1/B2 联读；D2 仅衡量配置是否保持。D5 是外层计时代理的实际运行耗时，跨运行不保证逐位相同。
 
-多波次仿真只支持累积损毁和单个在途方案，尚无自动维修复活、并发调度或新任务链。任务仍固定为 S→D→A，决策和配置转换耗时为预设值。精确回溯仅用于小网络，预算可限制搜索。尚未实现 500 节点实验、蒙特卡洛、复杂优化、三维可视化、飞行运动学、真实通信协议、弹药消耗或体系结构自动优化。
+多波次仿真只支持累积损毁和单个在途方案，尚无自动维修复活、并发调度或新任务链。任务仍固定为 S→D→A，决策和配置转换耗时为预设值。500 节点实验仅做参数化网络的性能摸底；有限预算的精确回溯不保证给出可行性定论。尚未实现空间坐标、区域电磁压制、参数化时延、同预算构型对比、指标热图、蒙特卡洛框架、复杂优化、三维可视化、飞行运动学、真实通信协议、弹药消耗或体系结构自动优化。
 
-后续可加入多时刻扰动与节点恢复、更多任务约束及规模扩展；这些均不属于当前实现。
+后续可加入节点恢复、更多任务约束及空间/时延要素；这些均不属于当前实现。
+## 第四阶段实验组 3
+
+`Node.position` 可选二维坐标；规模生成器按功能簇网格赋予可复现坐标。
+`area_jamming` 在圆形区域内压制至少一端落入区域的有向通信链路。
+`TransitionDelayModel` 按变更槽位数和平均空间位移计算切换时间，属于**参数化假设模型（非实测装备延迟）**；未提供模型时沿用原有常量切换时延。
+
+```powershell
+conda run --no-capture-output -n ssw python examples/stage4_exp3_demo.py
+conda run --no-capture-output -n ssw python examples/stage4_exp3_demo.py --nodes 500 --replicates 3 --no-save
+conda run --no-capture-output -n ssw python -m pytest -v
+```
+
+默认示例在 100 节点网络上分别运行四类攻击的六档强度和参数化切换时延敏感性实验，结果包括 CSV、JSON、审计日志及图 10–12。统计标准差采用重复样本的总体标准差。该网络为参数化异构仿真模型，坐标与时延系数未经真实装备数据校准；实验组 3 不执行大规模精确可行性回溯。
+
+## 第四阶段实验组 4/5
+
+`stage4_exp4_5_demo.py` 生成集中承载、均衡分散和同预算跨簇连边三构型；`verify_equal_budget` 同时核验节点 ID 与坐标、资源数、S/D/A 总容量、启用连接数和任务集合。默认 100 节点档每构型均为 300 资源、420 连边、20 任务；500 节点档为 1500 资源、2100 连边、100 任务。实验组 4 统计四类单波打击和三波连续打击；实验组 5 用标准库计算含并列平均秩的 Spearman 相关、20×20 矩阵和五个单因素响应。零方差或有效配对不足 3 对时相关系数保持 `None`，CSV 留空、热力图灰底标 `-`。输出包含同预算核验、单/多波 CSV/JSON、相关性与敏感性 CSV/JSON，以及图 13–15。
+
+```powershell
+conda run --no-capture-output -n ssw python examples/stage4_exp4_5_demo.py
+conda run --no-capture-output -n ssw python examples/stage4_exp4_5_demo.py --nodes 500 --replicates 3 --mw-replicates 2 --no-save
+```
+
+构型及攻击均为参数化研究模型；相关性描述所选条件集中的共同变化，不能单独证明因果。A2 等同预算下不敏感项、无跨波可用样本的 `S_persist` 与未证明可行的 `UNKNOWN` 按实际结果报告。
