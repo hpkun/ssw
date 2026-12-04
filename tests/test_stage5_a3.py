@@ -19,6 +19,7 @@ from ssw.policies import (FirstFitReconfiguration, NoReconfiguration,
                           SpatialNearestReconfiguration)
 from ssw.scenarios import Scenario
 from ssw.simulation import TransitionDelayModel
+from ssw.validation import validate_configuration
 
 
 @pytest.mark.parametrize("num_nodes", (100, 500))
@@ -144,4 +145,32 @@ def test_frozen_validation_potential_and_positive_negative_controls():
     for condition in ("V_A1_adaptive_strike_k10", "V_A2_adaptive_strike_k14"):
         assert gains[condition, "V3", "SpatialNearestReconfiguration"].delta_sys_r_rec <= 0
         assert gains[condition, "V12", "SpatialNearestReconfiguration"].delta_sys_r_rec > 0
-    assert gains["V_C_multi_wave", "V12", "SpatialNearestReconfiguration"].delta_sys_r_rec > 0
+    for condition in ("V_A2_adaptive_strike_k14", "V_D_scale_500_adaptive_k65"):
+        for variant in ("V1", "V12"):
+            nearest = rows[condition, variant, "SpatialNearestReconfiguration"]
+            assert nearest.p_act == 1.0
+            assert nearest.mean_affected_recovery == 1.0
+            nearest_gain = gains[condition, variant, "SpatialNearestReconfiguration"]
+            assert nearest_gain.delta_sys_p_act == 1.0
+            assert nearest_gain.delta_sys_r_rec > 0
+            assert gains[condition, variant, "FirstFitReconfiguration"].delta_sys_r_rec > 0
+    multi = "V_C_multi_wave"
+    nearest = "SpatialNearestReconfiguration"
+    assert rows[multi, "V12", nearest].p_act > rows[multi, "G_base", nearest].p_act
+    assert rows[multi, "V12", nearest].mean_affected_recovery > 0
+    assert gains[multi, "V12", nearest].delta_sys_r_rec > 0
+    assert gains[multi, "V3", nearest].delta_sys_p_act == 0.0
+    assert gains[multi, "V3", nearest].delta_sys_r_rec == 0.0
+
+
+def test_spatial_nearest_skips_saturated_outer_resources_at_500_nodes():
+    bundle = build_air_combat_design_variants(500)["V12"]
+    disturbed = bundle.network.apply_disturbance(
+        generate_adaptive_capacity_strike(bundle.network, 65, tie_seed=62042))
+    policy = SpatialNearestReconfiguration(
+        per_changed_slot=0.01, per_distance_unit=0.025,
+        max_candidate_checks=2000)
+    plan = policy.plan(disturbed, bundle.initial_assignments)
+    assert plan is not None
+    assert len(plan) == 100
+    assert validate_configuration(disturbed, plan).valid

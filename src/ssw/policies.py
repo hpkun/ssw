@@ -295,9 +295,13 @@ class SpatialNearestReconfiguration:
             for s in order(0, topology.by_type["S"]):
                 if checks >= task_budget_cap:
                     break
+                if used[s] + task.demand > available[s].capacity:
+                    continue
                 for d in order(1, topology.reachable_d[available[s].node_id]):
                     if checks >= task_budget_cap:
                         break
+                    if used[d] + (task.demand if d != s else 2 * task.demand) > available[d].capacity:
+                        continue
                     if d not in a_cache:
                         a_cache[d] = order(2, topology.reachable_a[available[d].node_id])
                     for a in a_cache[d]:

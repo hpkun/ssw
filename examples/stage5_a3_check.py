@@ -44,6 +44,8 @@ def main():
     print(f"诊断 seed={args.seed_diag}；验证 seed={args.seed_val}；"
           f"扰动指纹重叠={len(result.diagnosis.disturbance_fingerprints & result.validation_fingerprints)}；"
           f"配对压制接纳={result.paired_jamming_accepted}/{result.paired_jamming_attempts} 次尝试。")
+    print("验证集跨规模归一化槽位系数 per_changed_slot = 0.05 * (100 / N)；"
+          "100 节点为 0.05，500 节点为 0.01。")
     print("\n## 表 1｜100 与 500 节点五构型严格同预算核验与静态结构指标")
     table(("N", "构型", "R", "E_active", "S/D/A 容量", "跨组边比",
            "核心槽 cap≥2 占比", "A2", "A3", "A4", "A5"),
@@ -99,11 +101,16 @@ def main():
            for gain in (runtime[condition, variant, policy],)
            for sys_gain in (system.get((condition, variant, policy)),)))
     print("\n## 表 4｜500 节点 / 1500 资源规模验证（V_D）")
-    table(("构型", "策略", "P_pot", "P_unk", "P_act", "R_rec",
-           "运行 ΔR", "Δ_sys R_rec", "T_cpu ms"),
+    table(("构型", "策略", "P_pot", "P_unk", "P_act", "ρ_aff", "R_rec",
+           "运行 ΔR", "Δ_sys P_act", "Δ_sys R_rec", "T_cpu ms"),
           ((row.variant, row.policy.replace("Reconfiguration", ""),
             interval(row.p_pot_low, row.p_pot_upper), n(row.p_unk),
-            n(row.p_act), n(row.mean_r_rec), n(row.mean_delta_r),
+            n(row.p_act), n(row.mean_affected_recovery),
+            n(row.mean_r_rec), n(row.mean_delta_r),
+            n(row.p_act - next(base.p_act for base in result.condition_summaries
+                               if (base.condition, base.variant, base.policy) ==
+                               (row.condition, "G_base", row.policy)))
+            if row.variant != "G_base" else "—",
             n(row.mean_r_rec - next(base.mean_r_rec for base in result.condition_summaries
                                     if (base.condition, base.variant, base.policy) ==
                                     (row.condition, "G_base", row.policy)))

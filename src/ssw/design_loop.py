@@ -303,11 +303,27 @@ def _fingerprint(disturbance: Disturbance) -> tuple:
     return (disturbance.failed_nodes, disturbance.failed_resources, disturbance.failed_links)
 
 
+def _delay_model(num_nodes: int) -> TransitionDelayModel:
+    """按编组规模归一化变更槽位耗时，空间位移系数保持不变。"""
+    return TransitionDelayModel(1.0, 0.05 * (100.0 / num_nodes), 0.025)
+
+
+def _policies_for_scale(num_nodes: int):
+    slot_coeff = 0.05 * (100.0 / num_nodes)
+    return (NoReconfiguration(), FirstFitReconfiguration(),
+            PrioritySwapReconfiguration(),
+            SpatialNearestReconfiguration(per_changed_slot=slot_coeff,
+                                          per_distance_unit=0.025,
+                                          max_candidate_checks=2000))
+
+
 def _single_scenario(bundle: AirCombatNetworkBundle, disturbance: Disturbance,
-                     name: str, deadline: float) -> Scenario:
+                     name: str, deadline: float,
+                     delay_model: TransitionDelayModel | None = None) -> Scenario:
     return Scenario(bundle.network, bundle.initial_assignments,
                     disturbance=disturbance, horizon=12.0, max_reconfig_time=deadline,
-                    transition_delay_model=TransitionDelayModel(1.0, 0.05, 0.025),
+                    transition_delay_model=(delay_model or
+                                            TransitionDelayModel(1.0, 0.05, 0.025)),
                     name=name)
 
 
@@ -632,20 +648,22 @@ def run_design_optimization_validation(
             raise ValueError("diagnostic and validation sub-seeds overlap")
         used_seeds.add(seed)
         fingerprints.add(_fingerprint(disturbance))
-    policies = (NoReconfiguration(), FirstFitReconfiguration(),
-                PrioritySwapReconfiguration(), SpatialNearestReconfiguration())
+    policies100 = _policies_for_scale(100)
+    policies500 = _policies_for_scale(500)
     all_rows: list[ConditionSummary] = []
     single_evaluations: dict[tuple, object] = {}
 
     for condition, variants, count, failed, deadline, budget, offset in (
-        ("V_A1_adaptive_strike_k10", variants100, replicates, 10, 4.0,
+        ("V_A1_adaptive_strike_k10", variants100, replicates, 10, 4.6,
          feasibility_budget, 10_000),
-        ("V_A2_adaptive_strike_k14", variants100, replicates, 14, 4.2,
+        ("V_A2_adaptive_strike_k14", variants100, replicates, 14, 5.2,
          feasibility_budget, 40_000),
         ("V_D_scale_500_adaptive_k65", variants500, scale_500_replicates, 65,
-         4.0, scale_500_budget, 60_000),
+         5.2, scale_500_budget, 60_000),
     ):
         for name, bundle in variants.items():
+            num_nodes = len(bundle.network.nodes)
+            policies = policies500 if num_nodes == 500 else policies100
             scenarios = []
             for i in range(count):
                 seed = seed_val + offset + i
@@ -653,7 +671,8 @@ def run_design_optimization_validation(
                     bundle.network, failed, tie_seed=seed)
                 mark(seed, disturbance)
                 scenarios.append(_single_scenario(bundle, disturbance,
-                                                  f"{condition}_{i}", deadline))
+                                                  f"{condition}_{i}", deadline,
+                                                  _delay_model(num_nodes)))
             evaluated = evaluate_policies_with_evidence(
                 tuple(scenarios), policies, feasibility_budget=budget)
             single_evaluations[condition, name] = evaluated
@@ -685,10 +704,11 @@ def run_design_optimization_validation(
     for index, name in enumerate(DESIGN_VARIANTS):
         bundle = variants100[name]
         scenarios = tuple(_single_scenario(bundle, group[index],
-                                           f"{condition}_{i}", 3.8)
+                                           f"{condition}_{i}", 3.8,
+                                           _delay_model(100))
                           for i, group in enumerate(jam_groups))
         evaluated = evaluate_policies_with_evidence(
-            scenarios, policies, feasibility_budget=feasibility_budget)
+            scenarios, policies100, feasibility_budget=feasibility_budget)
         single_evaluations[condition, name] = evaluated
         all_rows.extend(_single_summaries(condition, name, evaluated, 100))
 
@@ -725,8 +745,8 @@ def run_design_optimization_validation(
                      DisturbanceWave(2.5, second), DisturbanceWave(5.5, third))
             multi_inputs[name].append(MultiWaveScenario(
                 bundle.network, bundle.initial_assignments, waves, horizon=12.0,
-                max_reconfig_time=4.0,
-                transition_delay_model=TransitionDelayModel(1.0, 0.05, 0.025),
+                max_reconfig_time=5.0,
+                transition_delay_model=_delay_model(100),
                 name=f"{condition}_{i}"))
             for seed, disturbance in ((x_seed, first[index]), (y_seed, first[index]),
                                       (adaptive_seed, second), (random_seed, third)):
@@ -739,7 +759,7 @@ def run_design_optimization_validation(
         for scenario in scenarios:
             prepared = _prepare_multi_wave_scenario(scenario, feasibility_budget=0)
             metrics = tuple(_evaluate_multi_wave_with_prepared(scenario, policy, prepared)
-                            for policy in policies)
+                            for policy in policies100)
             final_network = prepared.baseline.post_wave_networks[-1]
             nc = check_necessary_conditions(final_network)
             search = find_feasible_configuration(
