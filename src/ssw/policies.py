@@ -253,9 +253,12 @@ class SpatialNearestReconfiguration:
         checks = 0
         repaired = 0
 
-        for task in affected:
+        for index, task in enumerate(affected):
             if checks >= self.max_candidate_checks:
                 break
+            remaining_tasks = len(affected) - index
+            task_budget_cap = checks + max(
+                1, (self.max_candidate_checks - checks) // remaining_tasks)
             old = original.get(task.task_id)
             old_ids = old.resource_ids if old is not None else (None, None, None)
 
@@ -290,15 +293,15 @@ class SpatialNearestReconfiguration:
             best_score = None
             a_cache: dict[str, list[str]] = {}
             for s in order(0, topology.by_type["S"]):
-                if checks >= self.max_candidate_checks:
+                if checks >= task_budget_cap:
                     break
                 for d in order(1, topology.reachable_d[available[s].node_id]):
-                    if checks >= self.max_candidate_checks:
+                    if checks >= task_budget_cap:
                         break
                     if d not in a_cache:
                         a_cache[d] = order(2, topology.reachable_a[available[d].node_id])
                     for a in a_cache[d]:
-                        if checks >= self.max_candidate_checks:
+                        if checks >= task_budget_cap:
                             break
                         checks += 1
                         chosen = (s, d, a)

@@ -9,8 +9,10 @@ from time import perf_counter
 import pytest
 
 from ssw.air_combat import (compute_spatial_candidate_selectivity,
+                            evaluate_spatial_disturbance_batch,
                             generate_air_combat_mission_network,
-                            generate_air_combat_network, make_coverage_off_twin,
+                            generate_air_combat_network, generate_fixed_radius_jamming,
+                            make_coverage_off_twin,
                             verify_air_combat_invariants)
 from ssw.feasibility import (FeasibilityStatus, check_necessary_conditions,
                              find_feasible_configuration)
@@ -20,6 +22,7 @@ from ssw.models import (Assignment, Disturbance, Link, Network, Node, Resource,
                         Task, coverage_violation_reason, resource_covers_task)
 from ssw.policies import (FirstFitReconfiguration, PrioritySwapReconfiguration,
                           SpatialNearestReconfiguration)
+import ssw.policies as policies_module
 from ssw.simulation import TransitionDelayModel
 from ssw.topology import build_available_topology
 from ssw.validation import validate_configuration
@@ -244,3 +247,70 @@ def test_priority_swap_high_weight_recovery_flips_with_weights_only():
         assert plan is not None and len(plan) == 1
         winners.append(plan[0].task_id)
     assert winners == ["T1", "T2"]
+
+
+def test_spatial_nearest_fair_task_budget_avoids_starvation_and_respects_tiny_cap(
+    monkeypatch,
+):
+    bundle = generate_air_combat_mission_network(100, seed=42)
+    disturbance = generate_fixed_radius_jamming(
+        bundle.network, (165, 100), 25).disturbance
+    disturbed = bundle.network.apply_disturbance(disturbance)
+    before = validate_configuration(disturbed, bundle.initial_assignments)
+    affected = {task_id for task_id, valid in before.task_valid.items() if not valid}
+    tasks = {task.task_id: task for task in disturbed.tasks}
+    assert len(affected) >= 4
+    assert any(tasks[task_id].mission_type == "ISR_STRIKE" for task_id in affected)
+
+    plan = SpatialNearestReconfiguration(max_candidate_checks=2000).plan(
+        disturbed, bundle.initial_assignments)
+    assert plan is not None and len(plan) == 20
+    assert validate_configuration(disturbed, plan).valid is True
+
+    checks = 0
+    original_fits = policies_module._fits
+
+    def counted_fits(*args, **kwargs):
+        nonlocal checks
+        checks += 1
+        return original_fits(*args, **kwargs)
+
+    monkeypatch.setattr(policies_module, "_fits", counted_fits)
+    tiny = SpatialNearestReconfiguration(max_candidate_checks=2).plan(
+        disturbed, bundle.initial_assignments)
+    assert checks <= 2
+    if tiny is not None:
+        checked = validate_configuration(disturbed, tiny)
+        assert checked.consistent
+        assert all(checked.task_valid[assignment.task_id] for assignment in tiny)
+        repaired = sum(checked.task_valid[task_id] for task_id in affected)
+        assert repaired <= 2
+
+
+def test_coverage_off_on_separate_under_regional_strike_depletion():
+    on = generate_air_combat_mission_network(100, seed=42)
+    off = make_coverage_off_twin(on)
+    failed = tuple(node.node_id for node in on.network.nodes
+                   if node.position[1] < 125.0
+                   and on.node_roles[node.node_id] in ("UAV_STRIKE", "MANNED_MULTI"))
+    disturbance = Disturbance(failed_nodes=failed)
+    assert on.network.nodes == off.network.nodes
+    assert on.network.resources == off.network.resources
+    assert on.network.links == off.network.links
+    assert len(failed) > 0
+    off_batch = evaluate_spatial_disturbance_batch(
+        off.network, off.initial_assignments, (disturbance,),
+        policies=(FirstFitReconfiguration(),), feasibility_budget=2000)
+    on_batch = evaluate_spatial_disturbance_batch(
+        on.network, on.initial_assignments, (disturbance,),
+        policies=(FirstFitReconfiguration(),), feasibility_budget=2000)
+    off_result, on_result = (off_batch.conditional_recovery[0],
+                             on_batch.conditional_recovery[0])
+    assert off_result.p_pot_low == 1.0
+    assert off_result.p_unk == 0.0
+    assert off_result.p_act == 1.0
+    assert on_result.p_pot_low == on_result.p_pot_upper == 0.0
+    assert on_result.p_unk == on_result.p_act == 0.0
+    assert 0.0 < on_result.mean_affected_recovery < 1.0
+    assert "NC2_single_task" in check_necessary_conditions(
+        on.network.apply_disturbance(disturbance)).reason

@@ -162,11 +162,28 @@ conda run --no-capture-output -n ssw python -m pytest -v
 
 `Task.target_position` 和 `Resource.effective_range` 是可选字段；旧任务无目标坐标时沿用原有配置判据。空间任务的 S/A 槽位统一通过 `coverage_violation_reason` 的闭边界距离判据，D 槽位无需作用半径。合法性校验、拓扑索引、回溯搜索、NC2 必要条件、A4/A5 与原有两种策略共用该判据；搜索预算不足仍返回 `UNKNOWN`。
 
-`generate_air_combat_mission_network` 在 A-2a 同一节点与连接上设置三类参数化任务剖面和 S/A 作用半径。`make_coverage_off_twin` 只清除任务目标坐标，可用于严格配对的 Coverage OFF/ON 消融。`compute_spatial_candidate_selectivity` 按 D 节点乘法计数候选链，报告空间过滤率 φ。新增独立 `SpatialNearestReconfiguration` 在检查预算内按参数化切换时延选方案，保留健康任务配置；它不保证找到全局最优重构。
+`generate_air_combat_mission_network` 在 A-2a 同一节点与连接上设置三类参数化任务剖面和 S/A 作用半径。`make_coverage_off_twin` 只清除任务目标坐标，可用于严格配对的 Coverage OFF/ON 消融。`compute_spatial_candidate_selectivity` 按 D 节点乘法计数候选链，报告空间过滤率 φ。独立的 `SpatialNearestReconfiguration` 在总检查预算内按剩余受扰任务均分当前配额，未用完的配额顺延；单任务行为与原实现相同。它按参数化切换时延选方案、保留健康任务配置，但不保证全局最优重构。
 
 ```powershell
 conda run --no-capture-output -n ssw python examples/stage5_a2b_check.py
 conda run --no-capture-output -n ssw python -m pytest -v
 ```
 
-脚本只打印三张 Markdown 表，不写盘。策略完整恢复率 `P_act` 仍受时限和**所有任务**同时有效的要求约束；部分任务及时恢复可反映在 `P_eff`、任务剖面恢复率和全过程韧性中。空间半径、任务位置与时延系数均为参数化假设，尚非真实装备数据。本步未加入 A-3 设计闭环、报告导出或绘图。
+脚本只向终端打印表 1、表 1b、表 2 和表 3，不写盘。表 1 的温和扰动仍显示 OFF/ON 汇总值一致；表 1b 在相同 100 节点网络与相同节点失效集合下逐步耗损扇区执行平台：`y_cut=60 km` 两组均完整恢复，`95 km` 的 ON 为 `[0,1]` **未决区间**、FirstFit 未完整恢复，`125 km` 的 ON 经 `NC2_single_task` 严格证明不可行，而 OFF 仍完整恢复。`P_act` 受时限和**所有任务**同时有效的要求约束；部分恢复反映在 `P_eff`、任务剖面恢复率和全过程韧性中。空间半径、任务位置与时延系数均为参数化假设，尚非真实装备数据。本步未加入 A-3 设计闭环、报告导出或绘图。
+
+## 路径 A 第 A-3 步：受控系统设计优化闭环与效果提升指标
+
+`design_loop.py` 在相同节点坐标、角色、物理候选边、任务、资源总量及每节点启用出度下生成五种预声明构型：`G_base` 为容量集中与烟囱式配链，`V1` 只分散容量，`V2` 只调整功能互补跨组配链，`V12` 同时改变两者，`V3` 只增加非互补跨组连接，作为阴性对照。每个构型有相同的 300/1500 资源和 500/2500 条启用边（100/500 节点）。自适应打击按**各构型自身**容量排序，避免将基线的重要节点名单套给其他构型。上述模板与指标是受控研究假设，不代表实际装备最优设计。
+
+诊断仅使用 `G_base` 与 `seed_diag`。验证使用独立的 `seed_val`，冻结同组几何/非自适应扰动，并记录子种子与精确扰动指纹的零重叠。验证包含 100 节点轻/重自适应打击、配对区域电磁压制、三波连续扰动，以及 500 节点重度打击。潜在可行率采用 NC2、预算搜索和跨策略合法见证融合的证据区间；`UNKNOWN` 保留未决，不当作不可行。三波工况的潜在可行性针对最后一波后的累计快照，`P_act` 计末波在时限内完整恢复且期末全部任务有效的样本。
+
+运行层提升是主动策略相对同构型 `NoReconfiguration` 的 `ΔR`、受扰任务恢复率、`ΔP_act` 和 `ΔP_eff`。体系层提升是相同策略下变体相对 `G_base` 的潜力区间关系及 `ΔP_pot,low`、`ΔP_act`、`ΔR_rec`、配置变更率差；单波另报相同有效样本索引下的四维支配与全样本二维支配。各维度分别报告，不合成为主观加权分数。阴性对照用于检查“增加跨组边”本身是否误被解释为改进，不能外推到其他随机种子或真实作战条件。
+
+现有 `verify_air_combat_invariants` 将 A-2a 分散模板的 `capacity≥2` 资源**个数**固定；A-3 集中模板保持同等功能容量和资源个数，但该个数分布必然不同。A-3 对每个构型调用它，仅对集中模板的这项预期冲突转由本模块的总容量、角色、连接和初始配置硬校验处理；既有校验器及历史模块不变。
+
+```powershell
+conda run --no-capture-output -n ssw python examples/stage5_a3_check.py
+conda run --no-capture-output -n ssw python -m pytest -v
+```
+
+脚本只向终端打印 Markdown 表，不写盘；参数化空间、损毁与时延仍是研究假设，不含真实通信协议、任务优化求解或自动构型搜索。

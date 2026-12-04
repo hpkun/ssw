@@ -124,6 +124,26 @@ def main() -> None:
                   f"{interval(ff.p_pot_low,ff.p_pot_upper)} | {n(ff.p_unk)} | "
                   f"{n(ff.p_act)} | {n(ff.mean_r_rec)} | {n(timing)} |")
     on = bundles[100]
+    off = make_coverage_off_twin(on)
+    print("\n表 1b｜100 节点扇区执行平台渐进耗损下 Coverage OFF/ON 分离对照")
+    print("仅失效 y < y_cut 且角色为 UAV_STRIKE 或 MANNED_MULTI 的节点；每行一组确定性扰动。")
+    print("| y_cut km | 失效节点数 | 覆盖 | 融合 P_pot | P_unk | FF P_act | FF ρ_aff | FF R_rec |")
+    print("|---:|---:|---|---|---:|---:|---:|---:|")
+    for y_cut in (60.0, 95.0, 125.0):
+        failed = tuple(node.node_id for node in on.network.nodes
+                       if node.position[1] < y_cut
+                       and on.node_roles[node.node_id] in ("UAV_STRIKE", "MANNED_MULTI"))
+        disturbance = Disturbance(failed_nodes=failed)
+        for label, bundle in (("OFF", off), ("ON", on)):
+            result = evaluate_spatial_disturbance_batch(
+                bundle.network, bundle.initial_assignments, (disturbance,),
+                policies=(FirstFitReconfiguration(),),
+                feasibility_budget=args.budget, label=f"sector_{y_cut:g}_{label}")
+            ff = result.conditional_recovery[0]
+            print(f"| {y_cut:.1f} | {len(failed)} | {label} | "
+                  f"{interval(ff.p_pot_low,ff.p_pot_upper)} | {n(ff.p_unk)} | "
+                  f"{n(ff.p_act)} | {n(ff.mean_affected_recovery)} | "
+                  f"{n(ff.mean_r_rec)} |")
     model = TransitionDelayModel(1.0, .05, .025)
     scenarios = tuple(Scenario(
         on.network, on.initial_assignments, disturbance=disturbance,
