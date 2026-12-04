@@ -1,0 +1,23 @@
+﻿编码,一级维度,二级指标,字段,数学与物理含义,量纲,极性,区间与缺值规则
+A1,A 固有重构潜力,潜在完整可行率下界,p_pot_low,F/N；上界=(F+U)/N，U 保留未决,ratio,↑,融合证据区间；UNKNOWN 不算不可行
+A2,A 固有重构潜力,功能资源容量冗余率,capacity_redundancy,"三功能平均 max(0,(可用总容量-总需求)/可用总容量)",ratio,↑,无定义分母或有效样本时缺值；不可用处留空
+A3,A 固有重构潜力,节点功能分布分散度,node_dispersion,三功能平均(1-最大节点功能容量/该功能总容量),ratio,↑,无定义分母或有效样本时缺值；不可用处留空
+A4,A 固有重构潜力,单资源局部可达替代率,local_resource_replacement_coverage,初始配置中满足类型、单跳与覆盖的单槽位可替代比例,ratio,↑,无定义分母或有效样本时缺值；不可用处留空
+A5,A 固有重构潜力,任务关键链路断联可绕行率,task_link_bypass_coverage,初始跨节点关键跳可经其他合法资源绕行的比例,ratio,↑,无定义分母或有效样本时缺值；不可用处留空
+B1,B 实际恢复能力,实际完整恢复率,p_act,规定时限内主动改变配置且全部任务恢复的场景比例,ratio,↑,无定义分母或有效样本时缺值；不可用处留空
+B2,B 实际恢复能力,有效重构触发率,p_eff,规定时限内至少一项受扰任务恢复的场景比例,ratio,↑,无定义分母或有效样本时缺值；不可用处留空
+B3,B 实际恢复能力,平均受扰任务恢复比例,mean_affected_recovery,场景等权的受扰任务加权恢复比例均值,ratio,↑,无定义分母或有效样本时缺值；不可用处留空
+B4,B 实际恢复能力,已确认可行场景兑现率,proven_feasible_realization_rate,"已证可行兑现率；证据区间为[S/(F+U),S/F]",ratio,↑,F=0 时 B4 区间缺值；U>0 不作点值秩相关
+B5,B 实际恢复能力,期末任务效能水位,mean_final_quality,观察期终点的任务加权满足度 Q(H) 均值,ratio,↑,无定义分母或有效样本时缺值；不可用处留空
+C1,C 时效与动态韧性,平均动态韧性,mean_r_rec,全过程分段恒定积分 R_rec=(1/H)∫Q_rec(t)dt 的均值,ratio,↑,无定义分母或有效样本时缺值；不可用处留空
+C2,C 时效与动态韧性,平均净韧性增益,mean_delta_r,全过程韧性净增益 R_rec-R_no 的均值,ratio,↑,无定义分母或有效样本时缺值；不可用处留空
+C3,C 时效与动态韧性,韧性损失挽回率,resilience_loss_recovery_ratio,Σ(R_rec-R_no)/Σ(1-R_no),ratio,↑,无定义分母或有效样本时缺值；不可用处留空
+C4,C 时效与动态韧性,有效恢复条件平均耗时,mean_reconfig_time,时限内有效恢复条件下的扰动至激活时间均值,s,↓,无定义分母或有效样本时缺值；不可用处留空
+C5,C 时效与动态韧性,重构响应超时率,overtime_recovery_rate,时限后实际生效而时限内无受扰恢复的场景比例,ratio,↓,无定义分母或有效样本时缺值；不可用处留空
+D1,D 重构代价与资源状态,配置绑定变更率,mean_binding_churn,首个生效配置中变更绑定槽数/(3×任务数),ratio,↓,无生效激活时缺值
+D2,D 重构代价与资源状态,正常任务配置保持率,mean_healthy_preservation,初始健康任务中保持原绑定的比例,ratio,↑,无生效激活时缺值
+D3,D 重构代价与资源状态,期末最大资源负载率,mean_post_max_utilization,期末存活可用资源的最大占用量/容量,ratio,↓,无定义分母或有效样本时缺值；不可用处留空
+D4,D 重构代价与资源状态,期末可用容量裕度率,mean_post_capacity_margin,期末存活可用资源剩余容量/总容量,ratio,↑,无定义分母或有效样本时缺值；不可用处留空
+D5,D 重构代价与资源状态,策略平均求解耗时,mean_policy_compute_ms,策略 plan 调用墙钟耗时的场景均值,ms,↓,无定义分母或有效样本时缺值；不可用处留空
+运行提升,运行层动态重构效果,同构型主动策略相对 No,delta_r / mean_affected_recovery / delta_p_act / delta_p_eff,ΔR=R_π-R_No；ρ_aff 为受扰任务恢复比例；ΔP_act 与 ΔP_eff 为比例差,ratio,↑,按同场景对照；B4 保留共享分母区间
+体系提升,体系层结构设计优化效果,同策略变体相对 G_base,potential_relation / delta_p_pot_low / delta_sys_p_act / delta_sys_r_rec / delta_sys_churn / dominance,潜力区间保守判序；其余为同策略变体减基线；4D/2D 按共同有效样本索引 Pareto 判序,ratio,逐维,无共同有效样本不判支配；缺值留空

@@ -191,3 +191,15 @@ conda run --no-capture-output -n ssw python -m pytest -v
 ```
 
 脚本只向终端打印 Markdown 表，不写盘；参数化空间、损毁与时延仍是研究假设，不含真实通信协议、任务优化求解或自动构型搜索。
+
+## 路径 A 第 A-4 步：评价模型与全流程实验汇总导出
+
+`summary_export.py` 调用既有实验函数重新计算 1A、1B、A-1、A-2a、A-2b 与 A-3 的结果，统一生成 20 项指标及两类效果提升定义、证据融合、静态与动态反例、规范相关性与敏感性、空间覆盖消融及设计验证共 **8 张 CSV**，以及 JSON、完整 Markdown 报告和 **7 组 PNG/SVG 图**。CSV 使用 `utf-8-sig`，缺值保持空单元格；报告中的图片及表格链接均为相对路径。数据与图片先在内存中完成，随后统一写入目标目录；参数错误不会创建输出目录。`T_cpu` 与批次墙钟耗时是本机测量值，复跑会波动。
+
+```powershell
+conda run --no-capture-output -n ssw python examples/stage5_summary_export.py
+conda run --no-capture-output -n ssw python examples/stage5_summary_export.py --output-dir docs_quick --quick --no-plot
+conda run --no-capture-output -n ssw python -m pytest -v
+```
+
+默认输出为 `docs/evaluation_model_and_experiments_summary.md`、`docs/assets/csv/`、`docs/assets/json/evaluation_summary_bundle.json` 和 `docs/assets/figures/`。`--quick` 缩小重复次数及可行性预算，用于快速校验，不能替代标准全量结果；`--no-plot` 只导出数据与报告。绘图仅在请求时导入可选的 Matplotlib 并使用 Agg 后端；未安装时记录警告，仍导出 CSV、JSON 和 Markdown。相关性为条件级探索性统计；空间、毁伤和时延系数均为参数化假设，受控构型并非自动全局寻优。
