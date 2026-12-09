@@ -1300,7 +1300,7 @@ def _report_publication(tables: Mapping[str, _Table],
         "### 2.2 因果离散事件、任务韧性与切换时延",
         "单波记录扰动、决策完成和配置生效时刻；多波在新扰动抵达时复核"
         "在途方案，若失效则记录 CANCELLED。配置生效前不产生恢复效果。",
-        r"$$Q(t)=\frac{\sum_m w_m s_m(t)}{\sum_m w_m},\qquad"
+        r"$$Q(t)=\frac{\sum_m w_m s_m(t)}{\sum_m w_m},\qquad "
         r"s_m(t)\in\{0,1\}.$$",
         r"$$R=\frac{1}{H}\int_0^H Q(t)\,\mathrm{d}t"
         r"=\frac{1}{H}\sum_i Q_i(t_{i+1}-t_i),\qquad"

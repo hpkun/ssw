@@ -1,0 +1,14 @@
+﻿code,name,dimension,symbol,formula
+X11,功能容量冗余度,1,u_cap,"mean_f max(0,1-D_req/C_f)"
+X12,功能承载分散度,1,d_eff,mean_f 1/(|V_0| sum_i p_if^2)
+X13,单槽局部可替代率,1,a_slot,替代槽数/(3|M|)
+X14,任务连接可绕行率,1,b_link,可绕行跨平台段数/跨平台段数
+X21,受扰任务按时恢复率,2,p_timely,按时恢复事件权重/失效事件权重
+X22,恢复响应迅捷度,2,v_rec,"加权 max(0,1-tau/T_max)"
+X23,期末任务保持度,2,Q_H,Q(H)
+X31,冲击谷底保持度,3,Q_min,min_t Q(t)
+X32,全过程任务韧性,3,R,H^-1 int_0^H Q(t) dt
+X33,韧性损失挽回度,3,Gamma,"max(0,R_pi-R_no)/(1-R_no)"
+X41,配置稳定保持度,4,u_slot,mean_a(1-changed_slots_a/(3|M|))
+X42,空间就近调配度,4,u_shift,mean_a(1-mean_shift_a/D_max)
+X43,期末有效容量裕度,4,M_rem,有效剩余容量/存活总容量

@@ -203,3 +203,15 @@ conda run --no-capture-output -n ssw python -m pytest -v
 ```
 
 默认输出为 `docs/evaluation_model_and_experiments_summary.md`、`docs/assets/csv/`、`docs/assets/json/evaluation_summary_bundle.json` 和 `docs/assets/figures/`。`--quick` 缩小重复次数及可行性预算，用于快速校验，不能替代标准全量结果；`--no-plot` 只导出数据与报告。绘图仅在请求时导入可选的 Matplotlib 并使用 Agg 后端；未安装时记录警告，仍导出 CSV、JSON 和 Markdown。相关性为条件级探索性统计；空间、毁伤和时延系数均为参数化假设，受控构型并非自动全局寻优。
+
+## 四级递进动态重构能力综合评估
+
+新增 `comprehensive_eval.py`、`thesis_experiments.py`、`thesis_plotting.py` 与 `thesis_report.py`，分别承担 13 项无量纲二级指标及 WP/WS 综合算子、四大实验套件、八组配图和数据报告导出。单波与多波仿真复用现有合法性检查和事件记录；受扰失效按连续 1→0→1 事件计时，未恢复的新波不重置起点。每个场景的无重构反事实基线只运行一次。带符号 `ΔR` 与工程单位量另行导出，不并入无量纲指标。
+
+```powershell
+conda run --no-capture-output -n ssw python examples/thesis_full_evaluation.py
+conda run --no-capture-output -n ssw python examples/thesis_full_evaluation.py --quick --output-dir outputs/thesis_drc_quick_check
+conda run --no-capture-output -n ssw pytest -q
+```
+
+正式模式默认输出 `outputs/thesis_drc_evaluation/`，包括 10 张 UTF-8 BOM CSV、`summary_metrics.json`、`thesis_evaluation_report.md` 与八组 300 DPI PNG/SVG。`--no-plot` 在无 Matplotlib 环境中可只导出数据；缺失 Matplotlib 时绘图请求也会降级。`--quick` 为测试烟检，重复次数与规模组合低于正式实验，不能替代正式统计结果。规划耗时和内存只描述运行评估的本机软件性能；空间范围、毁伤机制与切换时延仍为参数化研究假设。
