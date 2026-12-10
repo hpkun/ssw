@@ -15,7 +15,7 @@ from typing import Iterable, Mapping
 
 from .air_combat import (generate_air_combat_mission_network,
                          generate_fixed_radius_jamming)
-from .comprehensive_eval import evaluate_batch_comprehensive
+from .comprehensive_eval import INDICATOR_CODES, evaluate_batch_comprehensive
 from .design_loop import (DESIGN_VARIANTS, build_air_combat_design_variants,
                           generate_adaptive_capacity_strike,
                           verify_design_variants_equal_budget)
@@ -188,6 +188,8 @@ def _summaries(rows: Iterable[dict], seed: int) -> tuple[dict, ...]:
                            wp_mean=fmean(scores), wp_sd=stdev(scores) if len(scores) > 1 else 0.0,
                            wp_ci_low=low, wp_ci_high=high,
                            ws_mean=fmean(r["ws"] for r in group),
+                           **{f"I{i}": fmean(r[f"I{i}"] for r in group) for i in range(1, 5)},
+                           **{code: fmean(r[code] for r in group) for code in INDICATOR_CODES},
                            timely_mean=fmean(r["X21"] for r in group),
                            delta_r_mean=fmean(r["delta_r"] for r in group),
                            r_rec_mean=fmean(r["r_rec"] for r in group),

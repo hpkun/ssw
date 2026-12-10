@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass, replace
 from functools import lru_cache
-from math import sqrt
+from math import prod, sqrt
 from random import Random
 from statistics import fmean
 from time import perf_counter
@@ -12,8 +12,9 @@ from typing import Mapping
 
 from .air_combat import (AirCombatNetworkBundle, generate_air_combat_mission_network,
                          generate_fixed_radius_jamming, make_coverage_off_twin)
-from .comprehensive_eval import (INDICATOR_CODES, BatchEvaluation, analyze_weight_sensitivity,
-                                  compute_structural_indicators, evaluate_batch_comprehensive)
+from .comprehensive_eval import (INDICATOR_CODES, WEIGHT_PROFILES, BatchEvaluation,
+                                  WeightSensitivity, compute_structural_indicators,
+                                  evaluate_batch_comprehensive, random_weight_vectors)
 from .design_loop import (DESIGN_VARIANTS, build_air_combat_design_variants,
                           generate_adaptive_capacity_strike,
                           verify_design_variants_equal_budget)
@@ -147,10 +148,15 @@ def _phase_rows(data: BatchEvaluation, suite: str, experiment: str, condition: s
                    tasks=n//5, intensity=intensity, deadline_s=deadline,
                    policy=summary.policy_name, replicates=summary.replicates,
                    **{f"I{i+1}": value for i, value in enumerate(summary.batch_subindices)},
-                   wp=summary.batch_wp, ws=summary.batch_ws,
+                   # 正式主统计量与标准差、区间共用逐样本 WP 的统计单位。
+                   wp=summary.per_replicate["WP"].mean,
+                   ws=summary.per_replicate["WS"].mean,
+                   wp_from_mean_indicators=summary.batch_wp,
                    per_replicate_wp=summary.per_replicate["WP"].mean,
                    wp_sd=summary.per_replicate["WP"].sd,
                    wp_ci95=summary.per_replicate["WP"].ci95_half_width,
+                   wp_ci_low=summary.per_replicate["WP"].mean - summary.per_replicate["WP"].ci95_half_width,
+                   wp_ci_high=summary.per_replicate["WP"].mean + summary.per_replicate["WP"].ci95_half_width,
                    per_replicate_ws=summary.per_replicate["WS"].mean,
                    ws_sd=summary.per_replicate["WS"].sd,
                    ws_ci95=summary.per_replicate["WS"].ci95_half_width,
@@ -282,6 +288,43 @@ def _correlations(samples: list[dict]) -> tuple[tuple[dict, ...], tuple[dict, ..
             matrix.append(dict(x=x, y=y, pearson=_pearson(values, other),
                                spearman=_pearson(_ranks(values), _ranks(other))))
     return tuple(stats), tuple(matrix)
+
+
+def _sample_weight_sensitivity(
+    alternatives: Mapping[str, tuple[tuple[float, float, float, float], ...]],
+    *, seed: int,
+) -> WeightSensitivity:
+    """正式敏感性分析：每个权重先逐样本算 WP，再按方案取均值。"""
+    names = tuple(sorted(alternatives))
+    if len(names) < 2 or any(not alternatives[name] for name in names):
+        raise ValueError("at least two nonempty alternatives are required")
+
+    def scores(weights):
+        return {name: (
+            fmean(prod(value**weight for value, weight in zip(vector, weights))
+                  for vector in alternatives[name]),
+            fmean(sum(value*weight for value, weight in zip(vector, weights))
+                  for vector in alternatives[name]),
+        ) for name in names}
+
+    profiles = {label:scores(weights) for label,weights in WEIGHT_PROFILES.items()}
+    pairs = [(a,b) for i,a in enumerate(names) for b in names[i+1:]]
+    hits, orders, taus, gaps = [], [], [], []
+    for weights in random_weight_vectors(500,seed=seed):
+        scored=scores(weights)
+        hits.append(max(names,key=lambda name:(scored[name][0],name)) ==
+                    max(names,key=lambda name:(scored[name][1],name)))
+        ranked=sorted((scored[name][0] for name in names),reverse=True)
+        gaps.append(ranked[0]-ranked[1])
+        signs=[]
+        for a,b in pairs:
+            x=(scored[a][0]>scored[b][0])-(scored[a][0]<scored[b][0])
+            y=(scored[a][1]>scored[b][1])-(scored[a][1]<scored[b][1])
+            signs.append((x,y))
+        orders.append(fmean(x==y for x,y in signs))
+        taus.append(fmean(x*y for x,y in signs))
+    return WeightSensitivity(profiles,500,fmean(hits),fmean(orders),fmean(taus),
+                             tuple(gaps),tuple(taus),tuple(hits))
 
 
 def _digest(batch: BatchEvaluation) -> tuple:
@@ -452,18 +495,19 @@ def run_thesis_experiments(*, quick: bool = False, seed: int = 42) -> ThesisExpe
     corr_rows, corr_matrix = _correlations(samples)
     weight_rows = []
     for label, alternatives in (
-        ("构型", {name: tuple(next(r for r in conditions
-                                if r["experiment"] == "3" and r["condition"] == "S2"
-                                and r["variant"] == name and
-                                r["policy"] == type(selected[-1]).__name__)[f"I{i}"]
-                           for i in range(1, 5)) for name in DESIGN_VARIANTS}),
-        ("策略", {r["policy"]: tuple(r[f"I{i}"] for i in range(1, 5))
-                  for r in conditions if r["experiment"] == "2A" and
-                  r["condition"] == "r40"}),
+        ("构型", {name: tuple(tuple(r[f"I{i}"] for i in range(1, 5))
+                              for r in samples if r["experiment"] == "3"
+                              and r["condition"] == "S2" and r["variant"] == name
+                              and r["policy"] == type(selected[-1]).__name__)
+                  for name in DESIGN_VARIANTS}),
+        ("策略", {name: tuple(tuple(r[f"I{i}"] for i in range(1, 5))
+                               for r in samples if r["experiment"] == "2A"
+                               and r["condition"] == "r40" and r["policy"] == name)
+                  for name in (type(policy).__name__ for policy in selected)}),
     ):
         if len(alternatives) < 2:
             continue
-        sensitivity = analyze_weight_sensitivity(alternatives, seed=seed)
+        sensitivity = _sample_weight_sensitivity(alternatives, seed=seed)
         weight_rows.append(dict(dataset=label, profile="随机500组", alternative="ALL",
                                 wp=None, ws=None, top1_hit_rate=sensitivity.top1_hit_rate,
                                 pairwise_stability=sensitivity.pairwise_order_stability,

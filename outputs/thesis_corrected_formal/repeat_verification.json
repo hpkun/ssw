@@ -1,0 +1,9 @@
+{
+  "seed": 42,
+  "feasibility_budget": 500,
+  "stages": [
+    "stage3",
+    "stage4"
+  ],
+  "non_time_exact": true
+}

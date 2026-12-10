@@ -1,0 +1,33 @@
+{
+  "seed": 42,
+  "feasibility_budget": 500,
+  "tolerance": 1e-11,
+  "counts": {
+    "stage3": 792,
+    "stage4": 132,
+    "stage3_conditions": 608,
+    "stage4_conditions": 164
+  },
+  "condition_x41_changed": {
+    "3": 132,
+    "4": 25
+  },
+  "comparisons": 2126,
+  "x41_only_reversals": 6,
+  "published_to_corrected_reversals": 10,
+  "figure_byte_changes": 34,
+  "export_checks": [
+    {
+      "stage": 3,
+      "samples": 6964,
+      "conditions": 608,
+      "figures": 8
+    },
+    {
+      "stage": 4,
+      "samples": 1792,
+      "conditions": 164,
+      "figures": 13
+    }
+  ]
+}

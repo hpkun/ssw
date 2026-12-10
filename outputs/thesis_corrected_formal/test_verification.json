@@ -1,0 +1,6 @@
+{
+  "passed": 219,
+  "command": "conda run --no-capture-output -n ssw python -m pytest -q",
+  "duration_seconds": 124.01,
+  "failed": 0
+}
