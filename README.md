@@ -215,3 +215,17 @@ conda run --no-capture-output -n ssw pytest -q
 ```
 
 正式模式默认输出 `outputs/thesis_drc_evaluation/`，包括 10 张 UTF-8 BOM CSV、`summary_metrics.json`、`thesis_evaluation_report.md` 与八组 300 DPI PNG/SVG。`--no-plot` 在无 Matplotlib 环境中可只导出数据；缺失 Matplotlib 时绘图请求也会降级。`--quick` 为测试烟检，重复次数与规模组合低于正式实验，不能替代正式统计结果。规划耗时和内存只描述运行评估的本机软件性能；空间范围、毁伤机制与切换时延仍为参数化研究假设。
+
+## 第四阶段补充：独立网络样本、难度梯度与论文配图
+
+`thesis_stage4.py` 在原有 13 项指标、四策略、统一合法性规则之上增加三个实验层次：100 节点五构型的 20 个独立网络几何种子配对比较；500 节点 G_base/V12 的 8 个独立网络种子复核；100 节点每节点出边 3/5/7 × 初始未用高容量资源降级 0/50/100% × 定向失效 4/10/18 节点的 27 格难度网格，每格 8 个网络种子。每个样本均运行 No、FirstFit、PrioritySwap、SpatialNearest 四种既有策略。难度网格的不同处理共享相同网络种子和打击节点集合；降级只作用于初始未绑定资源，且逐项验证初始配置合法。区域压制中心无条件抽样，不按是否伤及任务筛选样本。
+
+固定拓扑攻击集合审计单独列出名义重复数与实际不同失效集合数；条件均值、配对差值、2,000 次 bootstrap 百分位区间和符号检验同时导出。预算搜索、NC2 与已生成的合法终态见证合并为可行性证据，搜索未决不会冒充不可行。统计区间仅描述当前参数化网络生成器与随机种子下的变化，不代表真实装备总体置信界。
+
+```powershell
+conda run --no-capture-output -n ssw python examples/thesis_stage4_expansion.py
+conda run --no-capture-output -n ssw python examples/thesis_stage4_expansion.py --quick --output-dir outputs/thesis_stage4_quick
+conda run --no-capture-output -n ssw python -m pytest -v
+```
+
+正式输出目录 `outputs/thesis_stage4_expansion/` 含 8 张 UTF-8 BOM CSV、完整 JSON、`stage4_validation_report.md` 与 13 组 300 DPI PNG/SVG（图 09–21）；与既有图 01–08 合计 21 组论文图。图片来自本项目逐样本数据，涵盖配对效应森林图、独立网络散点图、恢复热力图、难度梯度、可行性证据分解、分段恒定的动态轨迹，以及配对空域节点与压制区示意。`--no-plot` 可只生成表和报告。真实通信、运动学、任务收益质量、装备时延校准和更广泛的随机网络模型尚未实现。
