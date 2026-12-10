@@ -114,7 +114,9 @@ def compare_runs(reconfigured: "SimulationResult", baseline: "SimulationResult")
     if (reconfigured.horizon != baseline.horizon
             or reconfigured.network != baseline.network
             or reconfigured.initial_assignments != baseline.initial_assignments
+            or reconfigured.disturbance != baseline.disturbance
             or reconfigured.disturbance_time != baseline.disturbance_time
+            or reconfigured.max_reconfig_time != baseline.max_reconfig_time
             or reconfigured.post_disturbance_network != baseline.post_disturbance_network):
         raise ValueError("runs must share initial state, disturbance and horizon")
     r_rec, r_no = resilience(reconfigured), resilience(baseline)

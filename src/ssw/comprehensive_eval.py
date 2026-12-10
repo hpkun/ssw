@@ -293,7 +293,18 @@ def evaluate_run_comprehensive(
     """由成对仿真计算 13 指标；不把软件性能混入作战指数。"""
     if (type(result) is not type(baseline) or result.network != baseline.network
             or result.initial_assignments != baseline.initial_assignments
-            or result.horizon != baseline.horizon):
+            or result.horizon != baseline.horizon
+            or result.max_reconfig_time != baseline.max_reconfig_time):
+        raise ValueError("paired runs must share scenario and horizon")
+    if isinstance(result, SimulationResult):
+        same_disturbance = (result.disturbance == baseline.disturbance
+                            and result.disturbance_time == baseline.disturbance_time
+                            and result.post_disturbance_network == baseline.post_disturbance_network)
+    else:
+        same_disturbance = (result.waves == baseline.waves
+                            and result.post_wave_networks == baseline.post_wave_networks
+                            and result.final_network == baseline.final_network)
+    if not same_disturbance:
         raise ValueError("paired runs must share scenario and horizon")
     last_wave = (result.waves[-1].time if isinstance(result, MultiWaveSimulationResult)
                  else result.disturbance_time)
@@ -326,10 +337,14 @@ def evaluate_run_comprehensive(
         if sample.kind != EventKind.ACTIVATION:
             continue
         changed, shifts = 0, []
-        for binding in sample.assignments:
-            if not sample.task_satisfaction[binding.task_id]:
+        current = {binding.task_id: binding for binding in sample.assignments
+                   if sample.task_satisfaction[binding.task_id]}
+        for task_id in last.keys() | current.keys():
+            previous, binding = last.get(task_id), current.get(task_id)
+            if previous is None or binding is None:
+                # 解除或重新建立完整任务绑定均改变三个功能槽位。
+                changed += 3
                 continue
-            previous = last[binding.task_id]
             for old_id, new_id in zip(previous.resource_ids, binding.resource_ids):
                 if old_id != new_id:
                     changed += 1
@@ -338,7 +353,7 @@ def evaluate_run_comprehensive(
                     if old_node.position is not None and new_node.position is not None:
                         shifts.append(hypot(old_node.position[0] - new_node.position[0],
                                             old_node.position[1] - new_node.position[1]))
-            last[binding.task_id] = binding
+        last = current
         changed_counts.append(changed)
         all_shifts.extend(shifts)
         stable.append(1.0 - changed / (3 * len(result.network.tasks)))

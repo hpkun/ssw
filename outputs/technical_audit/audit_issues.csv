@@ -1,0 +1,11 @@
+issue_id,severity,module,description,reproduction,data_evidence,status,fix_result
+A01,P1,comprehensive_eval.py;metrics.py,配对比较曾接受不同扰动对象或不同时限,tests/test_evaluation_audit.py 的四个配对反例在修复前失败,不同单波失效与多波时间序列能被旧接口错误配对,FIXED,已核验扰动与时限；历史批量输入本身正确
+A02,P1,comprehensive_eval.py,X41 部分激活漏计未恢复任务解除的三个绑定槽位,test_x41_counts_three_removed_slots_in_partial_activation 修复前失败,正式回放第三阶段 792 行及第四阶段 132 行受影响,FIXED,修正前后明细见 x41_scope_formal.csv；历史正式文件保留
+A03,P1,thesis_experiments.py,固定拓扑自适应定向打击重复输入若按独立重复解释会造成伪重复,核对 2B k10 的 20 行攻击和 WP 唯一值,四策略各 20 行但各只有 1 个独特 WP；第四阶段 S2 各规模也只有 1 个失效集合,DISCLOSE,仅能按固定攻击与变化几何的条件结论解释；未修改实验参数
+A04,P2,thesis_experiments.py;thesis_report.py,相关性与变异分析的样本范围仅为 1A 至 3 共 3364 行,独立以 3364 行重算 13×13 Pearson 和 Spearman,4A 的 3600 行不在相关性输入内；复算零数值差异,DISCLOSE,报告中标明数据范围
+A05,P2,comprehensive_eval.py,无激活但有中断时 I4 被赋零导致 WP 为零,用正式 S1 NoReconfiguration 样本检查 X41/X42/X43 与 X23,示例 X23=0.7142857 而 I4=WP=0,MODEL_DECISION,保持现有公式；需人工决定是否适合服务质量总排序
+A06,P2,comprehensive_eval.py,X14 无跨平台连接时约定满分且 X21/X22 无中断时约定满分,tests/test_comprehensive_eval.py 的边界测试及结构指标代码,约定避免除零但 1 表示无机会而非已证明绕行或恢复,MODEL_DECISION,保持公式并限制解释
+A07,P2,comprehensive_eval.py,综合 WP 与净韧性可反向排序,同种子逐对计算四维加权对数贡献,100N S2 WP +0.01133467 但 ΔR -0.00756768；500N S2 WP +0.00766916 但 ΔR -0.01016334,MODEL_DECISION,结构维度正贡献超过其余三维负贡献；不改权重
+A08,P2,comprehensive_eval.py,跨网络直径归一化的 X42 可被空间幅员影响,检查 _diameter 和 X42 定义,相同切换距离在不同直径网络取得不同分数,MODEL_DECISION,跨规模比较应同时列实际平均距离
+A09,P2,thesis_experiments.py,软件耗时与内存数据的测量口径有限,检查 measure_memory 和性能 CSV,500N 4.475232 MB 是 tracemalloc 峰值；993.56 ms 是整批平均全场景耗时而非单策略,DISCLOSE,不可称物理内存峰值或无监测开销规划时延
+A10,P2,comprehensive_eval.py,运行结果未持久化决策和切换时延输入,检查 SimulationResult 字段和 _simulate 参数,公开配对接口能比较已存时限及扰动但不能独立证实两条结果的全部延迟输入相同,OPEN,正式批量评估由同一 Scenario 生成配对；外部调用方须保留输入元数据

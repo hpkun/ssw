@@ -1,0 +1,6 @@
+﻿nodes,k,nominal_replicates,unique_attack_sets,mean_affected_tasks,min_affected_tasks,max_affected_tasks
+100,4,20,19,4.0,4,4
+100,8,20,18,8.0,8,8
+100,10,20,1,10.0,10,10
+100,14,20,19,10.0,10,10
+100,18,20,16,10.0,10,10
