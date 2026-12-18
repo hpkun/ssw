@@ -1,386 +1,318 @@
-"""离散事件仿真：扰动、决策、新配置生效分别记录。"""
+"""分段精确轨迹与逐链 BBM/MBB 容量安全切换。"""
+
+from __future__ import annotations
 
 from dataclasses import dataclass
-from enum import Enum
-from math import isfinite
-from numbers import Real
-from statistics import fmean
+from heapq import heappop, heappush
+from math import dist, isfinite
+from time import perf_counter
 from types import MappingProxyType
-from typing import Iterable, Mapping
+from typing import Mapping
 
-from .metrics import quality
-from .models import Assignment, Disturbance, DisturbanceWave, Network, node_distance
+from .models import (ChainAssignment, DisturbanceWave, KillWebNetwork, SlotChange)
 from .policies import ReconfigurationPolicy
-from .validation import validate_configuration
-
-
-class EventKind(str, Enum):
-    INITIAL = "INITIAL"
-    DISTURBANCE = "DISTURBANCE"
-    DECISION = "DECISION"
-    ACTIVATION = "ACTIVATION"
-    CANCELLED = "CANCELLED"
+from .topology import build_topology
+from .validation import validate_assignments
 
 
 @dataclass(frozen=True)
-class TimeSample:
+class ServiceInterval:
+    start: float
+    end: float
+    active: int
+
+
+@dataclass(frozen=True)
+class ActivatedRebindEvent:
     time: float
-    kind: EventKind
-    q: float
-    task_satisfaction: Mapping[str, int]
-    assignments: tuple[Assignment, ...]
+    target_id: str
+    old: ChainAssignment | None
+    new: ChainAssignment
+    changes: tuple[SlotChange, ...]
+    handover_mode: str
+
+
+@dataclass(frozen=True)
+class CapacitySnapshot:
+    time: float
+    network: KillWebNetwork
+    assignments: tuple[ChainAssignment, ...]
+    reserved_resources: tuple[str, ...]
+
+
+@dataclass(frozen=True)
+class ReconfigDelayConfig:
+    mode: str = "physical"
+    decision_delay: float = 0.40
+    base_setup: float = 0.20
+    intra_host_delay: float = 0.15
+    inter_host_delay: float = 0.45
+    distance_coeff: float = 0.25
+    setup_delay: float = 1.0
+    handover_delay: float = 0.0
 
     def __post_init__(self) -> None:
-        # 每条记录单独复制，并阻止外部改写已生成的满足状态。
-        object.__setattr__(self, "task_satisfaction",
-                           MappingProxyType(dict(self.task_satisfaction)))
+        if self.mode not in ("physical", "uniform"):
+            raise ValueError("unknown delay mode")
+        if any(not isfinite(value) or value < 0 for value in (
+                self.decision_delay, self.base_setup, self.intra_host_delay,
+                self.inter_host_delay, self.distance_coeff, self.setup_delay,
+                self.handover_delay)):
+            raise ValueError("delays must be finite and nonnegative")
+
+    def chain_setup(self, network: KillWebNetwork, new: ChainAssignment,
+                    old: ChainAssignment | None) -> float:
+        if self.mode == "uniform":
+            return self.setup_delay + self.handover_delay
+        _, intra, inter = new.change_counts(old, network)
+        nodes = {n.node_id: n for n in network.nodes}
+        resources = {r.resource_id: r for r in network.resources}
+        hosts = [nodes[resources[rid].host_id] for rid in new.resources]
+        ratios = [dist(a.position, b.position) / a.comm_radius_km
+                  for a, b in zip(hosts, hosts[1:]) if a.node_id != b.node_id
+                  and a.position is not None and b.position is not None
+                  and a.comm_radius_km and a.comm_radius_km > 0]
+        normalized = sum(ratios) / len(ratios) if ratios else 0.0
+        return (self.base_setup + intra * self.intra_host_delay
+                + inter * self.inter_host_delay + self.distance_coeff * normalized)
 
 
 @dataclass(frozen=True)
 class SimulationResult:
-    network: Network
-    post_disturbance_network: Network
-    initial_assignments: tuple[Assignment, ...]
-    disturbance_time: float
     horizon: float
-    samples: tuple[TimeSample, ...]
-    disturbance: Disturbance = Disturbance()
-    max_reconfig_time: float | None = None
+    policy_name: str
+    trajectories: Mapping[str, tuple[ServiceInterval, ...]]
+    activated_rebinds: tuple[ActivatedRebindEvent, ...]
+    capacity_snapshots: tuple[CapacitySnapshot, ...]
+    planning_ms: tuple[float, ...]
+    preempted_events: int
+    final_assignments: tuple[ChainAssignment, ...]
+    final_network: KillWebNetwork
 
-    @property
-    def final_assignments(self) -> tuple[Assignment, ...]:
-        return self.samples[-1].assignments
+    def q_at(self, time: float) -> float:
+        if not 0 <= time <= self.horizon:
+            raise ValueError("time outside observation window")
+        if not self.trajectories:
+            return 0.0
+        if time == self.horizon:
+            return len(self.final_assignments) / len(self.trajectories)
+        return sum(next((interval.active for interval in intervals
+                         if interval.start <= time < interval.end), 0)
+                   for intervals in self.trajectories.values()) / len(self.trajectories)
 
-
-@dataclass(frozen=True)
-class TransitionDelayModel:
-    """参数化假设模型（非实测装备延迟）：槽位变更与平均空间位移增加切换耗时。"""
-
-    base_delay: float = 1.0
-    per_changed_slot: float = 0.0
-    per_distance_unit: float = 0.0
-
-    def __post_init__(self) -> None:
-        for name in ("base_delay", "per_changed_slot", "per_distance_unit"):
-            value = getattr(self, name)
-            if (isinstance(value, bool) or not isinstance(value, Real)
-                    or not isfinite(value) or value < 0):
-                raise ValueError(f"{name} must be a finite nonnegative real number")
-
-    def compute(self, network: Network, before: tuple[Assignment, ...],
-                after: tuple[Assignment, ...]) -> float:
-        """按 task_id 对齐配置；仅有坐标的改接槽位参与平均空间位移。"""
-        previous = {assignment.task_id: assignment for assignment in before}
-        current = {assignment.task_id: assignment for assignment in after}
-        resources = {resource.resource_id: resource for resource in network.resources}
-        nodes = {node.node_id: node for node in network.nodes}
-        changed = 0
-        shifts = []
-        for task_id in previous.keys() | current.keys():
-            old, new = previous.get(task_id), current.get(task_id)
-            if old is None or new is None:
-                changed += 3
-                continue
-            for old_id, new_id in zip(old.resource_ids, new.resource_ids):
-                if old_id == new_id:
-                    continue
-                changed += 1
-                old_node = nodes[resources[old_id].node_id]
-                new_node = nodes[resources[new_id].node_id]
-                if old_node.position is not None and new_node.position is not None:
-                    shifts.append(node_distance(old_node, new_node))
-        return (self.base_delay + self.per_changed_slot * changed
-                + self.per_distance_unit * (fmean(shifts) if shifts else 0.0))
+    def resilience(self) -> float:
+        if self.horizon <= 0 or not self.trajectories:
+            return 0.0
+        return sum((interval.end - interval.start) * interval.active
+                   for intervals in self.trajectories.values()
+                   for interval in intervals) / (len(self.trajectories) * self.horizon)
 
 
-def run_simulation(
-    network: Network,
-    initial_assignments: Iterable[Assignment],
-    disturbance: str | Disturbance,
-    policy: ReconfigurationPolicy,
-    *,
-    disturbance_time: float = 0.0,
-    horizon: float = 10.0,
-    decision_delay: float = 1.0,
-    transition_delay: float = 1.0,
-    max_reconfig_time: float | None = None,
-    transition_delay_model: TransitionDelayModel | None = None,
-) -> SimulationResult:
-    """策略在扰动后规划；只有 ACTIVATION 事件才替换正在运行的配置。"""
-    if not isfinite(horizon) or horizon <= 0 or not isfinite(disturbance_time) or not 0 <= disturbance_time <= horizon:
-        raise ValueError("invalid horizon or disturbance time")
-    if not isfinite(decision_delay) or not isfinite(transition_delay) or decision_delay < 0 or transition_delay < 0:
-        raise ValueError("delays must be finite and nonnegative")
-    if max_reconfig_time is not None and (not isfinite(max_reconfig_time) or max_reconfig_time < 0):
-        raise ValueError("max_reconfig_time must be finite and nonnegative")
-    if transition_delay_model is not None and not isinstance(transition_delay_model, TransitionDelayModel):
-        raise TypeError("transition_delay_model must be a TransitionDelayModel")
-    if isinstance(disturbance, str):
-        disturbance = Disturbance(failed_resources=(disturbance,))
-    if not isinstance(disturbance, Disturbance):
-        raise TypeError("disturbance must be a resource ID or Disturbance")
-    initial = tuple(sorted(initial_assignments, key=lambda a: a.task_id))
-    if not validate_configuration(network, initial).valid:
-        raise ValueError("initial configuration must be valid")
-    samples: list[TimeSample] = []
+def simulate(network: KillWebNetwork, initial_assignments: tuple[ChainAssignment, ...],
+             waves: tuple[DisturbanceWave, ...], policy: ReconfigurationPolicy,
+             *, horizon: float, delays: ReconfigDelayConfig | None = None) -> SimulationResult:
+    if not isfinite(horizon) or horizon <= 0:
+        raise ValueError("horizon must be positive")
+    if any(w.time > horizon for w in waves) or any(a.time >= b.time for a, b in zip(waves, waves[1:])):
+        raise ValueError("waves must be ordered within horizon")
+    if not validate_assignments(network, initial_assignments).is_legal:
+        raise ValueError("initial assignments are illegal")
+    delays = delays or ReconfigDelayConfig()
+    original = {a.target_id: a for a in initial_assignments}
+    active = dict(original)
+    state = network
+    histories: dict[str, list[tuple[float, int]]] = {
+        t.target_id: [(0.0, int(t.target_id in active))] for t in network.targets}
+    queue: list[tuple[float, int, int, str, object]] = []
+    event_serial = 0
+    epoch = 0
+    reservations: dict[str, list[str]] = {}
+    snapshots: list[CapacitySnapshot] = []
+    rebinds: list[ActivatedRebindEvent] = []
+    planning_ms: list[float] = []
+    preempted = 0
 
-    def record(time: float, kind: EventKind, state: Network, assignments: tuple[Assignment, ...]) -> None:
-        q = quality(state, assignments)
-        samples.append(TimeSample(time, kind, q.value, q.task_satisfaction, assignments))
+    def record(time: float) -> None:
+        snapshots.append(CapacitySnapshot(time, state, tuple(active.values()),
+                                          tuple(rid for tid, ids in reservations.items()
+                                                if reservation_ready.get(tid, 0.0) <= time
+                                                for rid in ids)))
 
-    record(0.0, EventKind.INITIAL, network, initial)
-    disturbed_network = network.apply_disturbance(disturbance)
-    record(disturbance_time, EventKind.DISTURBANCE, disturbed_network, initial)
-    before = validate_configuration(disturbed_network, initial)
-    affected = {tid for tid, valid in before.task_valid.items() if not valid}
-    healthy = {tid for tid, valid in before.task_valid.items() if valid}
-    plan = policy.plan(disturbed_network, initial)
-    if plan is not None:
-        plan = tuple(sorted(plan, key=lambda a: a.task_id))
-        checked = validate_configuration(disturbed_network, plan)
-        if (plan != initial and checked.consistent
-                and all(checked.task_valid[tid] for tid in healthy)
-                and any(checked.task_valid[tid] for tid in affected)):
-            decision_time = disturbance_time + decision_delay
-            actual_transition_delay = (transition_delay_model.compute(network, initial, plan)
-                                       if transition_delay_model is not None else transition_delay)
-            activation_time = decision_time + actual_transition_delay
-            if decision_time <= horizon:
-                record(decision_time, EventKind.DECISION, disturbed_network, initial)
-            if activation_time <= horizon:
-                record(activation_time, EventKind.ACTIVATION, disturbed_network, plan)
-    return SimulationResult(network, disturbed_network, initial, disturbance_time, horizon,
-                            tuple(samples), disturbance, max_reconfig_time)
+    def set_active(tid: str, chain: ChainAssignment | None, time: float) -> None:
+        if chain is None:
+            active.pop(tid, None)
+        else:
+            active[tid] = chain
+        value = int(chain is not None)
+        history = histories[tid]
+        if history[-1][1] != value:
+            history.append((time, value))
 
+    def schedule(time: float, kind: str, payload: object) -> None:
+        nonlocal event_serial
+        event_serial += 1
+        heappush(queue, (time, event_serial, epoch, kind, payload))
 
-@dataclass(frozen=True)
-class WaveRecord:
-    wave_index: int
-    time: float
-    disturbance: Disturbance
-    pre_q: float
-    post_disturbance_q: float
-    newly_affected_task_ids: tuple[str, ...]
-    unsatisfied_task_ids: tuple[str, ...]
-    preempted_previous_wave: int | None
-    plan_status: str
-    decision_time: float | None
-    activation_time: float | None
-    cancelled_time: float | None
-    wave_affected_recovery: float | None
-    wave_full_recovery: bool | None
-    wave_reconfig_time: float | None
-
-
-@dataclass(frozen=True)
-class MultiWaveSimulationResult:
-    network: Network
-    final_network: Network
-    post_wave_networks: tuple[Network, ...]
-    initial_assignments: tuple[Assignment, ...]
-    waves: tuple[DisturbanceWave, ...]
-    horizon: float
-    samples: tuple[TimeSample, ...]
-    wave_records: tuple[WaveRecord, ...]
-    max_reconfig_time: float | None = None
-
-    @property
-    def final_assignments(self) -> tuple[Assignment, ...]:
-        return self.samples[-1].assignments
-
-
-@dataclass
-class _PendingPlan:
-    origin_wave_index: int
-    decision_time: float
-    activation_time: float
-    target: tuple[Assignment, ...]
-    decision_recorded: bool = False
-
-
-@dataclass
-class _WaveProgress:
-    wave_index: int
-    time: float
-    disturbance: Disturbance
-    pre_q: float
-    post_disturbance_q: float
-    newly_affected_task_ids: tuple[str, ...]
-    unsatisfied_task_ids: tuple[str, ...]
-    preempted_previous_wave: int | None = None
-    plan_status: str = "NO_ACTION"
-    decision_time: float | None = None
-    activation_time: float | None = None
-    cancelled_time: float | None = None
-    interval_activation: TimeSample | None = None
-
-
-def _valid_time(value: float, *, positive: bool = False) -> bool:
-    return (not isinstance(value, bool) and isinstance(value, (int, float))
-            and isfinite(value) and (value > 0 if positive else value >= 0))
-
-
-def run_multi_wave_simulation(
-    network: Network,
-    initial_assignments: Iterable[Assignment],
-    waves: Iterable[DisturbanceWave],
-    policy: ReconfigurationPolicy,
-    *,
-    horizon: float = 10.0,
-    decision_delay: float = 1.0,
-    transition_delay: float = 1.0,
-    max_reconfig_time: float | None = None,
-    transition_delay_model: TransitionDelayModel | None = None,
-) -> MultiWaveSimulationResult:
-    """累积损毁下的单在途方案仿真；新波先打击，再复核同刻生效。"""
-    if not _valid_time(horizon, positive=True):
-        raise ValueError("horizon must be finite and positive")
-    if not _valid_time(decision_delay) or not _valid_time(transition_delay):
-        raise ValueError("delays must be finite and nonnegative")
-    if max_reconfig_time is not None and not _valid_time(max_reconfig_time):
-        raise ValueError("max_reconfig_time must be finite and nonnegative")
-    if transition_delay_model is not None and not isinstance(transition_delay_model, TransitionDelayModel):
-        raise TypeError("transition_delay_model must be a TransitionDelayModel")
-    waves = tuple(waves)
-    if not waves:
-        raise ValueError("waves must not be empty")
-    previous_time = -1.0
-    for wave in waves:
-        if not isinstance(wave, DisturbanceWave):
-            raise TypeError("waves must contain DisturbanceWave instances")
-        if wave.time <= previous_time or wave.time > horizon:
-            raise ValueError("wave times must increase strictly within horizon")
-        previous_time = wave.time
-    initial = tuple(sorted(initial_assignments, key=lambda a: a.task_id))
-    if not validate_configuration(network, initial).valid:
-        raise ValueError("initial configuration must be valid")
-
-    current_net = network
-    current_assignments = initial
-    samples: list[TimeSample] = []
-    progress: list[_WaveProgress] = []
-    snapshots: list[Network] = []
-    pending: _PendingPlan | None = None
-
-    def record(time: float, kind: EventKind) -> TimeSample:
-        q = quality(current_net, current_assignments)
-        sample = TimeSample(time, kind, q.value, q.task_satisfaction, current_assignments)
-        samples.append(sample)
-        return sample
-
-    def activate(plan: _PendingPlan, interval_index: int) -> None:
-        nonlocal current_assignments
-        current_assignments = plan.target
-        sample = record(plan.activation_time, EventKind.ACTIVATION)
-        origin = progress[plan.origin_wave_index - 1]
-        origin.plan_status = "ACTIVATED"
-        origin.activation_time = plan.activation_time
-        progress[interval_index].interval_activation = sample
-
-    record(0.0, EventKind.INITIAL)
-    for index, wave in enumerate(waves, 1):
-        time = wave.time
-        # 同刻事件暂不推进：本波打击应先于旧方案复核和可能的生效。
-        if pending is not None:
-            if not pending.decision_recorded and pending.decision_time < time:
-                record(pending.decision_time, EventKind.DECISION)
-                progress[pending.origin_wave_index - 1].decision_time = pending.decision_time
-                pending.decision_recorded = True
-            if pending.activation_time < time:
-                activate(pending, index - 2)
-                pending = None
-
-        before = quality(current_net, current_assignments)
-        current_net = current_net.apply_disturbance(wave.disturbance)
-        snapshots.append(current_net)
-        disturbed = record(time, EventKind.DISTURBANCE)
-        newly_affected = tuple(task.task_id for task in network.tasks
-                               if before.task_satisfaction[task.task_id]
-                               and not disturbed.task_satisfaction[task.task_id])
-        unsatisfied = tuple(task.task_id for task in network.tasks
-                            if not disturbed.task_satisfaction[task.task_id])
-        healthy = tuple(task.task_id for task in network.tasks
-                        if disturbed.task_satisfaction[task.task_id])
-        state = _WaveProgress(index, time, wave.disturbance, before.value, disturbed.q,
-                              newly_affected, unsatisfied)
-        progress.append(state)
-
-        if pending is not None:
-            recheck = validate_configuration(current_net, pending.target)
-            keep = (recheck.consistent
-                    and all(recheck.task_valid[tid] for tid in healthy)
-                    and any(recheck.task_valid[tid] for tid in unsatisfied)
-                    and pending.target != current_assignments)
-            if keep:
-                if not pending.decision_recorded and pending.decision_time == time:
-                    record(time, EventKind.DECISION)
-                    progress[pending.origin_wave_index - 1].decision_time = time
-                    pending.decision_recorded = True
-                if pending.activation_time == time:
-                    activate(pending, index - 1)
-                    pending = None
+    def handle_decision(time: float, planned: tuple[ChainAssignment, ...]) -> None:
+        nonlocal free, decision_time
+        decision_time = time
+        planned_map = {a.target_id: a for a in planned}
+        if not validate_assignments(state, planned).is_legal:
+            raise ValueError("policy produced illegal configuration")
+        stayed = {tid: chain for tid, chain in active.items()
+                  if planned_map.get(tid) == chain}
+        moving = [(tid, chain, planned_map[tid]) for tid, chain in active.items()
+                  if tid in planned_map and planned_map[tid] != chain]
+        dropping = [tid for tid in active if tid not in planned_map]
+        repaired = [(tid, chain) for tid, chain in planned_map.items() if tid not in active]
+        capacities = {r.resource_id: r.capacity for r in state.resources}
+        demands = {t.target_id: t.demand for t in state.targets}
+        # MBB 首先占用新链独有的空闲缓冲通道。
+        occupied: dict[str, int] = {}
+        for tid, chain in active.items():
+            for rid in chain.resources:
+                occupied[rid] = occupied.get(rid, 0) + demands[tid]
+        mbb: list[tuple[str, ChainAssignment, ChainAssignment, float]] = []
+        bbm: list[tuple[str, ChainAssignment, ChainAssignment]] = []
+        for tid, old, new in sorted(moving, key=lambda row: row[0]):
+            extra = tuple(rid for rid in new.resources if rid not in old.resources)
+            if (policy.handover_mode == "MBB" and all(
+                    occupied.get(rid, 0) + demands[tid] <= capacities[rid] for rid in extra)):
+                for rid in extra:
+                    occupied[rid] = occupied.get(rid, 0) + demands[tid]
+                release = time + delays.chain_setup(state, new, old)
+                mbb.append((tid, old, new, release))
+                reservations[tid] = list(extra) * demands[tid]
+                schedule(release, "switch", (tid, old, new))
             else:
-                record(time, EventKind.CANCELLED)
-                origin = progress[pending.origin_wave_index - 1]
-                origin.plan_status = "CANCELLED"
-                origin.cancelled_time = time
-                state.preempted_previous_wave = pending.origin_wave_index
-                pending = None
+                bbm.append((tid, old, new))
+        for tid in dropping:
+            set_active(tid, None, time)
+        for tid, old, _ in bbm:
+            set_active(tid, None, time)
+        # 对每种资源建立最早可用通道池，未来 MBB 释放的旧通道带时间戳。
+        occupied = {}
+        for tid, chain in active.items():
+            for rid in chain.resources:
+                occupied[rid] = occupied.get(rid, 0) + demands[tid]
+        for ids in reservations.values():
+            for rid in ids:
+                occupied[rid] = occupied.get(rid, 0) + 1
+        free = {
+            rid: [time] * max(0, cap - occupied.get(rid, 0))
+            for rid, cap in capacities.items()}
+        for tid, old, new, release in mbb:
+            for rid in old.resources:
+                if rid not in new.resources:
+                    free[rid].extend([release] * demands[tid])
+        for rid in free:
+            free[rid].sort()
+        for tid, old, new in bbm:
+            schedule_new(tid, new, old, "BBM")
+        for tid, new in repaired:
+            schedule_new(tid, new, original.get(tid), "BBM")
 
-        if (pending is None and unsatisfied
-                and (newly_affected or state.preempted_previous_wave is not None)):
-            plan = policy.plan(current_net, current_assignments)
-            if plan is not None:
-                plan = tuple(sorted(plan, key=lambda assignment: assignment.task_id))
-                checked = validate_configuration(current_net, plan)
-                if (plan != current_assignments and checked.consistent
-                        and all(checked.task_valid[tid] for tid in healthy)
-                        and any(checked.task_valid[tid] for tid in unsatisfied)):
-                    decision_time = time + decision_delay
-                    actual_transition_delay = (
-                        transition_delay_model.compute(current_net, current_assignments, plan)
-                        if transition_delay_model is not None else transition_delay)
-                    activation_time = decision_time + actual_transition_delay
-                    pending = _PendingPlan(index, decision_time, activation_time, plan)
-                    if decision_time == time:
-                        record(time, EventKind.DECISION)
-                        state.decision_time = time
-                        pending.decision_recorded = True
-                    if activation_time == time:
-                        activate(pending, index - 1)
-                        pending = None
+        record(time)
 
-    if pending is not None:
-        if not pending.decision_recorded and pending.decision_time <= horizon:
-            record(pending.decision_time, EventKind.DECISION)
-            progress[pending.origin_wave_index - 1].decision_time = pending.decision_time
-            pending.decision_recorded = True
-        if pending.activation_time <= horizon:
-            activate(pending, len(waves) - 1)
-        else:
-            progress[pending.origin_wave_index - 1].plan_status = "OUTSIDE_HORIZON"
+    # 由 handle_decision 在建好 free 池后调用；用局部闭包延迟绑定。
+    free: dict[str, list[float]] = {}
 
-    weights = {task.task_id: task.weight for task in network.tasks}
-    records = []
-    for state, post_net in zip(progress, snapshots):
-        affected = state.unsatisfied_task_ids
-        activation = state.interval_activation
-        if not affected:
-            ratio = full = duration = None
-        elif (activation is None or (max_reconfig_time is not None
-                                      and activation.time - state.time > max_reconfig_time)):
-            ratio, full, duration = 0.0, False, None
-        else:
-            ratio = (sum(weights[tid] * activation.task_satisfaction[tid] for tid in affected)
-                     / sum(weights[tid] for tid in affected))
-            full = validate_configuration(post_net, activation.assignments).valid
-            duration = activation.time - state.time if ratio > 0 else None
-        records.append(WaveRecord(
-            state.wave_index, state.time, state.disturbance, state.pre_q,
-            state.post_disturbance_q, state.newly_affected_task_ids,
-            state.unsatisfied_task_ids, state.preempted_previous_wave,
-            state.plan_status, state.decision_time, state.activation_time,
-            state.cancelled_time, ratio, full, duration))
-    return MultiWaveSimulationResult(
-        network, current_net, tuple(snapshots), initial, waves, horizon,
-        tuple(samples), tuple(records), max_reconfig_time)
+    def schedule_new(tid: str, new: ChainAssignment,
+                     old: ChainAssignment | None, mode: str) -> None:
+        demand = next(t.demand for t in state.targets if t.target_id == tid)
+        if any(len(free[rid]) < demand for rid in new.resources):
+            return
+        taken = [free[rid].pop(0) for rid in new.resources for _ in range(demand)]
+        ready = max(taken, default=0.0)
+        activation = ready + delays.chain_setup(state, new, old)
+        schedule(activation, "activate", (tid, old, new, mode))
+        # 从 ready 到 activation 预留通道，若 ready 在未来，则届时才计物理占用。
+        reservations[tid] = list(new.resources) * demand
+        reservation_ready[tid] = ready
+        if ready > decision_time:
+            schedule(ready, "reserve", tid)
+
+    reservation_ready: dict[str, float] = {}
+    decision_time = 0.0
+
+    def process(until: float) -> None:
+        while queue and queue[0][0] <= until:
+            time, _, generation, kind, payload = heappop(queue)
+            if generation != epoch:
+                continue
+            if kind == "decision":
+                handle_decision(time, payload)
+            elif kind == "reserve":
+                record(time)
+            elif kind == "switch":
+                tid, old, new = payload
+                reservations.pop(tid, None)
+                reservation_ready.pop(tid, None)
+                set_active(tid, new, time)
+                rebinds.append(ActivatedRebindEvent(
+                    time, tid, old, new, new.change_details(old, state), "MBB"))
+                record(time)
+            elif kind == "activate":
+                tid, old, new, mode = payload
+                reservations.pop(tid, None)
+                reservation_ready.pop(tid, None)
+                set_active(tid, new, time)
+                rebinds.append(ActivatedRebindEvent(
+                    time, tid, old, new, new.change_details(old, state), mode))
+                record(time)
+
+    record(0.0)
+    for wave in waves:
+        process(wave.time)
+        preempted += sum(generation == epoch and time > wave.time
+                         for time, _, generation, _, _ in queue)
+        epoch += 1
+        queue.clear()
+        reservations.clear()
+        reservation_ready.clear()
+        state = state.apply_disturbance(wave.disturbance)
+        topology = build_topology(state)
+        for tid, chain in tuple(active.items()):
+            if not topology.closed(tid, *chain.resources):
+                set_active(tid, None, wave.time)
+        record(wave.time)
+        started = perf_counter()
+        planned = tuple(policy.plan(state, tuple(active.values()),
+                                    tuple(original.values()), topology))
+        planning_ms.append((perf_counter() - started) * 1000)
+        if not validate_assignments(state, planned, topology).is_legal:
+            raise ValueError("policy planned illegal assignments")
+        schedule(wave.time + delays.decision_delay, "decision", planned)
+    process(horizon)
+    trajectories = {}
+    for tid, history in histories.items():
+        intervals = tuple(ServiceInterval(time, history[index + 1][0]
+                                          if index + 1 < len(history) else horizon, value)
+                          for index, (time, value) in enumerate(history)
+                          if time < horizon and (index + 1 == len(history)
+                                                 or history[index + 1][0] > time))
+        trajectories[tid] = intervals
+    result = SimulationResult(horizon, policy.name, MappingProxyType(trajectories), tuple(rebinds),
+                              tuple(snapshots), tuple(planning_ms), preempted,
+                              tuple(active.values()), state)
+    verify_trajectory_capacity_legality(result)
+    return result
+
+
+def verify_trajectory_capacity_legality(result: SimulationResult) -> bool:
+    topologies = {}
+    for snapshot in result.capacity_snapshots:
+        key = id(snapshot.network)
+        if key not in topologies:
+            topologies[key] = build_topology(snapshot.network)
+        validation = validate_assignments(snapshot.network, snapshot.assignments,
+                                          topologies[key])
+        if not validation.is_legal:
+            raise AssertionError(f"illegal active configuration at {snapshot.time}")
+        capacities = {r.resource_id: r.capacity for r in snapshot.network.resources}
+        usage = dict(validation.resource_usage)
+        for rid in snapshot.reserved_resources:
+            usage[rid] = usage.get(rid, 0) + 1
+        if any(count > capacities[rid] for rid, count in usage.items()):
+            raise AssertionError(f"capacity exceeded at {snapshot.time}")
+    return True

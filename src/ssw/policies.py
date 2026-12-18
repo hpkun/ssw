@@ -1,326 +1,232 @@
-"""确定性的运行参考机制。"""
+"""冻结、局部和深度至多 2 的协调重构参考策略。"""
 
-from collections import Counter
-from math import isfinite
-from numbers import Real
-from statistics import fmean
-from typing import Protocol
+from __future__ import annotations
 
-from .models import Assignment, Network, Resource, Task, node_distance
-from .topology import build_available_topology
-from .validation import validate_configuration
+from dataclasses import dataclass
+from math import dist
+from typing import Literal
 
-
-class ReconfigurationPolicy(Protocol):
-    def plan(self, network: Network, current: tuple[Assignment, ...]) -> tuple[Assignment, ...] | None: ...
+from .models import ChainAssignment, KillWebNetwork
+from .topology import SDITTopology, build_topology
+from .validation import validate_assignments
 
 
-class NoReconfiguration:
-    def plan(self, network: Network, current: tuple[Assignment, ...]) -> None:
-        return None
+def _distance(a, b) -> float:
+    return dist(a, b) if a is not None and b is not None else 0.0
 
 
-def _ordered(ids: tuple[str, ...], preferred: str | None) -> tuple[str, ...]:
-    return ((preferred,) + tuple(rid for rid in ids if rid != preferred)
-            if preferred in ids else ids)
+def _candidates(network: KillWebNetwork, topology: SDITTopology, target_id: str,
+                old: ChainAssignment | None, kind: str,
+                limit: int = 6000, used: dict[str, int] | None = None) -> list[ChainAssignment]:
+    resources = {r.resource_id: r for r in network.resources}
+    nodes = {n.node_id: n for n in network.nodes}
+    target = next(t for t in network.targets if t.target_id == target_id)
 
+    def has_capacity(rid: str) -> bool:
+        return used is None or used.get(rid, 0) + target.demand <= resources[rid].capacity
 
-def _usage(assignments: dict[str, Assignment], tasks: dict[str, Task]) -> Counter[str]:
-    used: Counter[str] = Counter()
-    for assignment in assignments.values():
-        for rid in assignment.resource_ids:
-            used[rid] += tasks[assignment.task_id].demand
-    return used
+    def position(rid: str):
+        return nodes[resources[rid].host_id].position
 
+    def ordered(ids: tuple[str, ...], old_id: str | None,
+                anchor) -> list[str]:
+        return sorted(ids, key=lambda rid: (
+            0 if kind == "change" and rid == old_id else 1,
+            _distance(position(rid), anchor), rid))
 
-def _fits(used: Counter[str], ids: tuple[str, str, str], demand: int,
-          available: dict[str, Resource]) -> bool:
-    return all(used[rid] + demand <= available[rid].capacity for rid in ids)
-
-
-def _adjust(used: Counter[str], ids: tuple[str, str, str], amount: int) -> None:
-    for rid in ids:
-        used[rid] += amount
-
-
-class FirstFitReconfiguration:
-    """逐项修复失效任务，固定资源顺序；不回溯已选配置。"""
-
-    def plan(self, network: Network, current: tuple[Assignment, ...]) -> tuple[Assignment, ...] | None:
-        task_ids = {task.task_id for task in network.tasks}
-        current_ids = [a.task_id for a in current]
-        if len(current_ids) != len(set(current_ids)) or set(current_ids) - task_ids:
-            return None
-        before = validate_configuration(network, current)
-        if before.valid:
-            return None
-        healthy = {tid for tid, valid in before.task_valid.items() if valid}
-        original = {a.task_id: a for a in current}
-        # 失效任务先解除旧绑定，幸存资源可以参与其他任务的修复。
-        result = {a.task_id: a for a in current if a.task_id in healthy}
-        topology = build_available_topology(network)
-        available = topology.resources
-        tasks = {task.task_id: task for task in network.tasks}
-        used = _usage(result, tasks)
-
-        repaired = 0
-        for task in sorted(network.tasks, key=lambda t: t.task_id):
-            if task.task_id in healthy:
+    ordered_i = ordered(topology.i_for_target[target_id], old.i_id if old else None,
+                        target.position)
+    result = []
+    for s in ordered(topology.s_for_target[target_id], old.s_id if old else None,
+                     target.position):
+        if not has_capacity(s):
+            continue
+        for d in ordered(topology.d_for_s[s], old.d_id if old else None, position(s)):
+            if not has_capacity(d):
                 continue
-            old = original.get(task.task_id)
-            # 保留未失效的绑定优先；候选三元组仍由统一校验器判定。
-            old_ids = old.resource_ids if old is not None else (None, None, None)
-            s_choices = _ordered(topology.by_type["S"], old_ids[0])
-            found = False
-            for s in s_choices:
-                if available[s].capacity < task.demand or not topology.covers(s, task):
-                    continue
-                d_choices = _ordered(topology.reachable_d[available[s].node_id], old_ids[1])
-                for d in d_choices:
-                    if available[d].capacity < task.demand:
-                        continue
-                    a_choices = _ordered(topology.reachable_a[available[d].node_id], old_ids[2])
-                    for a in a_choices:
-                        if not topology.covers(a, task):
-                            continue
-                        ids = (s, d, a)
-                        if _fits(used, ids, task.demand, available):
-                            result[task.task_id] = Assignment(task.task_id, *ids)
-                            _adjust(used, ids, task.demand)
-                            repaired += 1
-                            found = True
-                            break
-                    if found:
+            reachable_i = set(topology.i_for_d[d])
+            for i in ordered_i:
+                if i in reachable_i and has_capacity(i):
+                    result.append(ChainAssignment(target_id, s, d, i))
+                    if len(result) >= limit:
                         break
-                if found:
-                    break
-        planned = tuple(result[tid] for tid in sorted(result))
-        check = validate_configuration(network, planned)
-        return (planned if repaired > 0 and planned != tuple(sorted(current, key=lambda a: a.task_id))
-                and check.consistent and all(check.task_valid[tid] for tid in healthy) else None)
+            if len(result) >= limit:
+                break
+        if len(result) >= limit:
+            break
+    def key(chain: ChainAssignment) -> tuple:
+        hosts = [nodes[resources[rid].host_id] for rid in chain.resources]
+        length = (_distance(target.position, hosts[0].position)
+                  + _distance(hosts[0].position, hosts[1].position)
+                  + _distance(hosts[1].position, hosts[2].position)
+                  + _distance(hosts[2].position, target.position))
+        if kind == "nearest":
+            return (length, chain.resources)
+        changed = chain.changed_slots(old)
+        intra = sum(resources[a].host_id == resources[b].host_id
+                    for a, b in zip(chain.resources, old.resources) if a != b) if old else 0
+        return (changed, -intra, length, chain.resources)
+
+    result.sort(key=key)
+    return result
 
 
-class PrioritySwapReconfiguration:
-    """按权重修复，必要时在预算内腾挪一个正常任务。"""
+def _fits(network: KillWebNetwork, current: dict[str, ChainAssignment],
+          target_id: str, candidate: ChainAssignment) -> bool:
+    capacities = {r.resource_id: r.capacity for r in network.resources}
+    demands = {t.target_id: t.demand for t in network.targets}
+    used = {rid: 0 for rid in candidate.resources}
+    for tid, chain in current.items():
+        if tid == target_id:
+            continue
+        for rid in chain.resources:
+            if rid in used:
+                used[rid] += demands[tid]
+    return all(used[rid] + demands[target_id] <= capacities[rid]
+               for rid in candidate.resources)
 
-    def __init__(self, max_relocations: int = 1, max_candidate_checks: int = 10_000) -> None:
-        if type(max_relocations) is not int or max_relocations < 0:
-            raise ValueError("max_relocations must be a nonnegative integer")
-        if type(max_candidate_checks) is not int or max_candidate_checks < 1:
-            raise ValueError("max_candidate_checks must be a positive integer")
-        self.max_relocations = max_relocations
-        self.max_candidate_checks = max_candidate_checks
 
-    def plan(self, network: Network, current: tuple[Assignment, ...]) -> tuple[Assignment, ...] | None:
-        tasks = {task.task_id: task for task in network.tasks}
-        current_ids = [a.task_id for a in current]
-        if len(current_ids) != len(set(current_ids)) or set(current_ids) - set(tasks):
-            return None
-        before = validate_configuration(network, current)
-        if before.valid:
-            return None
-        original = {a.task_id: a for a in current}
-        healthy = {tid for tid, valid in before.task_valid.items() if valid}
-        result = {tid: original[tid] for tid in healthy}
-        affected = sorted((task for task in network.tasks if task.task_id not in healthy),
-                          key=lambda task: (-task.weight, task.task_id))
-        topology = build_available_topology(network)
-        available = topology.resources
-        used = _usage(result, tasks)
+@dataclass(frozen=True)
+class ReconfigurationPolicy:
+    name: str
+    handover_mode: Literal["BBM", "MBB"] = "BBM"
+    max_rebinds: int | None = None
 
-        def candidates(task_id: str):
-            task = tasks[task_id]
-            old = original.get(task_id)
-            old_ids = old.resource_ids if old is not None else (None, None, None)
-            s_choices = _ordered(topology.by_type["S"], old_ids[0])
-            for s in s_choices:
-                if available[s].capacity < task.demand or not topology.covers(s, task):
-                    continue
-                d_choices = _ordered(topology.reachable_d[available[s].node_id], old_ids[1])
-                for d in d_choices:
-                    if available[d].capacity < task.demand:
-                        continue
-                    a_choices = _ordered(topology.reachable_a[available[d].node_id], old_ids[2])
-                    for a in a_choices:
-                        if available[a].capacity >= task.demand and topology.covers(a, task):
-                            yield Assignment(task_id, s, d, a)
+    def plan(self, network: KillWebNetwork,
+             current: tuple[ChainAssignment, ...],
+             original: tuple[ChainAssignment, ...] | None = None,
+             topology: SDITTopology | None = None) -> tuple[ChainAssignment, ...]:
+        raise NotImplementedError
 
-        checks = 0
-        repaired = 0
-        relocations_used = 0
-        for task in affected:
-            found = False
-            for proposal in candidates(task.task_id):
-                if checks >= self.max_candidate_checks:
-                    break
-                checks += 1
-                if _fits(used, proposal.resource_ids, task.demand, available):
-                    result[task.task_id] = proposal
-                    _adjust(used, proposal.resource_ids, task.demand)
-                    repaired += 1
-                    found = True
-                    break
-            if found:
+
+class FrozenBaseline(ReconfigurationPolicy):
+    def __init__(self) -> None:
+        super().__init__("FrozenBaseline", "BBM")
+
+    def plan(self, network, current, original=None, topology=None):
+        return tuple(current)
+
+
+class _Local(ReconfigurationPolicy):
+    _kind = "change"
+
+    def plan(self, network, current, original=None, topology=None):
+        topology = topology or build_topology(network)
+        original_map = {a.target_id: a for a in (original or current)}
+        current_map = {a.target_id: a for a in current}
+        capacities = {r.resource_id: r.capacity for r in network.resources}
+        demands = {t.target_id: t.demand for t in network.targets}
+        used: dict[str, int] = {}
+        for tid, assignment in current_map.items():
+            for rid in assignment.resources:
+                used[rid] = used.get(rid, 0) + demands[tid]
+        changed = sum(a.changed_slots(original_map.get(a.target_id)) for a in current)
+        for target in network.targets:
+            if target.target_id in current_map:
                 continue
-            if checks >= self.max_candidate_checks:
-                break
-            if relocations_used < self.max_relocations:
-                for proposal in candidates(task.task_id):
-                    overloaded = {rid for rid in proposal.resource_ids
-                                  if used[rid] + task.demand > available[rid].capacity}
-                    blockers = sorted(tid for tid in healthy if tid in result
-                                      and overloaded.intersection(result[tid].resource_ids))
-                    for healthy_id in blockers:
-                        if checks >= self.max_candidate_checks:
-                            break
-                        checks += 1
-                        blocker = result[healthy_id]
-                        blocker_demand = tasks[healthy_id].demand
-                        partial_used = used.copy()
-                        _adjust(partial_used, blocker.resource_ids, -blocker_demand)
-                        if not _fits(partial_used, proposal.resource_ids,
-                                     task.demand, available):
-                            continue
-                        _adjust(partial_used, proposal.resource_ids, task.demand)
-                        for replacement in candidates(healthy_id):
-                            if checks >= self.max_candidate_checks:
-                                break
-                            checks += 1
-                            if _fits(partial_used, replacement.resource_ids,
-                                     blocker_demand, available):
-                                complete = dict(result)
-                                complete[task.task_id] = proposal
-                                complete[healthy_id] = replacement
-                                validation = validate_configuration(network, complete.values())
-                                if not (validation.consistent
-                                        and validation.task_valid[task.task_id]
-                                        and all(validation.task_valid[tid] for tid in healthy)):
-                                    continue
-                                result = complete
-                                used = partial_used
-                                _adjust(used, replacement.resource_ids, blocker_demand)
-                                repaired += 1
-                                relocations_used += 1
-                                found = True
-                                break
-                        if found or checks >= self.max_candidate_checks:
-                            break
-                    if found or checks >= self.max_candidate_checks:
-                        break
-            if checks >= self.max_candidate_checks and not found:
-                break
-        planned = tuple(result[tid] for tid in sorted(result))
-        final = validate_configuration(network, planned)
-        return (planned if repaired > 0 and planned != tuple(sorted(current, key=lambda a: a.task_id))
-                and final.consistent and all(final.task_valid[tid] for tid in healthy) else None)
-
-
-class SpatialNearestReconfiguration:
-    """保持健康配置，在检查预算内按参数化切换时延选低代价修复。"""
-
-    def __init__(self, per_changed_slot: float = .05,
-                 per_distance_unit: float = .025,
-                 max_candidate_checks: int = 2_000) -> None:
-        for label, value in (("per_changed_slot", per_changed_slot),
-                             ("per_distance_unit", per_distance_unit)):
-            if isinstance(value, bool) or not isinstance(value, Real) or not isfinite(value) or value < 0:
-                raise ValueError(f"{label} must be a finite nonnegative real number")
-        if type(max_candidate_checks) is not int or max_candidate_checks < 1:
-            raise ValueError("max_candidate_checks must be a positive integer")
-        self.per_changed_slot = float(per_changed_slot)
-        self.per_distance_unit = float(per_distance_unit)
-        self.max_candidate_checks = max_candidate_checks
-
-    def plan(self, network: Network,
-             current: tuple[Assignment, ...]) -> tuple[Assignment, ...] | None:
-        tasks = {task.task_id: task for task in network.tasks}
-        ids = [assignment.task_id for assignment in current]
-        if len(ids) != len(set(ids)) or set(ids) - set(tasks):
-            return None
-        before = validate_configuration(network, current)
-        if before.valid:
-            return None
-        original = {assignment.task_id: assignment for assignment in current}
-        healthy = {task_id for task_id, valid in before.task_valid.items() if valid}
-        result = {task_id: original[task_id] for task_id in healthy}
-        affected = sorted((task for task in network.tasks if task.task_id not in healthy),
-                          key=lambda task: (-task.weight, task.task_id))
-        topology = build_available_topology(network)
-        available = topology.resources
-        all_resources = {resource.resource_id: resource for resource in network.resources}
-        nodes = {node.node_id: node for node in network.nodes}
-        used = _usage(result, tasks)
-        checks = 0
-        repaired = 0
-
-        for index, task in enumerate(affected):
-            if checks >= self.max_candidate_checks:
-                break
-            remaining_tasks = len(affected) - index
-            task_budget_cap = checks + max(
-                1, (self.max_candidate_checks - checks) // remaining_tasks)
-            old = original.get(task.task_id)
-            old_ids = old.resource_ids if old is not None else (None, None, None)
-
-            def shift(slot: int, rid: str) -> float:
-                old_id = old_ids[slot]
-                if old_id == rid or old_id not in all_resources:
-                    return 0.0
-                left = nodes[all_resources[old_id].node_id]
-                right = nodes[all_resources[rid].node_id]
-                return node_distance(left, right)
-
-            def order(slot: int, choices) -> list[str]:
-                return sorted((rid for rid in choices
-                               if available[rid].capacity >= task.demand
-                               and (slot == 1 or topology.covers(rid, task))),
-                              key=lambda rid: (rid != old_ids[slot],
-                                               shift(slot, rid), rid))
-
-            def score(chosen: tuple[str, str, str]):
-                changed = [(slot, rid) for slot, rid in enumerate(chosen)
-                           if rid != old_ids[slot]]
-                shifts = [shift(slot, rid) for slot, rid in changed
-                          if old_ids[slot] in all_resources
-                          and nodes[all_resources[old_ids[slot]].node_id].position is not None
-                          and nodes[all_resources[rid].node_id].position is not None]
-                mean_shift = fmean(shifts) if shifts else 0.0
-                cost = (self.per_changed_slot * len(changed)
-                        + self.per_distance_unit * mean_shift)
-                return cost, len(changed), mean_shift, chosen
-
-            best: tuple[str, str, str] | None = None
-            best_score = None
-            a_cache: dict[str, list[str]] = {}
-            for s in order(0, topology.by_type["S"]):
-                if checks >= task_budget_cap:
-                    break
-                if used[s] + task.demand > available[s].capacity:
+            for chain in _candidates(network, topology, target.target_id,
+                                     original_map.get(target.target_id), self._kind,
+                                     used=used):
+                cost = chain.changed_slots(original_map.get(target.target_id))
+                if self.max_rebinds is not None and changed + cost > self.max_rebinds:
                     continue
-                for d in order(1, topology.reachable_d[available[s].node_id]):
-                    if checks >= task_budget_cap:
-                        break
-                    if used[d] + (task.demand if d != s else 2 * task.demand) > available[d].capacity:
+                if all(used.get(rid, 0) + target.demand <= capacities[rid]
+                       for rid in chain.resources):
+                    current_map[target.target_id] = chain
+                    for rid in chain.resources:
+                        used[rid] = used.get(rid, 0) + target.demand
+                    changed += cost
+                    break
+        return tuple(current_map.values())
+
+
+class LocalNearestPolicy(_Local):
+    _kind = "nearest"
+
+    def __init__(self) -> None:
+        super().__init__("LocalNearestPolicy", "BBM")
+
+
+class LocalMinChangePolicy(_Local):
+    def __init__(self, max_rebinds: int | None = None) -> None:
+        if max_rebinds is not None and max_rebinds < 0:
+            raise ValueError("max_rebinds must be nonnegative")
+        super().__init__("LocalMinChangePolicy", "BBM", max_rebinds)
+
+
+class _Coordinated(ReconfigurationPolicy):
+    def plan(self, network, current, original=None, topology=None):
+        topology = topology or build_topology(network)
+        original_map = {a.target_id: a for a in (original or current)}
+        current_map = {a.target_id: a for a in current}
+        local = LocalMinChangePolicy(self.max_rebinds)
+        current_map = {a.target_id: a for a in local.plan(
+            network, current, original, topology)}
+        cap = {r.resource_id: r.capacity for r in network.resources}
+        demands = {t.target_id: t.demand for t in network.targets}
+
+        def usage(assignments: dict[str, ChainAssignment]) -> dict[str, int]:
+            result: dict[str, int] = {}
+            for tid, chain in assignments.items():
+                for rid in chain.resources:
+                    result[rid] = result.get(rid, 0) + demands[tid]
+            return result
+
+        def cost(assignments: dict[str, ChainAssignment]) -> int:
+            return sum(chain.changed_slots(original_map.get(tid))
+                       for tid, chain in assignments.items())
+
+        def augment(tid: str, assignments: dict[str, ChainAssignment],
+                    depth: int, visited: frozenset[str],
+                    forbidden: ChainAssignment | None = None
+                    ) -> dict[str, ChainAssignment] | None:
+            old = original_map.get(tid)
+            for candidate in _candidates(network, topology, tid, old, "change", 3000):
+                if candidate == forbidden:
+                    continue
+                test = dict(assignments)
+                test[tid] = candidate
+                if self.max_rebinds is not None and cost(test) > self.max_rebinds:
+                    continue
+                if _fits(network, assignments, tid, candidate):
+                    return test
+                if depth == 0:
+                    continue
+                counts = usage(test)
+                blocked = {rid for rid in candidate.resources if counts.get(rid, 0) > cap[rid]}
+                blockers = sorted((other for other, chain in assignments.items()
+                                   if other not in visited and other != tid
+                                   and any(rid in blocked for rid in chain.resources)),
+                                  key=lambda other: other)
+                for other in blockers[:8]:
+                    without = dict(assignments)
+                    without.pop(other)
+                    relocated = augment(other, without, depth - 1,
+                                        visited | {tid, other}, assignments[other])
+                    if relocated is None:
                         continue
-                    if d not in a_cache:
-                        a_cache[d] = order(2, topology.reachable_a[available[d].node_id])
-                    for a in a_cache[d]:
-                        if checks >= task_budget_cap:
-                            break
-                        checks += 1
-                        chosen = (s, d, a)
-                        if not _fits(used, chosen, task.demand, available):
-                            continue
-                        value = score(chosen)
-                        if best_score is None or value < best_score:
-                            best, best_score = chosen, value
-            if best is not None:
-                result[task.task_id] = Assignment(task.task_id, *best)
-                _adjust(used, best, task.demand)
-                repaired += 1
-        planned = tuple(result[task_id] for task_id in sorted(result))
-        final = validate_configuration(network, planned)
-        return (planned if repaired > 0
-                and planned != tuple(sorted(current, key=lambda assignment: assignment.task_id))
-                and final.consistent and all(final.task_valid[task_id] for task_id in healthy)
-                else None)
+                    relocated[tid] = candidate
+                    if (self.max_rebinds is None or cost(relocated) <= self.max_rebinds
+                            ) and validate_assignments(network, tuple(relocated.values())).is_legal:
+                        return relocated
+            return None
+
+        for target in network.targets:
+            if target.target_id in current_map:
+                continue
+            found = augment(target.target_id, current_map, 2, frozenset())
+            if found is not None:
+                current_map = found
+        if not validate_assignments(network, tuple(current_map.values())).is_legal:
+            raise AssertionError("coordinated policy produced illegal assignments")
+        return tuple(current_map.values())
+
+
+class CoordinatedBBMPolicy(_Coordinated):
+    def __init__(self, max_rebinds: int | None = None) -> None:
+        super().__init__("CoordinatedBBMPolicy", "BBM", max_rebinds)
+
+
+class CoordinatedMBBPolicy(_Coordinated):
+    def __init__(self, max_rebinds: int | None = None) -> None:
+        super().__init__("CoordinatedMBBPolicy", "MBB", max_rebinds)

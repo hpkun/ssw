@@ -1,163 +1,168 @@
-"""不可变的网络、任务与配置数据模型。"""
+"""S-D-I-T 杀伤网的不可变实体与外部扰动。"""
+
+from __future__ import annotations
 
 from dataclasses import dataclass, replace
-from math import hypot, isfinite
-from numbers import Real
+from math import isfinite
 from typing import Literal
 
-FunctionType = Literal["S", "D", "A"]
-REQUIRED_FUNCTIONS = ("S", "D", "A")
+ResourceType = Literal["S", "D", "I"]
 
 
-def _nonempty(value: str, name: str) -> None:
-    if not isinstance(value, str) or not value.strip():
-        raise ValueError(f"{name} must be a nonempty string")
+def _id(value: str) -> None:
+    if not isinstance(value, str) or not value:
+        raise ValueError("identifier must be a nonempty string")
+
+
+def _number(value: float, *, positive: bool = False) -> None:
+    if (isinstance(value, bool) or not isinstance(value, (int, float))
+            or not isfinite(value) or value < 0 or positive and value == 0):
+        raise ValueError("number must be finite and nonnegative")
+
+
+def _position(value: tuple[float, float] | None) -> None:
+    if value is not None and (
+            not isinstance(value, tuple) or len(value) != 2
+            or any(isinstance(v, bool) or not isinstance(v, (int, float))
+                   or not isfinite(v) for v in value)):
+        raise ValueError("position must contain two finite coordinates")
 
 
 @dataclass(frozen=True)
-class Node:
+class PlatformNode:
     node_id: str
-    alive: bool = True
     position: tuple[float, float] | None = None
+    role: str = "GENERIC"
+    group_id: int = 0
+    comm_radius_km: float | None = None
+    alive: bool = True
 
     def __post_init__(self) -> None:
-        _nonempty(self.node_id, "node_id")
-        if self.position is not None:
-            if (not isinstance(self.position, (tuple, list)) or len(self.position) != 2
-                    or any(isinstance(value, bool) or not isinstance(value, Real)
-                           or not isfinite(value) for value in self.position)):
-                raise ValueError("position must contain two finite real coordinates")
-            object.__setattr__(self, "position", tuple(float(value) for value in self.position))
-
-
-def node_distance(left: Node, right: Node) -> float:
-    """两节点均有坐标时返回欧氏距离；无坐标时沿用零空间代价。"""
-    if left.position is None or right.position is None:
-        return 0.0
-    return hypot(left.position[0] - right.position[0],
-                 left.position[1] - right.position[1])
+        _id(self.node_id)
+        _id(self.role)
+        _position(self.position)
+        if type(self.group_id) is not int or self.group_id < 0:
+            raise ValueError("invalid group_id")
+        if self.comm_radius_km is not None:
+            _number(self.comm_radius_km)
+        if type(self.alive) is not bool:
+            raise ValueError("alive must be bool")
 
 
 @dataclass(frozen=True)
-class Resource:
+class FunctionalResource:
     resource_id: str
-    node_id: str
-    function_type: FunctionType
+    host_id: str
+    resource_type: ResourceType
     capacity: int = 1
+    effective_range_km: float | None = None
     available: bool = True
-    effective_range: float | None = None
 
     def __post_init__(self) -> None:
-        _nonempty(self.resource_id, "resource_id")
-        _nonempty(self.node_id, "node_id")
-        if self.function_type not in REQUIRED_FUNCTIONS:
-            raise ValueError("function_type must be S, D or A")
+        _id(self.resource_id)
+        _id(self.host_id)
+        if self.resource_type not in ("S", "D", "I"):
+            raise ValueError("resource_type must be S, D or I")
         if type(self.capacity) is not int or self.capacity < 1:
             raise ValueError("capacity must be a positive integer")
-        if self.effective_range is not None:
-            value = self.effective_range
-            if isinstance(value, bool) or not isinstance(value, Real) or not isfinite(value) or value <= 0:
-                raise ValueError("effective_range must be a positive finite real number")
-            object.__setattr__(self, "effective_range", float(value))
+        if self.effective_range_km is not None:
+            _number(self.effective_range_km)
+        if type(self.available) is not bool:
+            raise ValueError("available must be bool")
 
 
 @dataclass(frozen=True)
-class Link:
+class DirectedLink:
     source: str
     target: str
     enabled: bool = True
 
     def __post_init__(self) -> None:
-        _nonempty(self.source, "source")
-        _nonempty(self.target, "target")
+        _id(self.source)
+        _id(self.target)
+        if self.source == self.target or type(self.enabled) is not bool:
+            raise ValueError("invalid directed link")
 
 
 @dataclass(frozen=True)
-class Task:
-    task_id: str
-    required_functions: tuple[str, str, str] = REQUIRED_FUNCTIONS
-    demand: int = 1
+class Target:
+    target_id: str
+    position: tuple[float, float] | None = None
     weight: float = 1.0
-    target_position: tuple[float, float] | None = None
-    mission_type: str | None = None
+    demand: int = 1
+    mission_type: str = "STANDARD"
 
     def __post_init__(self) -> None:
-        _nonempty(self.task_id, "task_id")
-        object.__setattr__(self, "required_functions", tuple(self.required_functions))
-        if tuple(self.required_functions) != REQUIRED_FUNCTIONS:
-            raise ValueError("phase one requires S->D->A")
+        _id(self.target_id)
+        _id(self.mission_type)
+        _position(self.position)
+        _number(self.weight, positive=True)
         if type(self.demand) is not int or self.demand < 1:
             raise ValueError("demand must be a positive integer")
-        if isinstance(self.weight, bool) or not isfinite(self.weight) or self.weight <= 0:
-            raise ValueError("weight must be finite and positive")
-        if self.target_position is not None:
-            position = self.target_position
-            if (not isinstance(position, (tuple, list)) or len(position) != 2
-                    or any(isinstance(value, bool) or not isinstance(value, Real)
-                           or not isfinite(value) for value in position)):
-                raise ValueError("target_position must contain two finite real coordinates")
-            object.__setattr__(self, "target_position", tuple(float(value) for value in position))
-        if self.mission_type is not None:
-            _nonempty(self.mission_type, "mission_type")
-
-
-def coverage_violation_reason(node: Node, resource: Resource, task: Task) -> str | None:
-    """空间任务 S/A 槽位的唯一闭边界覆盖判据。"""
-    if task.target_position is None or resource.function_type == "D":
-        return None
-    if node.position is None:
-        return "missing host node coordinates"
-    if resource.effective_range is None:
-        return "missing resource effective_range"
-    if hypot(node.position[0] - task.target_position[0],
-             node.position[1] - task.target_position[1]) > resource.effective_range:
-        return "target outside resource effective_range"
-    return None
-
-
-def resource_covers_task(node: Node, resource: Resource, task: Task) -> bool:
-    return coverage_violation_reason(node, resource, task) is None
 
 
 @dataclass(frozen=True)
-class Assignment:
-    task_id: str
-    s: str
-    d: str
-    a: str
+class SlotChange:
+    slot: ResourceType
+    old_resource_id: str | None
+    new_resource_id: str
+    old_host_id: str | None
+    new_host_id: str
+    intra_host: bool
+
+
+@dataclass(frozen=True)
+class ChainAssignment:
+    target_id: str
+    s_id: str
+    d_id: str
+    i_id: str
 
     def __post_init__(self) -> None:
-        for name in ("task_id", "s", "d", "a"):
-            _nonempty(getattr(self, name), name)
+        for value in (self.target_id, self.s_id, self.d_id, self.i_id):
+            _id(value)
 
     @property
-    def resource_ids(self) -> tuple[str, str, str]:
-        return self.s, self.d, self.a
+    def resources(self) -> tuple[str, str, str]:
+        return self.s_id, self.d_id, self.i_id
+
+    def host_set(self, network: KillWebNetwork) -> frozenset[str]:
+        resources = {r.resource_id: r for r in network.resources}
+        return frozenset(resources[rid].host_id for rid in self.resources)
+
+    def changed_slots(self, old: ChainAssignment | None) -> int:
+        return 3 if old is None else sum(a != b for a, b in zip(self.resources, old.resources))
+
+    def change_details(self, old: ChainAssignment | None,
+                       network: KillWebNetwork) -> tuple[SlotChange, ...]:
+        resources = {r.resource_id: r for r in network.resources}
+        old_ids = old.resources if old is not None else (None, None, None)
+        changes = []
+        for slot, before, after in zip(("S", "D", "I"), old_ids, self.resources):
+            if before == after:
+                continue
+            old_host = resources[before].host_id if before is not None else None
+            new_host = resources[after].host_id
+            changes.append(SlotChange(slot, before, after, old_host, new_host,
+                                      old_host == new_host if old_host is not None else False))
+        return tuple(changes)
+
+    def change_counts(self, old: ChainAssignment | None,
+                      network: KillWebNetwork) -> tuple[int, int, int]:
+        changes = self.change_details(old, network)
+        intra = sum(change.intra_host for change in changes)
+        return len(changes), intra, len(changes) - intra
 
 
 @dataclass(frozen=True)
 class Disturbance:
-    failed_resources: tuple[str, ...] = ()
     failed_nodes: tuple[str, ...] = ()
+    failed_resources: tuple[str, ...] = ()
     failed_links: tuple[tuple[str, str], ...] = ()
 
     def __post_init__(self) -> None:
-        for field_name in ("failed_resources", "failed_nodes"):
-            if isinstance(getattr(self, field_name), str):
-                raise ValueError(f"{field_name} must be a collection of identifiers")
-            values = tuple(getattr(self, field_name))
-            for value in values:
-                _nonempty(value, field_name)
-            object.__setattr__(self, field_name, tuple(sorted(set(values))))
-        if isinstance(self.failed_links, str):
-            raise ValueError("failed_links must be a collection of directed pairs")
-        links = tuple(self.failed_links)
-        for link in links:
-            if not isinstance(link, (tuple, list)) or len(link) != 2:
-                raise ValueError("failed_links entries must be source-target pairs")
-            _nonempty(link[0], "link source")
-            _nonempty(link[1], "link target")
-        object.__setattr__(self, "failed_links", tuple(sorted(set(tuple(link) for link in links))))
+        for name in ("failed_nodes", "failed_resources", "failed_links"):
+            object.__setattr__(self, name, tuple(sorted(set(getattr(self, name)))))
 
 
 @dataclass(frozen=True)
@@ -166,62 +171,44 @@ class DisturbanceWave:
     disturbance: Disturbance
 
     def __post_init__(self) -> None:
-        if isinstance(self.time, bool) or not isinstance(self.time, (int, float)) or not isfinite(self.time) or self.time < 0:
-            raise ValueError("wave time must be finite and nonnegative")
-        if not isinstance(self.disturbance, Disturbance):
-            raise TypeError("wave disturbance must be a Disturbance")
-        if not (self.disturbance.failed_resources or self.disturbance.failed_nodes
-                or self.disturbance.failed_links):
-            raise ValueError("wave disturbance must not be empty")
+        _number(self.time)
 
 
 @dataclass(frozen=True)
-class Network:
-    nodes: tuple[Node, ...]
-    resources: tuple[Resource, ...]
-    links: tuple[Link, ...]
-    tasks: tuple[Task, ...]
+class KillWebNetwork:
+    nodes: tuple[PlatformNode, ...]
+    resources: tuple[FunctionalResource, ...]
+    links: tuple[DirectedLink, ...]
+    targets: tuple[Target, ...]
 
     def __post_init__(self) -> None:
-        # 转为元组，避免调用方传入可变列表后修改网络。
-        for name in ("nodes", "resources", "links", "tasks"):
+        for name in ("nodes", "resources", "links", "targets"):
             object.__setattr__(self, name, tuple(getattr(self, name)))
-        for values, key, label in (
-            (self.nodes, lambda x: x.node_id, "node"),
-            (self.resources, lambda x: x.resource_id, "resource"),
-            (self.tasks, lambda x: x.task_id, "task"),
-            (self.links, lambda x: (x.source, x.target), "link"),
-        ):
-            ids = [key(x) for x in values]
+        for values, key in ((self.nodes, lambda x: x.node_id),
+                            (self.resources, lambda x: x.resource_id),
+                            (self.links, lambda x: (x.source, x.target)),
+                            (self.targets, lambda x: x.target_id)):
+            ids = [key(value) for value in values]
             if len(ids) != len(set(ids)):
-                raise ValueError(f"duplicate {label} identifier")
-        node_ids = {n.node_id for n in self.nodes}
-        if any(r.node_id not in node_ids for r in self.resources):
-            raise ValueError("resource refers to unknown node")
-        if any(l.source not in node_ids or l.target not in node_ids for l in self.links):
-            raise ValueError("link refers to unknown node")
+                raise ValueError("duplicate network identity")
+        hosts = {node.node_id for node in self.nodes}
+        if any(r.host_id not in hosts for r in self.resources):
+            raise ValueError("unknown resource host")
+        if any(link.source not in hosts or link.target not in hosts for link in self.links):
+            raise ValueError("unknown link endpoint")
 
-    def with_failed_resource(self, resource_id: str) -> "Network":
-        if resource_id not in {r.resource_id for r in self.resources}:
-            raise ValueError(f"unknown resource: {resource_id}")
-        return self.apply_disturbance(Disturbance(failed_resources=(resource_id,)))
-
-    def apply_disturbance(self, disturbance: Disturbance) -> "Network":
-        """验证所有引用后，返回施加三类故障的新网络。"""
-        if not isinstance(disturbance, Disturbance):
-            raise TypeError("disturbance must be a Disturbance")
-        if set(disturbance.failed_resources) - {r.resource_id for r in self.resources}:
-            raise ValueError("unknown resource in disturbance")
-        if set(disturbance.failed_nodes) - {n.node_id for n in self.nodes}:
-            raise ValueError("unknown node in disturbance")
-        if set(disturbance.failed_links) - {(l.source, l.target) for l in self.links}:
-            raise ValueError("unknown directed link in disturbance")
-        return Network(
+    def apply_disturbance(self, disturbance: Disturbance) -> KillWebNetwork:
+        if (set(disturbance.failed_nodes) - {n.node_id for n in self.nodes}
+                or set(disturbance.failed_resources) - {r.resource_id for r in self.resources}
+                or set(disturbance.failed_links) - {(l.source, l.target) for l in self.links}):
+            raise ValueError("disturbance references unknown entity")
+        return KillWebNetwork(
             tuple(replace(n, alive=False) if n.node_id in disturbance.failed_nodes else n
                   for n in self.nodes),
-            tuple(replace(r, available=False) if r.resource_id in disturbance.failed_resources else r
-                  for r in self.resources),
-            tuple(replace(l, enabled=False) if (l.source, l.target) in disturbance.failed_links else l
-                  for l in self.links),
-            self.tasks,
+            tuple(replace(r, available=False) if r.resource_id in disturbance.failed_resources
+                  else r for r in self.resources),
+            tuple(replace(link, enabled=False)
+                  if (link.source, link.target) in disturbance.failed_links else link
+                  for link in self.links),
+            self.targets,
         )

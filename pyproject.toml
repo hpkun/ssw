@@ -5,8 +5,9 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "ssw"
 version = "0.1.0"
-description = "分布式功能网络动态重构评估第一阶段原型"
+description = "空中作战 S-D-I-T 分布式杀伤网动态重构阶段 1 原型"
 requires-python = ">=3.10"
+dependencies = ["numpy>=1.24"]
 
 [tool.setuptools.packages.find]
 where = ["src"]

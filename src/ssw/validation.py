@@ -1,73 +1,74 @@
-"""所有模块共同使用的配置合法性判据。"""
+"""唯一的工作链闭合与联合资源容量合法性检查。"""
+
+from __future__ import annotations
 
 from collections import Counter, defaultdict
 from dataclasses import dataclass
-from typing import Iterable
+from types import MappingProxyType
+from typing import Iterable, Mapping
 
-from .models import Assignment, Network, coverage_violation_reason
+from .models import ChainAssignment, KillWebNetwork
+from .topology import SDITTopology, build_topology
 
 
 @dataclass(frozen=True)
 class ValidationResult:
-    valid: bool
-    task_valid: dict[str, bool]
-    errors: tuple[str, ...]
-    consistent: bool = False
+    is_legal: bool
+    target_satisfied: Mapping[str, int]
+    resource_usage: Mapping[str, int]
+    all_targets_satisfied: bool
+    violations: tuple[str, ...]
 
 
-def validate_configuration(
-    network: Network, assignments: Iterable[Assignment]
+def validate_assignments(
+    network: KillWebNetwork,
+    assignments: Iterable[ChainAssignment],
+    topology: SDITTopology | None = None,
 ) -> ValidationResult:
-    """检查指定配置；缺失任务无效，容量按全部已配置任务累计。"""
-    assignments = tuple(assignments)
-    nodes = {n.node_id: n for n in network.nodes}
+    """部分目标未分配允许；已分配链和全局并发容量必须全部合法。"""
+    topo = topology if topology is not None else build_topology(network)
+    if topo.network is not network and topo.network != network:
+        raise ValueError("topology belongs to a different network snapshot")
     resources = {r.resource_id: r for r in network.resources}
-    tasks = {t.task_id: t for t in network.tasks}
-    enabled_links = {(l.source, l.target) for l in network.links if l.enabled}
-    task_valid = {task_id: False for task_id in tasks}
-    errors: list[str] = []
-    counts = Counter(a.task_id for a in assignments)
+    targets = {t.target_id: t for t in network.targets}
+    selected = tuple(assignments)
+    counts = Counter(a.target_id for a in selected)
     usage: Counter[str] = Counter()
     users: dict[str, set[str]] = defaultdict(set)
-
-    for task_id in tasks:
-        if counts[task_id] > 1:
-            errors.append(f"task {task_id}: duplicate assignment")
-    for assignment in assignments:
-        task = tasks.get(assignment.task_id)
-        if task is None:
-            errors.append(f"unknown task: {assignment.task_id}")
+    satisfied = {tid: 0 for tid in targets}
+    violations: list[str] = []
+    for assignment in selected:
+        tid = assignment.target_id
+        target = targets.get(tid)
+        if target is None:
+            violations.append(f"unknown target: {tid}")
             continue
-        okay = counts[task.task_id] == 1
-        selected = []
-        for resource_id, expected_type in zip(assignment.resource_ids, task.required_functions):
-            resource = resources.get(resource_id)
-            if resource is None or resource.function_type != expected_type:
-                errors.append(f"task {task.task_id}: wrong or missing {expected_type} resource")
+        if counts[tid] != 1:
+            violations.append(f"duplicate target assignment: {tid}")
+            continue
+        okay = True
+        for slot, rid in zip(("S", "D", "I"), assignment.resources):
+            resource = resources.get(rid)
+            if resource is None or resource.resource_type != slot:
+                violations.append(f"{tid}: invalid {slot} resource {rid}")
                 okay = False
-            elif not resource.available or not nodes[resource.node_id].alive:
-                errors.append(f"task {task.task_id}: unavailable resource {resource_id}")
-                okay = False
-            elif (reason := coverage_violation_reason(nodes[resource.node_id], resource, task)) is not None:
-                errors.append(f"task {task.task_id}: resource {resource_id}: {reason}")
-                okay = False
-            selected.append(resource)
-            if resource is not None:
-                usage[resource_id] += task.demand
-                users[resource_id].add(task.task_id)
-        if all(r is not None for r in selected):
-            for left, right in ((selected[0], selected[1]), (selected[1], selected[2])):
-                if left.node_id != right.node_id and (left.node_id, right.node_id) not in enabled_links:
-                    errors.append(f"task {task.task_id}: missing directed link {left.node_id}->{right.node_id}")
-                    okay = False
-        task_valid[task.task_id] = okay
-
-    for resource_id, amount in usage.items():
-        resource = resources[resource_id]
-        if amount > resource.capacity:
-            errors.append(f"resource {resource_id}: capacity {amount}>{resource.capacity}")
-            for task_id in users[resource_id]:
-                task_valid[task_id] = False
-    consistent = not errors
-    return ValidationResult(consistent and all(task_valid.values()), task_valid,
-                            tuple(errors), consistent)
+            else:
+                usage[rid] += target.demand
+                users[rid].add(tid)
+        if okay and not topo.closed(tid, *assignment.resources):
+            violations.append(f"{tid}: T→S→D→I→T chain is not closed")
+            okay = False
+        satisfied[tid] = int(okay)
+    for rid, amount in usage.items():
+        if amount > resources[rid].capacity:
+            violations.append(f"capacity exceeded at {rid}: {amount}>{resources[rid].capacity}")
+            for tid in users[rid]:
+                satisfied[tid] = 0
+    legal = not violations
+    return ValidationResult(
+        legal,
+        MappingProxyType(satisfied),
+        MappingProxyType(dict(usage)),
+        legal and all(satisfied.values()),
+        tuple(violations),
+    )
