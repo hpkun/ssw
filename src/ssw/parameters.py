@@ -67,7 +67,6 @@ class ModelParameters:
     link_duration: float = 1.0
     relations: tuple[RelationParameters, ...] = field(default_factory=_relation_defaults)
     max_attempts: int = 20
-    initial_candidate_limit: int = 400
     initial_search_budget: int = 100_000
 
     def __post_init__(self) -> None:
@@ -92,8 +91,6 @@ class ModelParameters:
         if {r.relation for r in self.relations} != set(RELATION_TYPES) or len(self.relations) != 7:
             raise ValueError("all seven relation parameters required once")
         if (type(self.max_attempts) is not int or self.max_attempts < 1
-                or type(self.initial_candidate_limit) is not int
-                or self.initial_candidate_limit < 1
                 or type(self.initial_search_budget) is not int
                 or self.initial_search_budget < 1):
             raise ValueError("search limits must be positive integers")

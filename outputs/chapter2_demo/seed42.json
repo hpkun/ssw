@@ -102,7 +102,6 @@
       }
     ],
     "max_attempts": 20,
-    "initial_candidate_limit": 400,
     "initial_search_budget": 100000
   },
   "network": {

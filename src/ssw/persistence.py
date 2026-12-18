@@ -53,6 +53,7 @@ def _state(data: dict) -> NetworkState:
 
 def _parameters(data: dict) -> ModelParameters:
     data = dict(data)
+    data.pop("initial_candidate_limit", None)  # 兼容旧版未触发截断的记录
     for key in ("counts", "plane_size", "capability_levels", "resource_capacity",
                 "activation_costs", "bind_costs"):
         data[key] = tuple(data[key])

@@ -69,3 +69,13 @@ def test_json_rejects_seed_mismatch(tmp_path):
     path.write_text(json.dumps(payload), encoding="utf-8")
     with pytest.raises(ValueError, match="seed"):
         load_record(path)
+
+
+def test_old_record_with_unused_candidate_limit_remains_readable(tmp_path):
+    bundle = generate_network(42)
+    trace = simulate(bundle.network, bundle.initial_state, params=bundle.parameters)
+    path = save_record(tmp_path / "run.json", bundle, trace, bundle.parameters)
+    payload = json.loads(path.read_text(encoding="utf-8"))
+    payload["parameters"]["initial_candidate_limit"] = 400
+    path.write_text(json.dumps(payload), encoding="utf-8")
+    assert load_record(path) == (bundle, trace, bundle.parameters)

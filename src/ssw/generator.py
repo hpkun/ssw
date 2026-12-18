@@ -43,17 +43,12 @@ def _initial_assignment(network: NetworkDefinition, params: ModelParameters
     resources = {n.node_id: n for n in network.nodes if isinstance(n, ResourceNode)}
     target_ids = tuple(n.node_id for n in network.nodes if n.node_type == "T")
     candidates: dict[str, tuple[CombatLoop, ...]] = {}
-    truncated_targets: list[str] = []
     for tid in target_ids:
-        found = []
-        for loop in iter_loops(network, tid, ("CL1",), edge_ids=network.initial_edge_ids):
-            if len(found) == params.initial_candidate_limit:
-                truncated_targets.append(tid)
-                break
-            found.append(loop)
+        found = tuple(iter_loops(network, tid, ("CL1",),
+                                 edge_ids=network.initial_edge_ids))
         if not found:
             return None, f"target {tid} has no CL1 loop in E0"
-        candidates[tid] = tuple(found)
+        candidates[tid] = found
     order = sorted(target_ids, key=lambda tid: (len(candidates[tid]), tid))
     usage = {rid: 0 for rid in resources}
     chosen: dict[str, CombatLoop] = {}
@@ -85,9 +80,6 @@ def _initial_assignment(network: NetworkDefinition, params: ModelParameters
     if not assign(0):
         if budget_exhausted:
             return None, f"CL1 assignment search budget {params.initial_search_budget} exhausted"
-        if truncated_targets:
-            return None, ("no capacity-feasible CL1 assignment among limited candidates; "
-                          f"truncated targets: {','.join(truncated_targets)}")
         return None, "no capacity-feasible CL1 assignment in E0"
     return tuple((tid, chosen[tid]) for tid in target_ids), "complete"
 
@@ -118,6 +110,6 @@ def generate_network(seed: int = 42, params: ModelParameters | None = None
             return GeneratedNetwork(network, state, seed, attempt, params)
     raise RuntimeError(
         f"No complete initial CL1 configuration after {params.max_attempts} attempts "
-        f"(seed={seed}, per-target candidate limit={params.initial_candidate_limit}, "
-        f"search budget={params.initial_search_budget}); last failure: {last_reason}; "
+        f"(seed={seed}, search budget={params.initial_search_budget}); "
+        f"last failure: {last_reason}; "
         "no unselected edges were inserted")

@@ -8,6 +8,7 @@ from random import Random
 from typing import Literal
 
 from .models import NetworkDefinition, NetworkState
+from .topology import edge_status
 
 
 @dataclass(frozen=True)
@@ -59,10 +60,17 @@ def apply_fault(network: NetworkDefinition, state: NetworkState,
         nodes = {node.node_id: node for node in network.nodes if node.node_type != "T"}
         if event.object_id not in nodes:
             raise ValueError("fault must identify a resource node")
+        if event.object_id not in state.available_nodes:
+            raise ValueError("resource is already unavailable")
         return replace(state, time=event.time,
                        available_nodes=state.available_nodes - {event.object_id})
     edges = {edge.edge_id: edge for edge in network.allowed_edges}
     if event.object_id not in edges:
         raise ValueError("link failure must identify a candidate edge")
+    configured, _, _ = edge_status(network, state, event.object_id)
+    if not configured:
+        raise ValueError("link failure requires a currently configured relation")
+    if event.object_id not in state.available_edges:
+        raise ValueError("connection is already unavailable")
     return replace(state, time=event.time,
                    available_edges=state.available_edges - {event.object_id})

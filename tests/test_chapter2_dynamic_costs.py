@@ -62,9 +62,10 @@ def test_fault_retains_assignment_and_separates_configuration_from_health():
         network, link_damaged).target_issues["T"]
 
 
-def test_functional_association_edge_can_fail_without_becoming_a_billable_link():
+@pytest.mark.parametrize("edge_index", (0, -1))
+def test_functional_association_edge_can_fail_without_becoming_a_billable_link(edge_index):
     network, old, state = _template_network("CL1")
-    functional_edge = old.edge_ids[0]
+    functional_edge = old.edge_ids[edge_index]
     trace = simulate(network, state, (link_failure(functional_edge, time=1),),
                      params=ModelParameters())
     assert trace.final_state.assigned_loop("T") == old
@@ -74,6 +75,25 @@ def test_functional_association_edge_can_fail_without_becoming_a_billable_link()
     with pytest.raises(ValueError, match="information edge"):
         simulate(network, state, (), (OperationRequest("LINK_ENABLE", functional_edge),),
                  ModelParameters())
+
+
+def test_unconfigured_candidate_information_and_functional_edges_cannot_fail():
+    network, state, _, new, spare_info, _ = _repair_case()
+    for edge_id in (spare_info.edge_id, new.edge_ids[0]):
+        with pytest.raises(ValueError, match="currently configured relation"):
+            apply_fault(network, state, link_failure(edge_id))
+
+
+def test_resource_and_configured_connection_cannot_fail_twice():
+    network, loop, state = _template_network("CL1")
+    node_fault = FaultEvent("n", "NODE_FAILURE", loop.resources[0], 0)
+    damaged_node = apply_fault(network, state, node_fault)
+    with pytest.raises(ValueError, match="already unavailable"):
+        apply_fault(network, damaged_node, node_fault)
+    connection_fault = link_failure(loop.edge_ids[1])
+    damaged_edge = apply_fault(network, state, connection_fault)
+    with pytest.raises(ValueError, match="already unavailable"):
+        apply_fault(network, damaged_edge, connection_fault)
 
 
 def test_atomic_repair_timing_and_hand_checked_425_cost():

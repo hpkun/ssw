@@ -76,12 +76,17 @@ def evaluate_reconstruction(network: NetworkDefinition, trace: SimulationTrace,
         raise ValueError("network, parameters, and trace must describe the same run")
     if not isfinite(observation_window) or observation_window <= 0:
         raise ValueError("observation_window must be finite and positive")
+    if not trace.faults:
+        raise ValueError("Chapter 3 baseline evaluation requires a disturbance")
+    fault_times = {fault.time for fault in trace.faults}
+    if len(fault_times) != 1:
+        raise ValueError("Chapter 3 baseline evaluation requires one disturbance time")
+    t0 = next(iter(fault_times))
     damaged_snapshots = [snapshot for snapshot in trace.snapshots
-                         if snapshot.cause == "FAULT"]
-    if not damaged_snapshots:
-        raise ValueError("Chapter 3 baseline evaluation requires a fault snapshot")
+                         if snapshot.cause == "FAULT" and snapshot.time == t0]
+    if len(damaged_snapshots) != len(trace.faults):
+        raise ValueError("fault events and damaged snapshots disagree")
     damaged = damaged_snapshots[-1]
-    t0 = damaged.time
     horizon = t0 + observation_window
     applied = tuple(event for event in trace.operations if event.status == "APPLIED")
     tf = applied[-1].effective_time if applied else t0

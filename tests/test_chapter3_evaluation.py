@@ -84,6 +84,26 @@ def test_no_recovery_has_zero_gain_and_no_equivalent_time():
     assert m.Uc == 1
 
 
+def test_simultaneous_multiple_faults_form_one_disturbance_at_their_shared_time():
+    network, state, old, _, _, params = _repair_case()
+    faults = (FaultEvent("s", "NODE_FAILURE", old.resources[0], 1),
+              FaultEvent("d", "NODE_FAILURE", old.resources[1], 1))
+    trace = simulate(network, state, faults, params=params)
+    result = evaluate_reconstruction(network, trace, params, observation_window=10)
+    assert result.timeline[0].time == 1
+    assert result.metrics.Tr == 0 and result.metrics.Pd == 0
+    assert trace.state_at(1).assigned_loop("T") == old
+
+
+def test_multiple_disturbance_times_are_outside_chapter3_baseline_scope():
+    network, state, old, _, _, params = _repair_case()
+    faults = (FaultEvent("s", "NODE_FAILURE", old.resources[0], 1),
+              FaultEvent("d", "NODE_FAILURE", old.resources[1], 2))
+    trace = simulate(network, state, faults, params=params)
+    with pytest.raises(ValueError, match="one disturbance time"):
+        evaluate_reconstruction(network, trace, params, observation_window=10)
+
+
 def test_evaluation_rejects_unmatched_parameters_short_window_and_no_loss():
     network, params, trace = _full_repair_trace()
     with pytest.raises(ValueError, match="same run"):
@@ -92,7 +112,7 @@ def test_evaluation_rejects_unmatched_parameters_short_window_and_no_loss():
         evaluate_reconstruction(network, trace, params, observation_window=4)
     _, state, _, _, _, params = _repair_case()
     no_loss = simulate(network, state, (), params=params)
-    with pytest.raises(ValueError, match="fault snapshot"):
+    with pytest.raises(ValueError, match="requires a disturbance"):
         evaluate_reconstruction(network, no_loss, params, observation_window=10)
     unaffected = simulate(network, state,
                           (FaultEvent("unused", "NODE_FAILURE", "S_new", 0),),
