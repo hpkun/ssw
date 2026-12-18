@@ -24,6 +24,7 @@ class StateSnapshot:
 @dataclass(frozen=True)
 class SimulationTrace:
     network: NetworkDefinition
+    parameters: ModelParameters
     initial_state: NetworkState
     snapshots: tuple[StateSnapshot, ...]
     faults: tuple[FaultEvent, ...]
@@ -45,7 +46,8 @@ def simulate(network: NetworkDefinition, initial_state: NetworkState,
              operations: Iterable[OperationRequest] = (),
              params: ModelParameters | None = None) -> SimulationTrace:
     """按故障时间再按操作顺序执行；每项操作在生效时才改变状态。"""
-    params = params or ModelParameters()
+    if params is None:
+        raise ValueError("simulate requires the network's explicit ModelParameters")
     if not validate_configuration(network, initial_state).is_legal:
         raise ValueError("illegal initial configuration")
     snapshots = [StateSnapshot(initial_state.time, initial_state, "INITIAL")]
@@ -69,5 +71,5 @@ def simulate(network: NetworkDefinition, initial_state: NetworkState,
         state, completed = apply_operation(network, state, event)
         operation_log.append(completed)
         snapshots.append(StateSnapshot(state.time, state, "OPERATION", event.event_id))
-    return SimulationTrace(network, initial_state, tuple(snapshots),
+    return SimulationTrace(network, params, initial_state, tuple(snapshots),
                            tuple(fault_log), tuple(operation_log))

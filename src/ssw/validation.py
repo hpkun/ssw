@@ -28,6 +28,7 @@ class Chapter3StateView:
     """第三章只读输入；此处不计算任务效能。"""
 
     assignments: Mapping[str, CombatLoop | None]
+    target_weights: Mapping[str, float]
     configured_bindings: frozenset[tuple[str, str]]
     operational: Mapping[str, bool]
     resource_usage: Mapping[str, int]
@@ -87,6 +88,8 @@ def validate_configuration(network: NetworkDefinition, state: NetworkState,
     violations = []
     if set(state.assignment_map()) != targets:
         violations.append("assignment keys must equal target IDs")
+    if not targets <= state.available_nodes:
+        violations.append("target nodes must always remain available")
     if not state.available_nodes <= set(nodes):
         violations.append("unknown available node")
     if not state.prepared_resources <= set(resources):
@@ -153,6 +156,8 @@ def chapter3_state_view(network: NetworkDefinition,
               for rid in resources}
     return Chapter3StateView(
         MappingProxyType(state.assignment_map()),
+        MappingProxyType({node.node_id: node.task_weight for node in network.nodes
+                          if node.node_type == "T"}),
         state.active_bindings(),
         check.target_operational,
         check.resource_usage,

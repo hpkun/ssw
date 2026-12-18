@@ -135,3 +135,9 @@ def test_binding_edge_status_follows_assignment_but_info_edge_has_independent_he
     unbound = replace(state, assignments=(("T", None),))
     assert edge_status(network, unbound, ts) == (0, 1, 0)
     assert ts not in effective_edge_ids(network, unbound)
+
+
+def test_target_nodes_are_fixed_available_in_all_legal_states():
+    network, _, state = _template_network("CL1")
+    invalid = replace(state, available_nodes=state.available_nodes - {"T"})
+    assert not validate_configuration(network, invalid).is_legal

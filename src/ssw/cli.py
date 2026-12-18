@@ -18,8 +18,9 @@ from .topology import relation_counts
 from .validation import validate_configuration
 
 
-def _preset_repair(bundle: GeneratedNetwork, fault: FaultEvent
-                   ) -> tuple[OperationRequest, ...]:
+def preset_repair(bundle: GeneratedNetwork, fault: FaultEvent
+                  ) -> tuple[OperationRequest, ...]:
+    """第二章演示用固定顺序配置操作，不作为第三章优化策略。"""
     network = bundle.network
     damaged = apply_fault(network, bundle.initial_state, fault)
     target_id = bundle.initial_state.assignments[0][0]
@@ -83,7 +84,7 @@ def main() -> None:
     first = initial.assignments[0][1]
     assert first is not None
     fault = FaultEvent("F001", "NODE_FAILURE", first.resources[0], 1.0)
-    requests = _preset_repair(bundle, fault)
+    requests = preset_repair(bundle, fault)
     trace = simulate(network, initial, (fault,), requests, params)
     damaged = trace.state_at(1.0)
     print("故障节点:", fault.object_id)

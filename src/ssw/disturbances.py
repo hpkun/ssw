@@ -7,7 +7,7 @@ from math import isfinite
 from random import Random
 from typing import Literal
 
-from .models import INFO_RELATIONS, NetworkDefinition, NetworkState
+from .models import NetworkDefinition, NetworkState
 
 
 @dataclass(frozen=True)
@@ -37,7 +37,7 @@ def generate_resource_failures(network: NetworkDefinition, ratio: float,
     else:
         degree = {rid: 0 for rid in resources}
         for edge in network.allowed_edges:
-            if edge.edge_id in network.initial_edge_ids and edge.relation in INFO_RELATIONS:
+            if edge.edge_id in network.initial_edge_ids:
                 if edge.source in degree:
                     degree[edge.source] += 1
                 if edge.target in degree:

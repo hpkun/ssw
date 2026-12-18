@@ -32,7 +32,7 @@ def test_versioned_json_roundtrip_preserves_network_seed_events_and_snapshots(tm
 
 def test_json_rejects_version_or_reference_corruption(tmp_path):
     bundle = generate_network(42)
-    trace = simulate(bundle.network, bundle.initial_state)
+    trace = simulate(bundle.network, bundle.initial_state, params=bundle.parameters)
     path = save_record(tmp_path / "run.json", bundle, trace, ModelParameters())
     payload = json.loads(path.read_text(encoding="utf-8"))
     payload["schema_version"] = 9
@@ -51,7 +51,7 @@ def test_json_rejects_cost_or_snapshot_tampering(tmp_path):
     target_id, loop = bundle.initial_state.assignments[0]
     trace = simulate(bundle.network, bundle.initial_state, (),
                      (OperationRequest("TASK_UNBIND", target_id,
-                                       resource_id=loop.resources[0]),))
+                                       resource_id=loop.resources[0]),), bundle.parameters)
     path = save_record(tmp_path / "run.json", bundle, trace, ModelParameters())
     payload = json.loads(path.read_text(encoding="utf-8"))
     payload["operations"][0]["cost"] += 1
@@ -62,7 +62,7 @@ def test_json_rejects_cost_or_snapshot_tampering(tmp_path):
 
 def test_json_rejects_seed_mismatch(tmp_path):
     bundle = generate_network(42)
-    trace = simulate(bundle.network, bundle.initial_state)
+    trace = simulate(bundle.network, bundle.initial_state, params=bundle.parameters)
     path = save_record(tmp_path / "run.json", bundle, trace, bundle.parameters)
     payload = json.loads(path.read_text(encoding="utf-8"))
     payload["seed"] = 43

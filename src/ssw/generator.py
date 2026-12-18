@@ -33,33 +33,42 @@ def _nodes(params: ModelParameters, rng: Random) -> tuple[ResourceNode | TargetN
     return tuple(result)
 
 
+def _attempt_rng(seed: int, attempt: int) -> Random:
+    """首次样本保留既有 seed 口径；重试样本使用带标签的独立种子。"""
+    return Random(seed if attempt == 0 else f"ssw:{seed}:attempt:{attempt}")
+
+
 def _initial_assignment(network: NetworkDefinition, params: ModelParameters
-                        ) -> tuple[tuple[str, CombatLoop | None], ...] | None:
+                        ) -> tuple[tuple[tuple[str, CombatLoop | None], ...] | None, str]:
     resources = {n.node_id: n for n in network.nodes if isinstance(n, ResourceNode)}
     target_ids = tuple(n.node_id for n in network.nodes if n.node_type == "T")
     candidates: dict[str, tuple[CombatLoop, ...]] = {}
+    truncated_targets: list[str] = []
     for tid in target_ids:
         found = []
         for loop in iter_loops(network, tid, ("CL1",), edge_ids=network.initial_edge_ids):
-            found.append(loop)
             if len(found) == params.initial_candidate_limit:
+                truncated_targets.append(tid)
                 break
+            found.append(loop)
         if not found:
-            return None
+            return None, f"target {tid} has no CL1 loop in E0"
         candidates[tid] = tuple(found)
     order = sorted(target_ids, key=lambda tid: (len(candidates[tid]), tid))
     usage = {rid: 0 for rid in resources}
     chosen: dict[str, CombatLoop] = {}
     examined = 0
+    budget_exhausted = False
 
     def assign(index: int) -> bool:
-        nonlocal examined
+        nonlocal examined, budget_exhausted
         if index == len(order):
             return True
         tid = order[index]
         for loop in candidates[tid]:
             examined += 1
             if examined > params.initial_search_budget:
+                budget_exhausted = True
                 return False
             if any(usage[rid] >= resources[rid].capacity for rid in loop.resources):
                 continue
@@ -74,20 +83,26 @@ def _initial_assignment(network: NetworkDefinition, params: ModelParameters
         return False
 
     if not assign(0):
-        return None
-    return tuple((tid, chosen[tid]) for tid in target_ids)
+        if budget_exhausted:
+            return None, f"CL1 assignment search budget {params.initial_search_budget} exhausted"
+        if truncated_targets:
+            return None, ("no capacity-feasible CL1 assignment among limited candidates; "
+                          f"truncated targets: {','.join(truncated_targets)}")
+        return None, "no capacity-feasible CL1 assignment in E0"
+    return tuple((tid, chosen[tid]) for tid in target_ids), "complete"
 
 
 def generate_network(seed: int = 42, params: ModelParameters | None = None
                      ) -> GeneratedNetwork:
     params = params or ModelParameters()
+    last_reason = "no attempts made"
     for attempt in range(params.max_attempts):
-        rng = Random(seed + attempt)
+        rng = _attempt_rng(seed, attempt)
         nodes = _nodes(params, rng)
         allowed = candidate_edges(nodes, params)
         initial = sample_initial_edges(allowed, params, rng)
         network = NetworkDefinition(nodes, allowed, initial)
-        assignments = _initial_assignment(network, params)
+        assignments, last_reason = _initial_assignment(network, params)
         if assignments is None:
             continue
         prepared = frozenset(rid for _, loop in assignments if loop is not None
@@ -104,4 +119,5 @@ def generate_network(seed: int = 42, params: ModelParameters | None = None
     raise RuntimeError(
         f"No complete initial CL1 configuration after {params.max_attempts} attempts "
         f"(seed={seed}, per-target candidate limit={params.initial_candidate_limit}, "
-        f"search budget={params.initial_search_budget}); no unselected edges were inserted")
+        f"search budget={params.initial_search_budget}); last failure: {last_reason}; "
+        "no unselected edges were inserted")

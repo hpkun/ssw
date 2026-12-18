@@ -1,0 +1,125 @@
+"""第三章 3.3–3.4：由第二章轨迹计算重构过程指标。"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass, replace
+from math import isfinite
+
+from .effectiveness import NetworkEffectiveness, evaluate_network
+from .models import INFO_RELATIONS, NetworkDefinition
+from .operations import summarize_costs
+from .parameters import ModelParameters
+from .simulation import SimulationTrace
+
+
+@dataclass(frozen=True)
+class ReconstructionMetrics:
+    P0: float
+    Pd: float
+    Pr: float
+    Er: float
+    Tr: float
+    Teq: float | None
+    Et: float
+    C_activation: float
+    C_assignment: float
+    C_link: float
+    Cr: float
+    Rb: float
+    Cref: float
+    Uc: float
+    Q: float
+
+
+@dataclass(frozen=True)
+class ReconstructionEvaluation:
+    metrics: ReconstructionMetrics
+    timeline: tuple[NetworkEffectiveness, ...]
+
+
+def _standard_adjustment_cost(params: ModelParameters) -> float:
+    """一次平均资源启用、任务绑定与半程信息建链的参考成本。"""
+    mean_activation = sum(params.activation_costs) / len(params.activation_costs)
+    mean_binding = sum(params.bind_costs) / len(params.bind_costs)
+    mean_link_base = (sum(params.relation(kind).base_link_cost
+                          for kind in sorted(INFO_RELATIONS)) / len(INFO_RELATIONS))
+    return (mean_activation + mean_binding
+            + mean_link_base * (1 + params.link_distance_beta / 2))
+
+
+def _recovery_measures(timeline: tuple[NetworkEffectiveness, ...],
+                       p0: float, pd: float, pr: float,
+                       observation_window: float
+                       ) -> tuple[float, float | None, float, float]:
+    """返回 (Er, Teq, Et, Rb)；Rb 始终按事件区间直接积分。"""
+    loss = p0 - pd
+    if loss <= 0:
+        raise ValueError("Chapter 3 baseline evaluation requires P0 > Pd")
+    gained_area = sum((left.network_effectiveness - pd) * (right.time - left.time)
+                      for left, right in zip(timeline, timeline[1:]))
+    rb = gained_area / (loss * observation_window)
+    restored = pr - pd
+    if restored == 0:
+        return 0.0, None, 0.0, rb
+    waiting_area = sum((pr - left.network_effectiveness) * (right.time - left.time)
+                       for left, right in zip(timeline, timeline[1:]))
+    teq = waiting_area / restored
+    return restored / loss, teq, 1 - teq / observation_window, rb
+
+
+def evaluate_reconstruction(network: NetworkDefinition, trace: SimulationTrace,
+                            params: ModelParameters, *, observation_window: float
+                            ) -> ReconstructionEvaluation:
+    """评价一次故障阶段及其后的顺序重构；时间从最后一次故障算起。"""
+    if (network != trace.network or params != trace.parameters
+            or not trace.snapshots or trace.snapshots[0].state != trace.initial_state):
+        raise ValueError("network, parameters, and trace must describe the same run")
+    if not isfinite(observation_window) or observation_window <= 0:
+        raise ValueError("observation_window must be finite and positive")
+    damaged_snapshots = [snapshot for snapshot in trace.snapshots
+                         if snapshot.cause == "FAULT"]
+    if not damaged_snapshots:
+        raise ValueError("Chapter 3 baseline evaluation requires a fault snapshot")
+    damaged = damaged_snapshots[-1]
+    t0 = damaged.time
+    horizon = t0 + observation_window
+    applied = tuple(event for event in trace.operations if event.status == "APPLIED")
+    tf = applied[-1].effective_time if applied else t0
+    if tf > horizon:
+        raise ValueError("observation window must include the last applied operation")
+
+    initial_effect = evaluate_network(network, trace.initial_state)
+    damaged_effect = evaluate_network(network, damaged.state)
+    final_effect = evaluate_network(network, trace.final_state)
+    p0, pd, pr = (initial_effect.network_effectiveness,
+                  damaged_effect.network_effectiveness,
+                  final_effect.network_effectiveness)
+    timeline = [damaged_effect]
+    timeline.extend(evaluate_network(network, snapshot.state)
+                    for snapshot in trace.snapshots
+                    if snapshot.cause == "OPERATION" and t0 <= snapshot.time <= horizon)
+    timeline.append(evaluate_network(network,
+                    replace(trace.state_at(horizon), time=horizon)))
+    # 本章的基础评价域要求损失得到部分或全部弥补，且过程效能不超过
+    # 最终恢复水平；允许中间小幅回落，但不把超初始效能算作普通恢复。
+    tolerance = 1e-12
+    if (pr < pd - tolerance or pr > p0 + tolerance
+            or any(point.network_effectiveness < pd - tolerance
+                   or point.network_effectiveness > pr + tolerance
+                   for point in timeline)):
+        raise ValueError("recovery curve lies outside the Chapter 3 baseline range")
+    er, teq, et, rb = _recovery_measures(tuple(timeline), p0, pd, pr,
+                                        observation_window)
+
+    costs = summarize_costs(trace.operations)
+    affected = sum(damaged_effect.target_effectiveness[tid]
+                   < initial_effect.target_effectiveness[tid]
+                   for tid in initial_effect.target_effectiveness)
+    cref = affected * _standard_adjustment_cost(params)
+    uc = cref / (cref + costs.total)
+    metrics = ReconstructionMetrics(
+        p0, pd, pr, er, tf - t0, teq, et,
+        costs.resource_activation, costs.task_assignment,
+        costs.communication_links, costs.total, rb, cref, uc, rb * uc,
+    )
+    return ReconstructionEvaluation(metrics, tuple(timeline))

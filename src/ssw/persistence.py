@@ -64,7 +64,7 @@ def save_record(path: str | Path, bundle: GeneratedNetwork,
                 trace: SimulationTrace, params: ModelParameters) -> Path:
     destination = Path(path)
     if (trace.network != bundle.network or trace.initial_state != bundle.initial_state
-            or params != bundle.parameters):
+            or params != bundle.parameters or trace.parameters != params):
         raise ValueError("trace must belong to the supplied generated network")
     payload = {
         "schema_version": SCHEMA_VERSION,
@@ -123,7 +123,7 @@ def load_record(path: str | Path
     snapshots = tuple(StateSnapshot(row["time"], _state(row["state"]),
                                     row["cause"], row["event_id"])
                       for row in data["snapshots"])
-    trace = SimulationTrace(network, initial_state, snapshots, faults, operations)
+    trace = SimulationTrace(network, params, initial_state, snapshots, faults, operations)
     if (trace.final_state != _state(data["current_state"])
             or not validate_configuration(network, trace.initial_state).is_legal
             or any(not validate_configuration(network, snapshot.state).is_legal

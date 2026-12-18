@@ -6,7 +6,8 @@ import pytest
 from ssw.disturbances import (FaultEvent, apply_fault, generate_resource_failures,
                               link_failure)
 from ssw.generator import generate_network
-from ssw.models import CombatLoop, DirectedEdge, NetworkDefinition, ResourceNode
+from ssw.models import (CombatLoop, DirectedEdge, NetworkDefinition, ResourceNode,
+                        TargetNode)
 from ssw.operations import (OperationRequest, prepare_operation, summarize_costs)
 from ssw.parameters import ModelParameters
 from ssw.simulation import simulate
@@ -64,13 +65,15 @@ def test_fault_retains_assignment_and_separates_configuration_from_health():
 def test_functional_association_edge_can_fail_without_becoming_a_billable_link():
     network, old, state = _template_network("CL1")
     functional_edge = old.edge_ids[0]
-    trace = simulate(network, state, (link_failure(functional_edge, time=1),))
+    trace = simulate(network, state, (link_failure(functional_edge, time=1),),
+                     params=ModelParameters())
     assert trace.final_state.assigned_loop("T") == old
     assert edge_status(network, trace.final_state, functional_edge) == (1, 0, 0)
     assert not validate_configuration(network, trace.final_state).target_operational["T"]
     assert trace.faults[0].cost == 0
     with pytest.raises(ValueError, match="information edge"):
-        simulate(network, state, (), (OperationRequest("LINK_ENABLE", functional_edge),))
+        simulate(network, state, (), (OperationRequest("LINK_ENABLE", functional_edge),),
+                 ModelParameters())
 
 
 def test_atomic_repair_timing_and_hand_checked_425_cost():
@@ -120,12 +123,12 @@ def test_healthy_unbinding_cost_and_damaged_unbinding_is_free():
     network, old, state = _template_network("CL1")
     unbinds = tuple(OperationRequest("TASK_UNBIND", "T", resource_id=rid)
                     for rid in old.resources)
-    healthy = simulate(network, state, (), unbinds)
+    healthy = simulate(network, state, (), unbinds, ModelParameters())
     assert sum(event.cost for event in healthy.operations) == 4.5
     assert healthy.final_state.assigned_loop("T") is None
     damaged = simulate(network, state,
                        (FaultEvent("f", "NODE_FAILURE", old.resources[0], 0),),
-                       (unbinds[0],))
+                       (unbinds[0],), ModelParameters())
     assert damaged.operations[0].cost == 0
 
 
@@ -156,12 +159,30 @@ def test_failure_generation_is_seeded_and_key_mode_is_repeatable():
         assert all(event.cost == 0 for event in first)
 
 
+def test_key_resource_degree_counts_all_seven_initial_relation_types():
+    network, loop, _ = _template_network("CL1")
+    other = TargetNode("T2", (0, 0))
+    extra = DirectedEdge(edge_id("TS", "T2", loop.resources[0]), "T2",
+                         loop.resources[0], "TS", 0, None)
+    network = NetworkDefinition(network.nodes + (other,),
+                                network.allowed_edges + (extra,),
+                                network.initial_edge_ids | {extra.edge_id})
+    selected = generate_resource_failures(network, .34, seed=8, mode="key")
+    assert len(selected) == 1 and selected[0].object_id == loop.resources[0]
+
+
+def test_simulation_requires_explicit_network_parameters():
+    network, _, state = _template_network("CL1")
+    with pytest.raises(ValueError, match="explicit ModelParameters"):
+        simulate(network, state)
+
+
 def test_information_link_can_be_actively_disabled_and_reenabled():
     network, old, state = _template_network("CL1")
     link = old.edge_ids[1]
     trace = simulate(network, state, (),
                      (OperationRequest("LINK_DISABLE", link),
-                      OperationRequest("LINK_ENABLE", link)))
+                      OperationRequest("LINK_ENABLE", link)), ModelParameters())
     assert trace.operations[0].cost == 1.2
     assert trace.operations[1].cost == 1.0
     assert edge_status(network, trace.state_at(1), link) == (0, 1, 0)
@@ -170,7 +191,7 @@ def test_information_link_can_be_actively_disabled_and_reenabled():
     assert validate_configuration(network, trace.state_at(2)).target_operational["T"]
     with pytest.raises(ValueError, match="information edge"):
         simulate(network, state, (),
-                 (OperationRequest("LINK_ENABLE", old.edge_ids[0]),))
+                 (OperationRequest("LINK_ENABLE", old.edge_ids[0]),), ModelParameters())
 
 
 def test_explicit_operation_time_cannot_silently_move_past_later_fault():
@@ -178,7 +199,8 @@ def test_explicit_operation_time_cannot_silently_move_past_later_fault():
     fault = FaultEvent("f", "NODE_FAILURE", old.resources[0], 5)
     with pytest.raises(ValueError, match="fault phase"):
         simulate(network, state, (fault,),
-                 (OperationRequest("LINK_DISABLE", old.edge_ids[1], start_time=1),))
+                 (OperationRequest("LINK_DISABLE", old.edge_ids[1], start_time=1),),
+                 ModelParameters())
 
 
 def test_multiple_new_bindings_are_staged_and_commit_only_when_complete():

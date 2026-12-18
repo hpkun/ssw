@@ -3,7 +3,7 @@ from dataclasses import replace
 
 import pytest
 
-from ssw.generator import generate_network
+from ssw.generator import _attempt_rng, generate_network
 from ssw.models import CombatLoop, DirectedEdge, NetworkDefinition, NetworkState, TargetNode
 from ssw.parameters import ModelParameters
 from ssw.topology import edge_id, relation_counts
@@ -26,6 +26,12 @@ def test_68_node_generation_is_complete_and_reproducible():
     assert check.is_legal and check.all_targets_operational
     assert sum(relation_counts(a.network.allowed_edges).values()) == len(a.network.allowed_edges)
     assert sum(relation_counts(a.network.initial_edge_ids).values()) == len(a.network.initial_edge_ids)
+
+
+def test_retry_seed_is_distinct_from_the_next_requested_seed():
+    assert _attempt_rng(42, 0).getstate() != _attempt_rng(42, 1).getstate()
+    assert _attempt_rng(42, 1).getstate() != _attempt_rng(43, 0).getstate()
+    assert _attempt_rng(42, 1).getstate() == _attempt_rng(42, 1).getstate()
 
 
 def test_generation_fails_explicitly_without_sampling_any_edges():
