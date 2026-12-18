@@ -61,9 +61,8 @@ def apply_fault(network: NetworkDefinition, state: NetworkState,
             raise ValueError("fault must identify a resource node")
         return replace(state, time=event.time,
                        available_nodes=state.available_nodes - {event.object_id})
-    edges = {edge.edge_id: edge for edge in network.allowed_edges
-             if edge.relation in INFO_RELATIONS}
+    edges = {edge.edge_id: edge for edge in network.allowed_edges}
     if event.object_id not in edges:
-        raise ValueError("link failure must identify an information edge")
+        raise ValueError("link failure must identify a candidate edge")
     return replace(state, time=event.time,
                    available_edges=state.available_edges - {event.object_id})

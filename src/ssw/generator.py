@@ -100,7 +100,7 @@ def generate_network(seed: int = 42, params: ModelParameters | None = None
         )
         check = validate_configuration(network, state, require_complete=True)
         if check.is_legal and check.all_targets_operational:
-            return GeneratedNetwork(network, state, seed, attempt)
+            return GeneratedNetwork(network, state, seed, attempt, params)
     raise RuntimeError(
         f"No complete initial CL1 configuration after {params.max_attempts} attempts "
         f"(seed={seed}, per-target candidate limit={params.initial_candidate_limit}, "

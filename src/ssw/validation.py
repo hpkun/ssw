@@ -17,6 +17,7 @@ from .topology import effective_edge_ids
 class ConfigurationCheck:
     is_legal: bool
     target_operational: Mapping[str, bool]
+    target_issues: Mapping[str, tuple[str, ...]]
     resource_usage: Mapping[str, int]
     all_targets_operational: bool
     violations: tuple[str, ...]
@@ -27,6 +28,7 @@ class Chapter3StateView:
     """第三章只读输入；此处不计算任务效能。"""
 
     assignments: Mapping[str, CombatLoop | None]
+    configured_bindings: frozenset[tuple[str, str]]
     operational: Mapping[str, bool]
     resource_usage: Mapping[str, int]
     resource_in_use: Mapping[str, bool]
@@ -36,25 +38,44 @@ class Chapter3StateView:
 
 
 def resource_usage(state: NetworkState) -> dict[str, int]:
-    """按实际指定任务计绑定占用；受损任务仍保留原配置。"""
+    """按已配置任务关系计容量；准备中新绑定也预留一个额度。"""
     usage: Counter[str] = Counter()
-    for _, loop in state.assignments:
-        if loop is not None:
-            usage.update(loop.resources)
+    usage.update(rid for _, rid in state.active_bindings())
     return dict(usage)
+
+
+def loop_operational_issues(network: NetworkDefinition, state: NetworkState,
+                            loop: CombatLoop) -> tuple[str, ...]:
+    """给出已指定循环不能运行的原因，供状态审计复核。"""
+    if state.assignment_map().get(loop.target_id) != loop:
+        return ("not_assigned",)
+    if not loop_is_candidate(network, loop):
+        return ("invalid_loop",)
+    edges = {edge.edge_id: edge for edge in network.allowed_edges}
+    bindings = state.active_bindings()
+    issues: list[str] = []
+    for rid in loop.resources:
+        if (loop.target_id, rid) not in bindings:
+            issues.append(f"binding_missing:{rid}")
+        if rid not in state.available_nodes:
+            issues.append(f"resource_unavailable:{rid}")
+        if rid not in state.prepared_resources:
+            issues.append(f"resource_unprepared:{rid}")
+    for edge_id in loop.edge_ids:
+        edge = edges[edge_id]
+        if edge_id not in state.available_edges:
+            issues.append(f"edge_unavailable:{edge_id}")
+        if (edge.source not in state.available_nodes
+                or edge.target not in state.available_nodes):
+            issues.append(f"edge_endpoint_unavailable:{edge_id}")
+        if edge.relation in INFO_RELATIONS and edge_id not in state.configured_info_edges:
+            issues.append(f"edge_unconfigured:{edge_id}")
+    return tuple(issues)
 
 
 def loop_is_operational(network: NetworkDefinition, state: NetworkState,
                         loop: CombatLoop) -> bool:
-    if state.assignment_map().get(loop.target_id) != loop:
-        return False
-    if not loop_is_candidate(network, loop):
-        return False
-    if any(rid not in state.available_nodes or rid not in state.prepared_resources
-           for rid in loop.resources):
-        return False
-    current_edges = effective_edge_ids(network, state)
-    return all(edge_id in current_edges for edge_id in loop.edge_ids)
+    return not loop_operational_issues(network, state, loop)
 
 
 def validate_configuration(network: NetworkDefinition, state: NetworkState,
@@ -75,8 +96,26 @@ def validate_configuration(network: NetworkDefinition, state: NetworkState,
     if not state.configured_info_edges <= {eid for eid, edge in edges.items()
                                            if edge.relation in INFO_RELATIONS}:
         violations.append("configured edge must be an information relation")
+    assigned = {(tid, rid) for tid, loop in state.assignments if loop is not None
+                for rid in loop.resources}
+    pending = dict(state.pending_loops)
+    if not state.released_bindings <= assigned:
+        violations.append("released binding is not in the assigned loop")
+    loop_ids: dict[str, CombatLoop] = {}
+    for _, loop in (*state.assignments, *state.pending_loops):
+        if loop is not None:
+            previous = loop_ids.setdefault(loop.loop_id, loop)
+            if previous != loop:
+                violations.append(f"duplicate loop ID: {loop.loop_id}")
+    for tid, loop in state.pending_loops:
+        if tid not in targets or loop.target_id != tid or not loop_is_candidate(network, loop):
+            violations.append(f"{tid}: invalid pending loop")
+    if any(tid not in pending or rid not in pending[tid].resources
+           or rid not in resources for tid, rid in state.staged_bindings):
+        violations.append("staged binding must belong to a pending candidate loop")
     usage = resource_usage(state)
     operational = {tid: False for tid in targets}
+    target_issues: dict[str, tuple[str, ...]] = {tid: ("unassigned",) for tid in targets}
     for tid, loop in state.assignments:
         if loop is None:
             if require_complete:
@@ -84,14 +123,17 @@ def validate_configuration(network: NetworkDefinition, state: NetworkState,
             continue
         if loop.target_id != tid or not loop_is_candidate(network, loop):
             violations.append(f"{tid}: invalid assigned loop")
+            target_issues[tid] = ("invalid_loop",)
         else:
-            operational[tid] = loop_is_operational(network, state, loop)
+            target_issues[tid] = loop_operational_issues(network, state, loop)
+            operational[tid] = not target_issues[tid]
     for rid, amount in usage.items():
         if rid not in resources or amount > resources[rid].capacity:
             violations.append(f"capacity exceeded or unknown resource: {rid} ({amount})")
     return ConfigurationCheck(
         not violations,
         MappingProxyType(operational),
+        MappingProxyType(target_issues),
         MappingProxyType(usage),
         all(operational.values()),
         tuple(violations),
@@ -111,6 +153,7 @@ def chapter3_state_view(network: NetworkDefinition,
               for rid in resources}
     return Chapter3StateView(
         MappingProxyType(state.assignment_map()),
+        state.active_bindings(),
         check.target_operational,
         check.resource_usage,
         MappingProxyType(in_use),

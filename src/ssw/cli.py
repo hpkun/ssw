@@ -23,6 +23,7 @@ def _preset_repair(bundle: GeneratedNetwork, fault: FaultEvent
     network = bundle.network
     damaged = apply_fault(network, bundle.initial_state, fault)
     target_id = bundle.initial_state.assignments[0][0]
+    old_loop = damaged.assigned_loop(target_id)
     edges = {edge.edge_id: edge for edge in network.allowed_edges}
     for loop in iter_loops(network, target_id, ("CL1",)):
         if any(rid not in damaged.available_nodes for rid in loop.resources):
@@ -43,7 +44,14 @@ def _preset_repair(bundle: GeneratedNetwork, fault: FaultEvent
                         for edge_id in loop.edge_ids
                         if edges[edge_id].relation in INFO_RELATIONS
                         and edge_id not in damaged.configured_info_edges)
-        requests.append(OperationRequest("TASK_BIND", target_id, loop))
+        old_resources = set(old_loop.resources) if old_loop is not None else set()
+        new_resources = set(loop.resources)
+        requests.extend(OperationRequest("TASK_UNBIND", target_id, resource_id=rid)
+                        for rid in sorted(old_resources - new_resources))
+        requests.extend(OperationRequest("TASK_BIND", target_id, loop, resource_id=rid)
+                        for rid in sorted(new_resources - old_resources))
+        if old_resources == new_resources:
+            requests.append(OperationRequest("TASK_BIND", target_id, loop))
         return tuple(requests)
     return ()
 
@@ -84,7 +92,8 @@ def main() -> None:
           validate_configuration(network, damaged).target_operational[first.target_id])
     print("配置操作:")
     for event in trace.operations:
-        print(f"  {event.event_id} {event.operation_type} {event.object_id} "
+        object_label = event.object_id + (f":{event.resource_id}" if event.resource_id else "")
+        print(f"  {event.event_id} {event.operation_type} {object_label} "
               f"{event.start_time:g}->{event.effective_time:g}, cost={event.cost:.3f}")
     costs = summarize_costs(trace.operations)
     print(f"分类成本: activation={costs.resource_activation:.3f}, "

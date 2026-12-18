@@ -7,7 +7,8 @@ from ssw.loops import loop_is_candidate, search_loops
 from ssw.models import (CombatLoop, DirectedEdge, LOOP_TEMPLATES, NetworkDefinition,
                         NetworkState, RELATION_TYPES, ResourceNode, TargetNode)
 from ssw.parameters import ModelParameters
-from ssw.topology import candidate_edges, edge_id, edge_status, effective_edge_ids
+from ssw.topology import (candidate_edges, edge_id, edge_status,
+                          effective_edge_ids, sample_initial_edges)
 from ssw.validation import validate_configuration
 
 
@@ -92,6 +93,14 @@ def test_node_domains_and_unique_ids():
         _resource("S", "S").capacity = 4
 
 
+def test_duplicate_relation_endpoint_pair_is_rejected_even_with_a_new_edge_id():
+    network, _, _ = _template_network("CL1")
+    duplicate = replace(network.allowed_edges[0], edge_id="another-id")
+    with pytest.raises(ValueError, match="duplicate"):
+        NetworkDefinition(network.nodes, network.allowed_edges + (duplicate,),
+                          network.initial_edge_ids)
+
+
 def test_candidate_space_probability_and_reliability_are_separate():
     params = ModelParameters()
     nodes = (TargetNode("T", (0, 0)), _resource("S", "S", 0),
@@ -101,6 +110,18 @@ def test_candidate_space_probability_and_reliability_are_separate():
     assert isclose(sd.reliability, 1 / (1 + (75 / params.relation("SD").characteristic_distance) ** 2))
     assert params.relation("SD").characteristic_distance != params.relation("SD").max_distance
     assert not any(e.relation == "DI" for e in edges)  # 175 km exceeds both limits
+
+
+def test_zero_probability_never_selects_a_candidate_even_at_random_zero():
+    network, _, _ = _template_network("CL1")
+    params = ModelParameters(relations=tuple(replace(spec, probability=0)
+                                             for spec in ModelParameters().relations))
+
+    class ZeroRandom:
+        def random(self) -> float:
+            return 0.0
+
+    assert sample_initial_edges(network.allowed_edges, params, ZeroRandom()) == frozenset()
 
 
 def test_binding_edge_status_follows_assignment_but_info_edge_has_independent_health():

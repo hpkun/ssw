@@ -4,7 +4,10 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from math import dist, isclose, isfinite
-from typing import Literal
+from typing import TYPE_CHECKING, Literal
+
+if TYPE_CHECKING:
+    from .parameters import ModelParameters
 
 ResourceType = Literal["S", "D", "I"]
 NodeType = Literal["S", "D", "I", "T"]
@@ -161,7 +164,9 @@ class NetworkDefinition:
         object.__setattr__(self, "initial_edge_ids", frozenset(self.initial_edge_ids))
         node_ids = [n.node_id for n in self.nodes]
         edge_ids = [e.edge_id for e in self.allowed_edges]
-        if len(set(node_ids)) != len(node_ids) or len(set(edge_ids)) != len(edge_ids):
+        triples = [(e.relation, e.source, e.target) for e in self.allowed_edges]
+        if (len(set(node_ids)) != len(node_ids) or len(set(edge_ids)) != len(edge_ids)
+                or len(set(triples)) != len(triples)):
             raise ValueError("duplicate node or edge ID")
         nodes = {n.node_id: n for n in self.nodes}
         for edge in self.allowed_edges:
@@ -190,6 +195,9 @@ class NetworkState:
     configured_info_edges: frozenset[str]
     available_edges: frozenset[str]
     assignments: tuple[tuple[str, CombatLoop | None], ...]
+    staged_bindings: frozenset[tuple[str, str]] = frozenset()
+    released_bindings: frozenset[tuple[str, str]] = frozenset()
+    pending_loops: tuple[tuple[str, CombatLoop], ...] = ()
 
     def __post_init__(self) -> None:
         _nonnegative(self.time, "time")
@@ -197,15 +205,27 @@ class NetworkState:
                       "available_edges"):
             object.__setattr__(self, field, frozenset(getattr(self, field)))
         object.__setattr__(self, "assignments", tuple(self.assignments))
+        object.__setattr__(self, "staged_bindings", frozenset(self.staged_bindings))
+        object.__setattr__(self, "released_bindings", frozenset(self.released_bindings))
+        object.__setattr__(self, "pending_loops", tuple(self.pending_loops))
         ids = [target_id for target_id, _ in self.assignments]
         if len(ids) != len(set(ids)):
             raise ValueError("duplicate target assignment")
+        pending_ids = [target_id for target_id, _ in self.pending_loops]
+        if len(pending_ids) != len(set(pending_ids)):
+            raise ValueError("duplicate pending loop")
 
     def assigned_loop(self, target_id: str) -> CombatLoop | None:
         return dict(self.assignments)[target_id]
 
     def assignment_map(self) -> dict[str, CombatLoop | None]:
         return dict(self.assignments)
+
+    def active_bindings(self) -> frozenset[tuple[str, str]]:
+        """已配置任务关系；包括准备中的新增绑定，排除已解除旧绑定。"""
+        assigned = {(tid, rid) for tid, loop in self.assignments if loop is not None
+                    for rid in loop.resources}
+        return frozenset((assigned - self.released_bindings) | self.staged_bindings)
 
 
 @dataclass(frozen=True)
@@ -214,3 +234,4 @@ class GeneratedNetwork:
     initial_state: NetworkState
     seed: int
     attempt: int
+    parameters: ModelParameters

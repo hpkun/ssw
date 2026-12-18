@@ -57,6 +57,10 @@ def simulate(network: NetworkDefinition, initial_state: NetworkState,
         snapshots.append(StateSnapshot(state.time, state, "FAULT", fault.event_id))
     operation_log = []
     for index, request in enumerate(operations, 1):
+        # 本章的顺序模型先施加外部扰动、再执行配置操作；禁止把本应
+        # 在扰动前开始的操作静默推迟到最后一次故障之后。
+        if request.start_time is not None and request.start_time < state.time:
+            raise ValueError("operation start precedes the completed fault phase")
         event = prepare_operation(network, state, request, params, f"OP{index:04d}")
         if event.start_time > state.time:
             state = replace(state, time=event.start_time)

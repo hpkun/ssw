@@ -51,13 +51,30 @@ def sample_initial_edges(edges: tuple[DirectedEdge, ...], params: ModelParameter
                          rng: Random) -> frozenset[str]:
     probabilities = {spec.relation: spec.probability for spec in params.relations}
     return frozenset(edge.edge_id for edge in edges
-                     if rng.random() <= probabilities[edge.relation])
+                     if rng.random() < probabilities[edge.relation])
+
+
+def information_link_enable_cost(edge: DirectedEdge, params: ModelParameters) -> float:
+    """由已保存的边距离和关系参数计算单条信息边的建链成本。"""
+    if edge.relation not in INFO_RELATIONS:
+        raise ValueError("functional association has no information-link cost")
+    spec = params.relation(edge.relation)
+    assert spec.max_distance is not None
+    return spec.base_link_cost * (1 + params.link_distance_beta
+                                  * edge.distance / spec.max_distance)
 
 
 def effective_edge_ids(network: NetworkDefinition, state: NetworkState) -> frozenset[str]:
     """E(t)：五类通信边按 y/b/a，TS/IT 按当前任务绑定同步生效。"""
-    bound = {edge_id for _, loop in state.assignments if loop is not None
-             for edge_id in (loop.edge_ids[0], loop.edge_ids[-1])}
+    bindings = state.active_bindings()
+    bound = set()
+    for tid, loop in state.assignments:
+        if loop is None:
+            continue
+        if (tid, loop.resources[0]) in bindings:
+            bound.add(loop.edge_ids[0])
+        if (tid, loop.resources[-1]) in bindings:
+            bound.add(loop.edge_ids[-1])
     return frozenset(edge.edge_id for edge in network.allowed_edges
                      if edge.source in state.available_nodes
                      and edge.target in state.available_nodes
@@ -71,8 +88,11 @@ def edge_status(network: NetworkDefinition, state: NetworkState, candidate_id: s
     """返回 (配置位 y、物理可用位 b、最终有效位 A)。"""
     edges = {edge.edge_id: edge for edge in network.allowed_edges}
     edge = edges[candidate_id]
-    bound = any(loop is not None and candidate_id in (loop.edge_ids[0], loop.edge_ids[-1])
-                for _, loop in state.assignments)
+    bindings = state.active_bindings()
+    bound = any(loop is not None and (
+        candidate_id == loop.edge_ids[0] and (tid, loop.resources[0]) in bindings
+        or candidate_id == loop.edge_ids[-1] and (tid, loop.resources[-1]) in bindings)
+                for tid, loop in state.assignments)
     configured = (candidate_id in state.configured_info_edges
                   if edge.relation in INFO_RELATIONS else bound)
     healthy = candidate_id in state.available_edges

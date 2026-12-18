@@ -5,7 +5,7 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from math import isfinite
 
-from .models import INFO_RELATIONS, RelationType, ResourceType
+from .models import INFO_RELATIONS, RELATION_TYPES, RelationType, ResourceType
 
 
 @dataclass(frozen=True)
@@ -18,14 +18,21 @@ class RelationParameters:
     base_link_cost: float = 1.0
 
     def __post_init__(self) -> None:
-        if not 0 <= self.probability <= 1:
+        if self.relation not in RELATION_TYPES:
+            raise ValueError("unknown relation type")
+        if (not isinstance(self.probability, (int, float))
+                or not isfinite(self.probability) or not 0 <= self.probability <= 1):
             raise ValueError("probability outside [0,1]")
         if self.relation in INFO_RELATIONS:
-            if (self.max_distance is None or self.max_distance <= 0
-                    or self.characteristic_distance is None
-                    or self.characteristic_distance <= 0):
+            if any(value is None or not isinstance(value, (int, float))
+                   or not isfinite(value) or value <= 0 for value in (
+                       self.max_distance, self.characteristic_distance)):
                 raise ValueError("information relation needs separate positive range and reliability scale")
-        if self.eta <= 0 or self.base_link_cost < 0:
+        elif self.max_distance is not None or self.characteristic_distance is not None:
+            raise ValueError("TS/IT do not use communication range or reliability distance")
+        if (any(not isinstance(value, (int, float)) or not isfinite(value)
+                for value in (self.eta, self.base_link_cost))
+                or self.eta <= 0 or self.base_link_cost < 0):
             raise ValueError("invalid relation exponent/cost")
 
 
@@ -82,7 +89,7 @@ class ModelParameters:
             raise ValueError("functional ranges must be positive")
         if len(self.activation_costs) != 3 or len(self.bind_costs) != 3:
             raise ValueError("S/D/I cost triples required")
-        if len({r.relation for r in self.relations}) != 7:
+        if {r.relation for r in self.relations} != set(RELATION_TYPES) or len(self.relations) != 7:
             raise ValueError("all seven relation parameters required once")
         if (type(self.max_attempts) is not int or self.max_attempts < 1
                 or type(self.initial_candidate_limit) is not int

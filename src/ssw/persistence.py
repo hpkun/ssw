@@ -7,15 +7,16 @@ from json import dump, load
 from pathlib import Path
 
 from .disturbances import FaultEvent
+from .generator import generate_network
 from .models import (CombatLoop, DirectedEdge, GeneratedNetwork,
                      NetworkDefinition, NetworkState, ResourceNode, TargetNode)
-from .operations import OperationEvent
+from .operations import OperationEvent, OperationRequest
 from .parameters import ModelParameters, RelationParameters
-from .simulation import SimulationTrace, StateSnapshot
+from .simulation import SimulationTrace, StateSnapshot, simulate
 from .topology import candidate_edges
 from .validation import validate_configuration
 
-SCHEMA_VERSION = 1
+SCHEMA_VERSION = 2
 
 
 def _plain(value):
@@ -44,6 +45,9 @@ def _state(data: dict) -> NetworkState:
         frozenset(data["configured_info_edges"]),
         frozenset(data["available_edges"]),
         tuple((target_id, _loop(loop)) for target_id, loop in data["assignments"]),
+        frozenset(tuple(pair) for pair in data["staged_bindings"]),
+        frozenset(tuple(pair) for pair in data["released_bindings"]),
+        tuple((target_id, _loop(loop)) for target_id, loop in data["pending_loops"]),
     )
 
 
@@ -59,7 +63,8 @@ def _parameters(data: dict) -> ModelParameters:
 def save_record(path: str | Path, bundle: GeneratedNetwork,
                 trace: SimulationTrace, params: ModelParameters) -> Path:
     destination = Path(path)
-    if trace.network != bundle.network or trace.initial_state != bundle.initial_state:
+    if (trace.network != bundle.network or trace.initial_state != bundle.initial_state
+            or params != bundle.parameters):
         raise ValueError("trace must belong to the supplied generated network")
     payload = {
         "schema_version": SCHEMA_VERSION,
@@ -106,12 +111,14 @@ def load_record(path: str | Path
         raise ValueError("stored candidate edges disagree with parameters and coordinates")
     initial_state = _state(data["initial_state"])
     bundle = GeneratedNetwork(network, initial_state, data["seed"],
-                              data["generation_attempt"])
+                              data["generation_attempt"], params)
+    if generate_network(bundle.seed, params) != bundle:
+        raise ValueError("stored network/initial state does not match seed and parameters")
     faults = tuple(FaultEvent(**row) for row in data["faults"])
     operations = tuple(OperationEvent(
         row["event_id"], row["operation_type"], row["object_id"],
         row["start_time"], row["duration"], row["effective_time"],
-        row["cost"], row["status"], _loop(row["loop"]))
+        row["cost"], row["status"], _loop(row["loop"]), row["resource_id"])
         for row in data["operations"])
     snapshots = tuple(StateSnapshot(row["time"], _state(row["state"]),
                                     row["cause"], row["event_id"])
@@ -122,4 +129,10 @@ def load_record(path: str | Path
             or any(not validate_configuration(network, snapshot.state).is_legal
                    for snapshot in snapshots)):
         raise ValueError("JSON contains inconsistent states or references")
+    replayed = simulate(network, initial_state, faults,
+                        (OperationRequest(event.operation_type, event.object_id,
+                                          event.loop, event.resource_id, event.start_time)
+                         for event in operations), params)
+    if replayed != trace:
+        raise ValueError("JSON events and state snapshots fail deterministic replay")
     return bundle, trace, params

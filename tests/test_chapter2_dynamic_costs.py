@@ -10,7 +10,7 @@ from ssw.models import CombatLoop, DirectedEdge, NetworkDefinition, ResourceNode
 from ssw.operations import (OperationRequest, prepare_operation, summarize_costs)
 from ssw.parameters import ModelParameters
 from ssw.simulation import simulate
-from ssw.topology import edge_id, edge_status
+from ssw.topology import edge_id, edge_status, information_link_enable_cost
 from ssw.validation import chapter3_state_view, validate_configuration
 
 from test_chapter2_models_topology_loops import _template_network
@@ -42,6 +42,7 @@ def test_fault_retains_assignment_and_separates_configuration_from_health():
     assert damaged.assigned_loop("T") == old
     check = validate_configuration(network, damaged)
     assert check.is_legal and not check.target_operational["T"]
+    assert f"resource_unavailable:{old.resources[0]}" in check.target_issues["T"]
     assert check.resource_usage[old.resources[0]] == 1
     view = chapter3_state_view(network, damaged)
     assert view.assignments["T"] == old
@@ -49,10 +50,27 @@ def test_fault_retains_assignment_and_separates_configuration_from_health():
     assert view.capabilities[old.resources[0]] == .8
     assert view.information_reliability[old.edge_ids[1]] == 1.0
     assert sd.edge_id not in damaged.configured_info_edges
+    assert isclose(information_link_enable_cost(sd, params), 1.25)
+    with pytest.raises(ValueError, match="no information-link cost"):
+        information_link_enable_cost(network.allowed_edges[0], params)
     link = old.edge_ids[1]
     link_damaged = apply_fault(network, state, link_failure(link))
     assert edge_status(network, link_damaged, link) == (1, 0, 0)
     assert link_damaged.assigned_loop("T") == old
+    assert f"edge_unavailable:{link}" in validate_configuration(
+        network, link_damaged).target_issues["T"]
+
+
+def test_functional_association_edge_can_fail_without_becoming_a_billable_link():
+    network, old, state = _template_network("CL1")
+    functional_edge = old.edge_ids[0]
+    trace = simulate(network, state, (link_failure(functional_edge, time=1),))
+    assert trace.final_state.assigned_loop("T") == old
+    assert edge_status(network, trace.final_state, functional_edge) == (1, 0, 0)
+    assert not validate_configuration(network, trace.final_state).target_operational["T"]
+    assert trace.faults[0].cost == 0
+    with pytest.raises(ValueError, match="information edge"):
+        simulate(network, state, (), (OperationRequest("LINK_ENABLE", functional_edge),))
 
 
 def test_atomic_repair_timing_and_hand_checked_425_cost():
@@ -60,13 +78,15 @@ def test_atomic_repair_timing_and_hand_checked_425_cost():
     fault = FaultEvent("f", "NODE_FAILURE", old.resources[0], 0)
     requests = (OperationRequest("RESOURCE_ACTIVATE", "S_new"),
                 OperationRequest("LINK_ENABLE", sd.edge_id),
-                OperationRequest("TASK_BIND", "T", new))
+                OperationRequest("TASK_UNBIND", "T", resource_id=old.resources[0]),
+                OperationRequest("TASK_BIND", "T", new, resource_id="S_new"))
     trace = simulate(network, state, (fault,), requests, params)
     assert trace.state_at(1.999).assigned_loop("T") == old
     assert trace.state_at(2.5).assigned_loop("T") == old
     assert trace.state_at(3.5).assigned_loop("T") == old
-    assert trace.state_at(4).assigned_loop("T") == new
-    assert [event.effective_time for event in trace.operations] == [2, 3, 4]
+    assert trace.state_at(4.5).assigned_loop("T") == old
+    assert trace.state_at(5).assigned_loop("T") == new
+    assert [event.effective_time for event in trace.operations] == [2, 3, 4, 5]
     assert all(event.status == "APPLIED" for event in trace.operations)
     assert all(event.effective_time == event.start_time + event.duration
                for event in trace.operations)
@@ -87,22 +107,41 @@ def test_shared_resource_and_link_do_not_recharge_when_already_enabled():
     assert summarize_costs(trace.operations).total == 0
 
 
+def test_pending_operation_has_no_realized_cost_until_applied():
+    network, state, old, new, sd, params = _repair_case()
+    pending = prepare_operation(network, state,
+                                OperationRequest("RESOURCE_ACTIVATE", "S_new"),
+                                params, "pending")
+    assert pending.status == "PENDING" and pending.cost == 2
+    assert summarize_costs((pending,)).total == 0
+
+
 def test_healthy_unbinding_cost_and_damaged_unbinding_is_free():
     network, old, state = _template_network("CL1")
-    healthy = simulate(network, state, (), (OperationRequest("TASK_UNBIND", "T"),))
-    assert healthy.operations[0].cost == 4.5
+    unbinds = tuple(OperationRequest("TASK_UNBIND", "T", resource_id=rid)
+                    for rid in old.resources)
+    healthy = simulate(network, state, (), unbinds)
+    assert sum(event.cost for event in healthy.operations) == 4.5
     assert healthy.final_state.assigned_loop("T") is None
     damaged = simulate(network, state,
                        (FaultEvent("f", "NODE_FAILURE", old.resources[0], 0),),
-                       (OperationRequest("TASK_UNBIND", "T"),))
+                       (unbinds[0],))
     assert damaged.operations[0].cost == 0
 
 
 def test_invalid_partial_loop_and_overcapacity_cannot_be_activated():
     network, state, old, new, sd, params = _repair_case()
-    with pytest.raises(ValueError, match="healthy and prepared"):
-        simulate(network, state, (), (OperationRequest("TASK_BIND", "T", new),), params)
-    with pytest.raises(ValueError, match="healthy and configured"):
+    with pytest.raises(ValueError, match="healthy prepared"):
+        simulate(network, state, (),
+                 (OperationRequest("TASK_BIND", "T", new, resource_id="S_new"),), params)
+    pending = simulate(network, state, (),
+                       (OperationRequest("RESOURCE_ACTIVATE", "S_new"),
+                        OperationRequest("TASK_BIND", "T", new,
+                                         resource_id="S_new")), params)
+    assert pending.final_state.assigned_loop("T") == old
+    assert ("T", "S_new") in pending.final_state.staged_bindings
+    assert validate_configuration(network, pending.final_state).resource_usage["S_new"] == 1
+    with pytest.raises(ValueError, match="not ready"):
         simulate(network, state, (),
                  (OperationRequest("RESOURCE_ACTIVATE", "S_new"),
                   OperationRequest("TASK_BIND", "T", new)), params)
@@ -132,3 +171,48 @@ def test_information_link_can_be_actively_disabled_and_reenabled():
     with pytest.raises(ValueError, match="information edge"):
         simulate(network, state, (),
                  (OperationRequest("LINK_ENABLE", old.edge_ids[0]),))
+
+
+def test_explicit_operation_time_cannot_silently_move_past_later_fault():
+    network, old, state = _template_network("CL1")
+    fault = FaultEvent("f", "NODE_FAILURE", old.resources[0], 5)
+    with pytest.raises(ValueError, match="fault phase"):
+        simulate(network, state, (fault,),
+                 (OperationRequest("LINK_DISABLE", old.edge_ids[1], start_time=1),))
+
+
+def test_multiple_new_bindings_are_staged_and_commit_only_when_complete():
+    network, state, old, _, _, params = _repair_case()
+    d_new = ResourceNode("D_new", "D", (100, 0), .9, 100, 2, 4, 2, 3,
+                         control_range=100)
+    sd = DirectedEdge(edge_id("SD", "S_new", "D_new"), "S_new", "D_new",
+                      "SD", 50, .8)
+    di = DirectedEdge(edge_id("DI", "D_new", old.resources[-1]), "D_new",
+                      old.resources[-1], "DI", 100, .5)
+    network = NetworkDefinition(network.nodes + (d_new,),
+                                network.allowed_edges + (sd, di),
+                                network.initial_edge_ids)
+    state = replace(state, available_nodes=state.available_nodes | {"D_new"},
+                    available_edges=state.available_edges | {sd.edge_id, di.edge_id})
+    new = CombatLoop("two-bindings", "T", "CL1",
+                     ("T", "S_new", "D_new", old.resources[-1], "T"),
+                     (edge_id("TS", "T", "S_new"), sd.edge_id, di.edge_id,
+                      old.edge_ids[-1]))
+    fault = FaultEvent("f", "NODE_FAILURE", old.resources[0], 0)
+    requests = (
+        OperationRequest("RESOURCE_ACTIVATE", "S_new"),
+        OperationRequest("RESOURCE_ACTIVATE", "D_new"),
+        OperationRequest("LINK_ENABLE", sd.edge_id),
+        OperationRequest("LINK_ENABLE", di.edge_id),
+        OperationRequest("TASK_UNBIND", "T", resource_id=old.resources[0]),
+        OperationRequest("TASK_UNBIND", "T", resource_id=old.resources[1]),
+        OperationRequest("TASK_BIND", "T", new, resource_id="S_new"),
+        OperationRequest("TASK_BIND", "T", new, resource_id="D_new"),
+    )
+    trace = simulate(network, state, (fault,), requests, params)
+    assert trace.state_at(9.5).assigned_loop("T") == old
+    assert ("T", "S_new") in trace.state_at(9).staged_bindings
+    assert not validate_configuration(network, trace.state_at(9)).target_operational["T"]
+    assert trace.state_at(10).assigned_loop("T") == new
+    assert validate_configuration(network, trace.final_state).all_targets_operational
+    assert [event.cost for event in trace.operations[-4:]] == [0, 1.5, 1, 2]
