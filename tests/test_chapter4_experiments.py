@@ -8,8 +8,11 @@ from ssw.effectiveness import evaluate_network
 from ssw.experiments.algorithms import build_catalog, SearchProblem, search
 from ssw.experiments.case_study import GROUPS, case_parameters, generate_case
 from ssw.experiments.recovery_executor import execute_recovery
-from ssw.experiments.runner import _run_one, run_experiments
+from ssw.experiments.plotting import _figure_scale_capacity, _sample_step
+from ssw.experiments.runner import (_fields, _run_one, _scenario_record,
+                                    _write_csv, OUTPUT_FIELDS, run_experiments)
 from ssw.experiments.scenarios import CaseScenario, make_scenario, used_objects
+from ssw.experiments.verification import verify_exports
 from ssw.models import GeneratedNetwork
 from ssw.validation import validate_configuration
 
@@ -140,5 +143,61 @@ def test_disturbance_export_has_all_eight_conditions_and_replay_metadata(tmp_pat
     assert all(float(row["P0"]) > float(row["Pd"]) for row in scenarios)
     snapshots = json.loads((tmp_path / "network_snapshots.json").read_text(
         encoding="utf-8"))
+    metadata = json.loads((tmp_path / "parameters.json").read_text(encoding="utf-8"))
+    assert metadata["dataset_status"] == "EXPLORATORY"
     assert snapshots["networks"]["1001"]["attempt"] == 6
     assert len(snapshots["networks"]["1001"]["X0"]) == 20
+
+
+def test_independent_export_verifier_recomputes_integral_and_rejects_bad_cost(tmp_path):
+    network, state, old, _, _, params = _repair_case()
+    bundle = GeneratedNetwork(network, state, 7, 0, params)
+    fault = FaultEvent("F", "NODE_FAILURE", old.resources[0], 1)
+    damaged = apply_fault(network, state, fault)
+    scenario = CaseScenario("B", (fault,), damaged, ("T",),
+                            evaluate_network(network, state).network_effectiveness,
+                            evaluate_network(network, damaged).network_effectiveness, 7)
+    catalog = build_catalog(network, seed=7)
+    summary, events, timeline, convergence = [], [], [], []
+    for algorithm in ("M0", "Greedy"):
+        _run_one(bundle, scenario, catalog, phase="test", algorithm=algorithm,
+                 repeat=0, budget=30, horizon=30, summary=summary,
+                 events=events, timeline=timeline, convergence=convergence,
+                 snapshots={"runs": {}})
+    tables = {"algorithm_summary": summary, "event_log": events,
+              "recovery_timeline": timeline,
+              "scenario_summary": [_scenario_record("test", 7, scenario)],
+              "candidate_loop_stats": []}
+    for name, records in tables.items():
+        _write_csv(tmp_path / f"{name}.csv", records,
+                   _fields(records, OUTPUT_FIELDS.get(name, ())))
+    (tmp_path / "parameters.json").write_text(json.dumps({
+        "network_seeds": [7], "budget": 30, "horizon": 30,
+        "candidate_pool_is_sampled": False}), encoding="utf-8")
+    assert verify_exports(tmp_path)["runs"] == 2
+    with (tmp_path / "event_log.csv").open(newline="", encoding="utf-8-sig") as stream:
+        reader = csv.DictReader(stream)
+        fields, altered = reader.fieldnames, list(reader)
+    altered[0]["cost"] = "123456"
+    with (tmp_path / "event_log.csv").open("w", newline="", encoding="utf-8-sig") as stream:
+        writer = csv.DictWriter(stream, fieldnames=fields)
+        writer.writeheader()
+        writer.writerows(altered)
+    with pytest.raises(AssertionError):
+        verify_exports(tmp_path)
+
+
+def test_capacity_figure_marks_absent_eligible_pairs(tmp_path):
+    rows = [dict(phase=f"capacity_{label}", algorithm="RA", seed="7",
+                 status="OUT_OF_BASELINE", Er="", Cr="4", Q="")
+            for label in ("base", "higher")]
+    manifest = []
+    _figure_scale_capacity(rows, tmp_path, manifest)
+    assert [entry["figure"] for entry in manifest] == ["fig14_capacity_sensitivity"]
+    svg = (tmp_path / "fig14_capacity_sensitivity.svg").read_text(encoding="utf-8")
+    assert svg.count("No eligible paired samples") == 2
+
+
+def test_recovery_plot_uses_last_simultaneous_fault_snapshot():
+    points = [(1.0, .90), (1.0, .72), (1.0, .50), (3.0, .68)]
+    assert _sample_step(points, [0.0, 1.0, 2.0]) == [.50, .50, .68]

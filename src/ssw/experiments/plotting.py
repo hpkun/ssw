@@ -232,6 +232,14 @@ def _figure_topology_comparison(snapshot: dict, run_snapshots: dict,
     _save(fig, out, "fig07_topology_comparison", "受损网络与四种方案拓扑对比", manifest)
 
 
+def _sample_step(points: list[tuple[float, float]],
+                 times: list[float], origin: float = 1.0) -> list[float]:
+    """同一时刻的多个故障保持导出顺序，以最后一个故障后的状态为准。"""
+    ordered = sorted(points, key=lambda item: item[0])
+    xs, ys = zip(*ordered)
+    return [ys[max(0, bisect_right(xs, origin + time) - 1)] for time in times]
+
+
 def _figure_recovery(rows: list[dict], summary: list[dict], out: Path,
                      manifest: list[dict], horizon: float) -> None:
     trajectories = defaultdict(list)
@@ -250,9 +258,7 @@ def _figure_recovery(rows: list[dict], summary: list[dict], out: Path,
                 desc = descriptors.get(run_id)
                 if not desc or desc["scenario"] != scenario or desc["algorithm"] != algorithm:
                     continue
-                points.sort()
-                xs, ys = zip(*points)
-                values = [ys[max(0, bisect_right(xs, 1 + t) - 1)] for t in times]
+                values = _sample_step(points, times)
                 per_seed[desc["seed"]].append(values)
             if not per_seed:
                 continue
@@ -280,28 +286,43 @@ def _figure_recovery(rows: list[dict], summary: list[dict], out: Path,
 
 def _figure_algorithms(rows: list[dict], convergence: list[dict], out: Path,
                        manifest: list[dict]) -> None:
-    valid = [row for row in rows if row["phase"] == "main"
-             and row["status"] in ("VALID", "NO_RECOVERY")
-             and row["algorithm"] in COLORS]
-    if not valid:
+    observed = [row for row in rows if row["phase"] == "main"
+                and row["algorithm"] in COLORS]
+    if not observed:
         return
     methods = ("RA", "Greedy", "GA", "ACO")
     fig, axes = plt.subplots(2, 2, figsize=(10, 7.2), layout="constrained")
     for ax, field in zip(axes.flat, ("Er", "Et", "Cr", "Q")):
+        eligible = (observed if field == "Cr" else
+                    [row for row in observed if row["status"] in
+                     ("VALID", "NO_RECOVERY")])
         values = []
         for method in methods:
             by_network = defaultdict(list)
-            for row in valid:
+            for row in eligible:
                 number = _number(row, field)
                 if row["algorithm"] == method and number is not None:
                     by_network[row["seed"], row["scenario"]].append(number)
             values.append([mean(group) for group in by_network.values()])
-        if all(values):
-            box = ax.boxplot(values, tick_labels=methods, patch_artist=True,
+        present = [(method, sample) for method, sample in zip(methods, values)
+                   if sample]
+        if present and all(len(sample) == 1 for _, sample in present):
+            # 单网络试跑只给出观测点，不能画成暗示分布的箱线图。
+            ax.scatter([method for method, _ in present],
+                       [sample[0] for _, sample in present],
+                       color=[COLORS[method] for method, _ in present], s=42)
+            ax.text(.98, .98, "n=1 per condition; exploratory",
+                    ha="right", va="top", transform=ax.transAxes, fontsize=8)
+        elif present:
+            labels, samples = zip(*present)
+            box = ax.boxplot(samples, tick_labels=labels, patch_artist=True,
                              showfliers=False)
-            for patch, method in zip(box["boxes"], methods):
+            for patch, method in zip(box["boxes"], labels):
                 patch.set_facecolor(COLORS[method])
                 patch.set_alpha(.7)
+        else:
+            ax.text(.5, .5, "No eligible samples", ha="center", va="center",
+                    transform=ax.transAxes)
         ax.set_title(field)
         ax.grid(axis="y", color="#E5E5E5", lw=.5)
     _save(fig, out, "fig09_metrics_boxplots", "四算法有效性、时效性、成本与综合分箱线图", manifest)
@@ -334,11 +355,11 @@ def _figure_algorithms(rows: list[dict], convergence: list[dict], out: Path,
         _save(fig, out, "fig10_convergence", "同评价预算的目标效能收敛曲线", manifest)
 
     components = ("C_activation", "C_assignment", "C_link")
-    if any(_number(row, "Cr") is not None for row in valid):
+    if any(_number(row, "Cr") is not None for row in observed):
         fig, ax = plt.subplots(figsize=(7, 4.5), layout="constrained")
         bottom = [0.0] * len(methods)
         for field, color in zip(components, ("#4477AA", "#EE6677", "#228833")):
-            heights = [mean([_number(row, field) or 0 for row in valid
+            heights = [mean([_number(row, field) or 0 for row in observed
                              if row["algorithm"] == method] or [0]) for method in methods]
             ax.bar(methods, heights, bottom=bottom, label=field, color=color)
             bottom = [a + b for a, b in zip(bottom, heights)]
@@ -384,11 +405,14 @@ def _figure_scale_capacity(rows: list[dict], out: Path,
             _save(fig, out, f"fig{number:02d}_scale_{field.lower()}", caption, manifest)
         else:
             plt.close(fig)
-    capacity = [row for row in rows if row["phase"].startswith("capacity_")
-                and row["status"] in ("VALID", "NO_RECOVERY")]
-    if capacity:
+    capacity_all = [row for row in rows if row["phase"].startswith("capacity_")
+                    and row["algorithm"] in methods]
+    if capacity_all:
         fig, axes = plt.subplots(1, 3, figsize=(11, 4.1), layout="constrained")
         for ax, field in zip(axes, ("Er", "Cr", "Q")):
+            capacity = (capacity_all if field == "Cr" else
+                        [row for row in capacity_all if row["status"] in
+                         ("VALID", "NO_RECOVERY")])
             paired_values = {method: {} for method in methods}
             for method in methods:
                 by_group = {}
@@ -405,17 +429,28 @@ def _figure_scale_capacity(rows: list[dict], out: Path,
                 for group in ("base", "higher"):
                     paired_values[method][group] = [by_group[group][seed]
                                                     for seed in sorted(common)]
+            has_paired = any(paired_values[method]["base"] for method in methods)
             for j, group in enumerate(("base", "higher")):
                 x = [i + (-.18 if j == 0 else .18) for i in range(4)]
-                vals = [mean(paired_values[method][group])
-                        if paired_values[method][group] else float("nan")
-                        for method in methods]
-                ax.bar(x, vals, width=.34, label=group,
-                       color="#4477AA" if j == 0 else "#EE6677")
+                labeled = False
+                for position, method in zip(x, methods):
+                    sample = paired_values[method][group]
+                    if sample:
+                        ax.bar(position, mean(sample), width=.34,
+                               label=group if not labeled else None,
+                               color="#4477AA" if j == 0 else "#EE6677")
+                        labeled = True
+            if not has_paired:
+                ax.text(.5, .5, "No eligible paired samples",
+                        ha="center", va="center", transform=ax.transAxes)
+                ax.set_ylim(0, 1)
             ax.set_xticks(range(4), methods, rotation=25)
             ax.set_title(field)
             ax.grid(axis="y", color="#E5E5E5", lw=.5)
-        axes[0].legend(frameon=False)
+        for ax in axes:
+            if ax.get_legend_handles_labels()[0]:
+                ax.legend(frameon=False)
+                break
         _save(fig, out, "fig14_capacity_sensitivity", "资源并发容量对有效性、成本与综合评分的影响", manifest)
 
 
@@ -443,6 +478,9 @@ def plot_all(data_dir: Path) -> list[dict]:
     _figure_algorithms(algorithms, _read(data_dir / "convergence.csv"),
                        out, manifest)
     _figure_scale_capacity(algorithms, out, manifest)
+    for entry in manifest:
+        entry["dataset_status"] = params.get("dataset_status", "UNSPECIFIED")
+        entry["network_count"] = len(network_items)
     (out / "figure_manifest.json").write_text(
         json.dumps(manifest, ensure_ascii=False, indent=2), encoding="utf-8")
     return manifest

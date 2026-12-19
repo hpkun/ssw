@@ -56,7 +56,7 @@ conda run --no-capture-output -n ssw python examples/chapter3_demo.py
 
 初始连边概率按 `TS=.50, SD=.60, DS=.30, DI=.50, IT=.50, SS=.30, DD=.30`，采用 `random() < p` 的伯努利判定。信息边可靠性为 `1/[1+(d/D_r)^η_r]`；特征距离 `D_r` 与最大允许距离分别配置。S/D/I 启用成本为 `2/4/3`，新建任务绑定成本为 `1/2/1.5`，健康解绑成本为绑定成本的 `1.5` 倍。信息建链基础成本 `1`、距离系数 `.5`、主动停用系数 `1.2`；可用 `information_link_enable_cost(edge, params)` 查询单条信息边按距离计算的建链成本。资源启用、任务关系调整和建链分别耗时 `2/1/1` 个仿真步。这些均为合成相对单位，不代表真实装备参数。
 
-第二章支持静态建模、随机初始配置、故障阶段和顺序配置阶段。显式指定操作开始时间时，不得早于最后一次故障；本版不支持故障与正在执行的配置操作交错。一般循环查询可设置上限并明确报告截断；初始分配则使用每个目标在 `E0` 上的全部 CL1，只有全局回溯检查受 `initial_search_budget` 保护，预算耗尽会明确报错，不补入未抽中的初始边。第三章目前完成单次扰动时刻、固定任务集合、固定观察窗口的任务效能和过程评价；尚未实现重构优化算法、跨样本统计推断或超出基础恢复范围的复杂过程评价。
+第二章支持静态建模、随机初始配置、故障阶段和顺序配置阶段。显式指定操作开始时间时，不得早于最后一次故障；本版不支持故障与正在执行的配置操作交错。一般循环查询可设置上限并明确报告截断；初始分配则使用每个目标在 `E0` 上的全部 CL1，只有全局回溯检查受 `initial_search_budget` 保护，预算耗尽会明确报错，不补入未抽中的初始边。第三章目前完成单次扰动时刻、固定任务集合、固定观察窗口的任务效能和过程评价；第四章实验模块提供独立的重构算法和跨样本统计，但尚未实现超出基础恢复范围的综合评价。
 
 ## 第四章空战案例实验（增量）
 
@@ -66,15 +66,16 @@ conda run --no-capture-output -n ssw python examples/chapter3_demo.py
 conda run --no-capture-output -n ssw python examples/chapter4_pilot.py
 conda run --no-capture-output -n ssw python examples/chapter4_run.py --output outputs/chapter4
 conda run --no-capture-output -n ssw python examples/chapter4_plot.py outputs/chapter4
+conda run --no-capture-output -n ssw python examples/chapter4_verify.py outputs/chapter4
 ```
 
-验收注意：严格初始搜索下，预设 1001—1030 中的 1008、1009、1024 会触发预算不足并停止；不能把它们当作已证不可行，也不能静默换样本。当前已单独保存 27 个严格通过种子的扰动结果，以及明确标注了重抽过程的探索性 30 种子结果。五网络最大扰动预实验在候选保留量 64 下得到完成时间 95% 分位数 111 步，超过文档允许的 30/40 步观察窗；正式算法比较需先冻结统一观察窗并说明截断口径。
+验收注意：严格初始搜索下，预设 1001—1030 中的 1008、1009、1024 会触发预算不足并停止；不能把它们当作已证不可行，也不能静默换样本。当前已单独保存 27 个严格通过种子的扰动结果，以及明确标注了重抽过程的探索性 30 种子结果。旧版 27 种子部分运行的元数据曾把它标为 `FORMAL`；它不满足完整 30 种子、五阶段协议，当前导出代码已改为标记 `EXPLORATORY`。五网络最大扰动预实验在候选保留量 64 下得到完成时间 95% 分位数 111 步；用当前候选保留量 256 重跑的 50 次算法方案得 122 步，只有 2 次在 40 步内完成全部操作。两次预实验均超过文档建议的 30/40 步观察窗；正式算法比较需先冻结统一观察窗并说明大量截断的口径。
 
 批量入口支持 `--seeds`、`--phases`（1—5）、`--budget`、`--horizon` 和 `--candidate-limit`。默认目标函数评价预算为 5000；算法运行时间 `Tcpu` 与仿真时间 `Tr` 分别记录。GA 使用 50 个体、最多 100 代，ACO 使用 50 蚂蚁、最多 100 轮。随机算法每个网络—故障条件重复三次，统计时先按同一网络合并重复，再对独立网络求均值、样本标准差和双侧 95% Student-t 区间。配对比较另导出固定种子的 Bootstrap 区间和精确符号检验。
 
 候选循环的**总数始终完整枚举并记录**。在数百万循环的主网络上，默认的 `--candidate-limit 256` 为每目标、每模板保留高效能循环及均匀蓄水池样本的明确工程近似，`candidate_loop_stats.csv` 同时记录总数与保留数；算法结果只能解释为该共享候选样本上的基准对照。该近似不等价于对全候选空间求最优。`examples/chapter4_candidate_sensitivity.py` 对不同保留量作单独对照；已观测到 64 与 256 有实际最优目标值差异，因此不能用 64 条样本宣称候选充分。初始网络配置对每个抽样拓扑使用全部 CL1；案例生成器严格区分已证明不可行与预算耗尽，默认在预算耗尽时抛错。只有显式使用 `--exploratory-budget-resample` 才会保存预算耗尽诊断并继续抽样；这类结果必须标为探索性，不能作为无偏正式样本。
 
-实验输出含 `network_summary.csv`、`network_statistics.csv`、`candidate_loop_stats.csv`、`scenario_summary.csv`、`algorithm_summary.csv`、`event_log.csv`、`recovery_timeline.csv`、`convergence.csv`、`condition_statistics.csv`、`disturbance_statistics.csv`、`paired_comparisons.csv`、`network_snapshots.json` 和 `parameters.json`。图表从这些结果独立生成，统一保存为 300 DPI PNG 和 SVG，`figures/figure_manifest.json` 列出实际产生的图。`OUT_OF_BASELINE` 等超出第三章基础评价域的样本保留原始轨迹、损伤与成本信息，并记录排除原因；不截断效能，也不静默并入有效评分均值。
+实验输出含 `network_summary.csv`、`network_statistics.csv`、`candidate_loop_stats.csv`、`scenario_summary.csv`、`algorithm_summary.csv`、`event_log.csv`、`recovery_timeline.csv`、`convergence.csv`、`condition_statistics.csv`、`disturbance_statistics.csv`、`paired_comparisons.csv`、`network_snapshots.json` 和 `parameters.json`。`chapter4_verify.py` 从导出的 CSV 独立复核运行标识、成本总和、时间窗与分段积分。图表从这些结果独立生成，统一保存为 300 DPI PNG 和 SVG，`figures/figure_manifest.json` 列出实际产生的图。没有合格配对样本时，容量图明确标示缺失，不画空白柱子。`OUT_OF_BASELINE` 等超出第三章基础评价域的样本保留原始轨迹、损伤与成本信息，并记录排除原因；不截断效能，也不静默并入有效评分均值。单种子五阶段试跑共有 96 次运行，其中 67 次超出基础评价域，主要因为重构方案把 `Pr` 提高到 `P0` 之上；这个试跑只能用于工程验收，不能作为正式算法排名或容量敏感性结论。
 
 ## 丁伟等（2026）补网算法的独立复现
 

@@ -385,13 +385,18 @@ def run_experiments(output: Path, *, seeds: Iterable[int] = range(1001, 1031),
     snapshots: dict = {"networks": {}, "runs": {}}
     sampled_candidates = (per_type_limit is not None
                           and any(item in phases for item in ("1", "3", "4", "5")))
+    complete_protocol = (seeds == tuple(range(1001, 1031))
+                         and phases == ("1", "2", "3", "4", "5")
+                         and budget == 5000 and horizon in (30.0, 40.0))
     metadata = dict(created_utc=datetime.now(timezone.utc).isoformat(),
                     network_seeds=seeds, budget=budget,
                     candidate_per_type_limit=per_type_limit,
                     candidate_pool_is_sampled=sampled_candidates,
                     exploratory_budget_resample=exploratory_budget_resample,
-                    dataset_status=("EXPLORATORY" if sampled_candidates
-                                    or exploratory_budget_resample else "FORMAL"),
+                    dataset_status=("FORMAL" if complete_protocol
+                                    and not sampled_candidates
+                                    and not exploratory_budget_resample
+                                    else "EXPLORATORY"),
                     horizon=horizon, phases=phases,
                     generator_failed_attempts_are_recorded=True,
                     python_version=sys.version,
@@ -470,6 +475,8 @@ def run_experiments(output: Path, *, seeds: Iterable[int] = range(1001, 1031),
                         for fault in scenario.faults:
                             damaged = apply_fault(current.bundle.network, damaged, fault)
                         capacity_scenario = replace(scenario, damaged_state=damaged)
+                        records["scenario_summary"].append(_scenario_record(
+                            f"capacity_{label}", seed, capacity_scenario))
                         for algorithm in ("M0", *ALGORITHMS):
                             repeats = 3 if algorithm in ("RA", "GA", "ACO") else 1
                             for repeat in range(repeats):
