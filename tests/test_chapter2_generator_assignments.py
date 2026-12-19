@@ -72,6 +72,13 @@ def test_initial_assignment_can_use_a_cl1_after_the_former_400_candidate_cutoff(
     limited, reason = _initial_assignment(network,
                                           replace(params, initial_search_budget=1))
     assert limited is None and "search budget 1 exhausted" in reason
+    assert "target=" in reason and "examined=1" in reason and "backtracks=" in reason
+
+
+def test_generator_does_not_resample_when_assignment_budget_is_exhausted():
+    params = ModelParameters(initial_search_budget=1, max_attempts=20)
+    with pytest.raises(RuntimeError, match="seed=42, attempt=0: CL1 assignment search budget"):
+        generate_network(42, params)
 
 
 def test_two_targets_share_resource_up_to_capacity():

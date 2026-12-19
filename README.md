@@ -57,3 +57,33 @@ conda run --no-capture-output -n ssw python examples/chapter3_demo.py
 初始连边概率按 `TS=.50, SD=.60, DS=.30, DI=.50, IT=.50, SS=.30, DD=.30`，采用 `random() < p` 的伯努利判定。信息边可靠性为 `1/[1+(d/D_r)^η_r]`；特征距离 `D_r` 与最大允许距离分别配置。S/D/I 启用成本为 `2/4/3`，新建任务绑定成本为 `1/2/1.5`，健康解绑成本为绑定成本的 `1.5` 倍。信息建链基础成本 `1`、距离系数 `.5`、主动停用系数 `1.2`；可用 `information_link_enable_cost(edge, params)` 查询单条信息边按距离计算的建链成本。资源启用、任务关系调整和建链分别耗时 `2/1/1` 个仿真步。这些均为合成相对单位，不代表真实装备参数。
 
 第二章支持静态建模、随机初始配置、故障阶段和顺序配置阶段。显式指定操作开始时间时，不得早于最后一次故障；本版不支持故障与正在执行的配置操作交错。一般循环查询可设置上限并明确报告截断；初始分配则使用每个目标在 `E0` 上的全部 CL1，只有全局回溯检查受 `initial_search_budget` 保护，预算耗尽会明确报错，不补入未抽中的初始边。第三章目前完成单次扰动时刻、固定任务集合、固定观察窗口的任务效能和过程评价；尚未实现重构优化算法、跨样本统计推断或超出基础恢复范围的复杂过程评价。
+
+## 第四章空战案例实验（增量）
+
+`src/ssw/experiments/` 实现 68/136/204 节点角色分组案例、实际使用对象上的八种扰动、RA/Greedy/GA/ACO 四种单目标函数基准算法、公共顺序恢复执行器、逐次结果与统计导出，以及从已保存数据独立绘制的图 1—14。原第二、三章效能和评价公式未改变。30 个指定种子为 1001—1030，136 节点由 54S、26D、36I、20T 构成。
+
+```powershell
+conda run --no-capture-output -n ssw python examples/chapter4_pilot.py
+conda run --no-capture-output -n ssw python examples/chapter4_run.py --output outputs/chapter4
+conda run --no-capture-output -n ssw python examples/chapter4_plot.py outputs/chapter4
+```
+
+验收注意：严格初始搜索下，预设 1001—1030 中的 1008、1009、1024 会触发预算不足并停止；不能把它们当作已证不可行，也不能静默换样本。当前已单独保存 27 个严格通过种子的扰动结果，以及明确标注了重抽过程的探索性 30 种子结果。五网络最大扰动预实验在候选保留量 64 下得到完成时间 95% 分位数 111 步，超过文档允许的 30/40 步观察窗；正式算法比较需先冻结统一观察窗并说明截断口径。
+
+批量入口支持 `--seeds`、`--phases`（1—5）、`--budget`、`--horizon` 和 `--candidate-limit`。默认目标函数评价预算为 5000；算法运行时间 `Tcpu` 与仿真时间 `Tr` 分别记录。GA 使用 50 个体、最多 100 代，ACO 使用 50 蚂蚁、最多 100 轮。随机算法每个网络—故障条件重复三次，统计时先按同一网络合并重复，再对独立网络求均值、样本标准差和双侧 95% Student-t 区间。配对比较另导出固定种子的 Bootstrap 区间和精确符号检验。
+
+候选循环的**总数始终完整枚举并记录**。在数百万循环的主网络上，默认的 `--candidate-limit 256` 为每目标、每模板保留高效能循环及均匀蓄水池样本的明确工程近似，`candidate_loop_stats.csv` 同时记录总数与保留数；算法结果只能解释为该共享候选样本上的基准对照。该近似不等价于对全候选空间求最优。`examples/chapter4_candidate_sensitivity.py` 对不同保留量作单独对照；已观测到 64 与 256 有实际最优目标值差异，因此不能用 64 条样本宣称候选充分。初始网络配置对每个抽样拓扑使用全部 CL1；案例生成器严格区分已证明不可行与预算耗尽，默认在预算耗尽时抛错。只有显式使用 `--exploratory-budget-resample` 才会保存预算耗尽诊断并继续抽样；这类结果必须标为探索性，不能作为无偏正式样本。
+
+实验输出含 `network_summary.csv`、`network_statistics.csv`、`candidate_loop_stats.csv`、`scenario_summary.csv`、`algorithm_summary.csv`、`event_log.csv`、`recovery_timeline.csv`、`convergence.csv`、`condition_statistics.csv`、`disturbance_statistics.csv`、`paired_comparisons.csv`、`network_snapshots.json` 和 `parameters.json`。图表从这些结果独立生成，统一保存为 300 DPI PNG 和 SVG，`figures/figure_manifest.json` 列出实际产生的图。`OUT_OF_BASELINE` 等超出第三章基础评价域的样本保留原始轨迹、损伤与成本信息，并记录排除原因；不截断效能，也不静默并入有效评分均值。
+
+## 丁伟等（2026）补网算法的独立复现
+
+`src/ssw/experiments/patching.py` 实现论文的三个核心机制：以故障节点或故障边端点为中心，在原始初始拓扑上按跳数、功能相似度与空间距离三条件求交得到修复区；用失效资源到候选资源的转换矩阵，引导原路径继承、初始种群及定向变异；在修复区内用 NSGA-III 的非支配排序、参考方向关联和小生境保留搜索任务恢复、资源成本、路径时延的 Pareto 方案。候选 CL1–CL7 循环完整枚举，不使用第四章基准实验的候选采样。健康原路径资源可以作为固定锚点保留，新资源只能取自修复区。最终方案仍交给公共顺序执行器计算第二、三章的实际成本、`P(t)` 和评价指标。
+
+```powershell
+conda run --no-capture-output -n ssw python examples/paper_patching.py --nodes 136 --seed 1001 --scenario B --population 100 --generations 300 --output outputs/paper_patching_seed1001.json
+```
+
+默认论文参数为修复半径 `R=2`、相似度阈值 `0.75`、136 节点抽象场景距离阈值 `150`、种群 `100`、进化 `300` 代、交叉概率 `0.7`、变异概率 `0.1`、参考方向 `40`。当前案例目标等权，统一使用论文高优先级档的路径时延上限 `500`；如有具体目标优先级，可据此调整 `max_task_delay`。`--nodes` 为 68/136/204 时距离阈值按案例空间比例缩放。示例的最终执行方案从 Pareto 集中按恢复任务权重最多、资源成本最低、路径时延最低的顺序选取；JSON 也保留完整前沿、修复区、参数、随机种子和算法用时。
+
+这是论文方法在本项目 **SDIT 单功能节点与 CL1–CL7 循环模型** 上的适配，不是论文 32 装备实体、多功能 F2T2EA 案例的数值复刻。论文未给出 `sim` 的特征数据、替代置信度 `αij` 的权重与原始网络数据；实现用同类型能力比代表功能相似度，用能力比与距离接近度各占一半定义 `αij`。论文的 `RC` 使用节点成本和 `1+0.02 ln(1+d)` 链路成本，`TD` 使用每跳 `5+0.02d`；两者是优化目标，和公共执行器的事件成本、重构时间 `Tr` 分开记录。当前目标权重沿用 SDIT `task_weight`，没有论文的目标威胁度输入。现有第四章 RA/Greedy/GA/ACO 对照仍按其实施方案运行；它们与本模块的三目标 NSGA-III 使用不同目标定义，不能直接将两组最优值等同。论文表中的 HV、IGD、ARC、ATD 数值需要原始场景、参考前沿及独立运行协议才能核对。

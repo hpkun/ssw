@@ -1,0 +1,556 @@
+"""第四章五组实验的批量入口与可追溯数据导出。"""
+
+from __future__ import annotations
+
+import argparse
+import csv
+import hashlib
+import json
+import sys
+from dataclasses import asdict, replace
+from datetime import datetime, timezone
+from collections import Counter
+from itertools import combinations
+from pathlib import Path
+from random import Random
+from statistics import mean, stdev
+from typing import Iterable
+
+from ssw.models import GeneratedNetwork, NetworkDefinition, ResourceNode
+from ssw.topology import relation_counts
+
+from .algorithms import CandidateCatalog, SearchProblem, build_catalog, search
+from .case_study import GROUPS, CaseStudyNetwork, case_parameters, generate_case
+from .recovery_executor import execute_recovery
+from .scenarios import CaseScenario, make_scenario, used_objects
+
+
+ALGORITHMS = ("RA", "Greedy", "GA", "ACO")
+MEDIUM = ("A20", "B", "C10", "D")
+ALL_SCENARIOS = ("A10", "A20", "A30", "B", "C05", "C10", "C15", "D")
+METRIC_FIELDS = ("P0", "Pd", "Pr", "Er", "Tr", "Teq", "Et", "C_activation",
+                 "C_assignment", "C_link", "Cr", "Rb", "Cref", "Uc", "Q")
+OUTPUT_FIELDS = {
+    "candidate_loop_stats": ("phase", "seed", "target_id", "loop_type",
+                             "candidate_count", "retained_count", "sampled"),
+    "algorithm_summary": ("run_id", "phase", "seed", "scenario", "algorithm",
+                          "repeat", "status", *METRIC_FIELDS),
+    "event_log": ("run_id", "event_id", "type", "object_id", "target_id",
+                  "start_time", "end_time", "cost", "status"),
+    "recovery_timeline": ("run_id", "phase", "seed", "scenario", "algorithm",
+                          "time", "P", "cause"),
+    "convergence": ("run_id", "algorithm", "evaluations", "best_P"),
+    "condition_statistics": ("phase", "scenario", "algorithm", "n_networks"),
+    "disturbance_statistics": ("phase", "scenario", "n_networks"),
+    "paired_comparisons": ("phase", "scenario", "left", "right", "n_paired"),
+}
+
+
+def _write_csv(path: Path, rows: list[dict], fields: tuple[str, ...]) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with path.open("w", newline="", encoding="utf-8-sig") as stream:
+        writer = csv.DictWriter(stream, fieldnames=fields, extrasaction="ignore")
+        writer.writeheader()
+        writer.writerows(rows)
+
+
+def _fields(rows: list[dict], first: tuple[str, ...] = ()) -> tuple[str, ...]:
+    keys = dict.fromkeys(first)
+    for row in rows:
+        keys.update(dict.fromkeys(row))
+    return tuple(keys)
+
+
+def _fault_seed(seed: int, name: str) -> int:
+    return seed * 100 + ALL_SCENARIOS.index(name)
+
+
+def _network_record(case: CaseStudyNetwork, *, phase: str) -> dict:
+    bundle = case.bundle
+    network = bundle.network
+    groups, used_edges = used_objects(network, bundle.initial_state)
+    usage = {rid: 0 for ids in groups.values() for rid in ids}
+    for _, loop in bundle.initial_state.assignments:
+        assert loop is not None
+        for rid in loop.resources:
+            usage[rid] += 1
+    capacities = {node.node_id: node.capacity for node in network.nodes
+                  if isinstance(node, ResourceNode)}
+    from ssw.effectiveness import evaluate_network
+    return dict(phase=phase, seed=bundle.seed, attempt=bundle.attempt,
+                initial_budget_exhaustions=sum("search budget" in reason
+                                               for _, reason in case.generation_failures),
+                nodes=len(network.nodes), allowed_edges=len(network.allowed_edges),
+                initial_edges=len(network.initial_edge_ids),
+                P0=evaluate_network(network, bundle.initial_state).network_effectiveness,
+                resource_usage=sum(usage.values()) / sum(capacities.values()),
+                used_resources=sum(map(len, groups.values())),
+                used_info_edges=len(used_edges),
+                **{f"E0_{kind}": count for kind, count in relation_counts(
+                    frozenset(network.initial_edge_ids)).items()})
+
+
+def _snapshot(case: CaseStudyNetwork) -> dict:
+    bundle = case.bundle
+    return {
+        "seed": bundle.seed, "attempt": bundle.attempt,
+        "generation_failures": list(case.generation_failures),
+        "nodes": [asdict(node) for node in bundle.network.nodes],
+        "groups": dict(case.groups),
+        "allowed_edges": [asdict(edge) for edge in bundle.network.allowed_edges],
+        "E0": sorted(bundle.network.initial_edge_ids),
+        "X0": {tid: loop.loop_id if loop else None
+               for tid, loop in bundle.initial_state.assignments},
+    }
+
+
+def _scenario_record(phase: str, seed: int, scenario: CaseScenario) -> dict:
+    return dict(phase=phase, seed=seed, scenario=scenario.name,
+                fault_seed=scenario.fault_seed,
+                fault_objects="|".join(event.object_id for event in scenario.faults),
+                fault_count=len(scenario.faults), affected_count=len(scenario.affected),
+                affected="|".join(scenario.affected), P0=scenario.p0, Pd=scenario.pd,
+                Pd_over_P0=scenario.pd / scenario.p0)
+
+
+def _run_one(bundle: GeneratedNetwork, scenario: CaseScenario,
+             catalog: CandidateCatalog, *, phase: str, algorithm: str,
+             repeat: int, budget: int, horizon: float,
+             summary: list[dict], events: list[dict], timeline: list[dict],
+             convergence: list[dict], snapshots: dict) -> None:
+    run_id = f"{phase}:{bundle.seed}:{scenario.name}:{algorithm}:{repeat}"
+    if algorithm == "M0":
+        plan, result, healthy_count = {}, None, None
+    else:
+        problem = SearchProblem(bundle.network, scenario.damaged_state,
+                                scenario.affected, catalog)
+        healthy_count = sum(len(options) for options in problem.options.values())
+        algorithm_seed = bundle.seed * 10_000 + ALL_SCENARIOS.index(scenario.name) * 100
+        algorithm_seed += (ALGORITHMS.index(algorithm) + 1) * 10 + repeat
+        result = search(problem, algorithm, seed=algorithm_seed, budget=budget)
+        plan = result.plan
+    recovered = execute_recovery(bundle, scenario, plan, horizon=horizon)
+    if algorithm == "M0":
+        outcome_reason = "FROZEN_BASELINE"
+    elif not any(loop is not None for loop in plan.values()):
+        outcome_reason = ("NO_HEALTHY_CANDIDATE" if healthy_count == 0
+                          else "SEARCH_RETURNED_NO_PLAN")
+    elif recovered.deadline_reached:
+        outcome_reason = "EXECUTION_TIMEOUT"
+    elif not recovered.recovery_completed:
+        outcome_reason = "PARTIAL_RECOVERY"
+    else:
+        outcome_reason = "COMPLETE_RECOVERY"
+    metrics = (asdict(recovered.evaluation.metrics)
+               if recovered.evaluation else {name: None for name in METRIC_FIELDS})
+    if recovered.evaluation is None:
+        from ssw.effectiveness import evaluate_network
+        from ssw.operations import summarize_costs
+        costs = summarize_costs(recovered.trace.operations)
+        metrics.update(P0=scenario.p0, Pd=scenario.pd,
+                       Pr=evaluate_network(bundle.network,
+                                           recovered.trace.final_state).network_effectiveness,
+                       C_activation=costs.resource_activation,
+                       C_assignment=costs.task_assignment,
+                       C_link=costs.communication_links, Cr=costs.total)
+    if not recovered.any_recovery:
+        metrics["Tr"] = None
+        metrics["Teq"] = None
+    row = dict(run_id=run_id, phase=phase, seed=bundle.seed, scenario=scenario.name,
+               fault_seed=scenario.fault_seed, algorithm=algorithm, repeat=repeat,
+               algorithm_seed=result.seed if result else None,
+               candidate_sampled=catalog.sampled,
+               candidate_per_type_limit=catalog.per_type_limit,
+               healthy_candidate_count=healthy_count,
+               evaluations=result.evaluations if result else 0,
+               Tcpu=result.cpu_seconds if result else 0.0,
+               stop_reason=result.stop_reason if result else "NO_RECONFIGURATION",
+               outcome_reason=outcome_reason,
+               status=recovered.status,
+               plan_completed=recovered.plan_completed,
+               recovery_completed=recovered.recovery_completed,
+               any_recovery=recovered.any_recovery,
+               deadline_reached=recovered.deadline_reached,
+               full_effectiveness_recovery=recovered.full_effectiveness_recovery,
+               nonmonotone_events="|".join(recovered.nonmonotone_event_ids),
+               exclusion_reason=recovered.exclusion_reason,
+               **metrics)
+    summary.append(row)
+    for event in recovered.trace.operations:
+        events.append(dict(run_id=run_id, event_id=event.event_id,
+                           type=event.operation_type, object_id=event.object_id,
+                           target_id=event.object_id if event.operation_type.startswith("TASK")
+                           else None,
+                           resource_id=event.resource_id,
+                           start_time=event.start_time, end_time=event.effective_time,
+                           duration=event.duration, cost=event.cost, status=event.status))
+    if recovered.evaluation is not None:
+        points = recovered.evaluation.timeline
+        for index, point in enumerate(points):
+            timeline.append(dict(run_id=run_id, phase=phase, seed=bundle.seed,
+                                 scenario=scenario.name, algorithm=algorithm,
+                                 repeat=repeat, time=point.time,
+                                 P=point.network_effectiveness,
+                                 cause="FAULT" if index == 0 else
+                                 "HORIZON" if index == len(points) - 1 else "OPERATION",
+                                 event_id=None))
+    else:
+        from ssw.effectiveness import evaluate_network
+        for snapshot in recovered.trace.snapshots:
+            if snapshot.cause not in ("FAULT", "OPERATION"):
+                continue
+            timeline.append(dict(run_id=run_id, phase=phase, seed=bundle.seed,
+                                 scenario=scenario.name, algorithm=algorithm,
+                                 repeat=repeat, time=snapshot.time,
+                                 P=evaluate_network(bundle.network,
+                                                    snapshot.state).network_effectiveness,
+                                 cause=snapshot.cause, event_id=snapshot.event_id))
+        timeline.append(dict(run_id=run_id, phase=phase, seed=bundle.seed,
+                             scenario=scenario.name, algorithm=algorithm, repeat=repeat,
+                             time=scenario.damaged_state.time + horizon,
+                             P=metrics["Pr"], cause="HORIZON", event_id=None))
+    if result:
+        for count, value in result.convergence:
+            if count == 1 or count == result.evaluations or count % 50 == 0:
+                convergence.append(dict(run_id=run_id, algorithm=algorithm,
+                                        evaluations=count, best_P=value))
+    snapshots["runs"][run_id] = {
+        "faults": [asdict(fault) for fault in scenario.faults],
+        "damaged_available_nodes": sorted(scenario.damaged_state.available_nodes),
+        "damaged_available_edges": sorted(scenario.damaged_state.available_edges),
+        "damaged_X": {tid: loop.loop_id if loop else None
+                      for tid, loop in scenario.damaged_state.assignments},
+        "Xr": {tid: loop.loop_id if loop else None for tid, loop in plan.items()},
+        "final_X": {tid: loop.loop_id if loop else None
+                    for tid, loop in recovered.trace.final_state.assignments},
+        "event_snapshots": [
+            {"time": snap.time, "cause": snap.cause, "event_id": snap.event_id,
+             "X": {tid: loop.loop_id if loop else None
+                   for tid, loop in snap.state.assignments}}
+            for snap in recovered.trace.snapshots if snap.cause in ("FAULT", "OPERATION")
+        ],
+        "status": recovered.status,
+    }
+
+
+def _higher_capacity(case: CaseStudyNetwork) -> CaseStudyNetwork:
+    bundle = case.bundle
+    nodes = tuple(replace(node, capacity=node.capacity + 1)
+                  if isinstance(node, ResourceNode) and node.node_type in ("S", "D")
+                  else node for node in bundle.network.nodes)
+    network = NetworkDefinition(nodes, bundle.network.allowed_edges,
+                                bundle.network.initial_edge_ids)
+    updated = replace(bundle, network=network)
+    return replace(case, bundle=updated)
+
+
+def _ci95(values: list[float]) -> tuple[float, float, float, float]:
+    if not values:
+        return float("nan"), float("nan"), float("nan"), float("nan")
+    avg = mean(values)
+    if len(values) == 1:
+        return avg, 0.0, avg, avg
+    sd = stdev(values)
+    # 双侧 Student-t 95% 分位数；n=2…30 逐自由度给定，较大 n 用正态近似。
+    t95 = (0, 12.706, 4.303, 3.182, 2.776, 2.571, 2.447, 2.365, 2.306,
+           2.262, 2.228, 2.201, 2.179, 2.160, 2.145, 2.131, 2.120,
+           2.110, 2.101, 2.093, 2.086, 2.080, 2.074, 2.069, 2.064,
+           2.060, 2.056, 2.052, 2.048, 2.045)
+    critical = t95[len(values) - 1] if len(values) <= 30 else 1.96
+    radius = critical * sd / len(values) ** .5
+    return avg, sd, avg - radius, avg + radius
+
+
+def _aggregate(rows: list[dict]) -> list[dict]:
+    # 先合并同一网络的算法重复，再以独立网络为统计单位。
+    grouped: dict[tuple[str, str, str, int], list[dict]] = {}
+    for row in rows:
+        grouped.setdefault((row["phase"], row["scenario"], row["algorithm"],
+                            row["seed"]), []).append(row)
+    per_network = []
+    numbers = (*METRIC_FIELDS, "Tcpu", "evaluations")
+    for (phase, scenario, algorithm, seed), sample in grouped.items():
+        item = dict(phase=phase, scenario=scenario, algorithm=algorithm, seed=seed)
+        for field in numbers:
+            values = [float(row[field]) for row in sample if row.get(field) is not None]
+            item[field] = mean(values) if values else None
+        item["recovery_completed"] = mean(int(row["recovery_completed"]) for row in sample)
+        per_network.append(item)
+    out = []
+    conditions: dict[tuple[str, str, str], list[dict]] = {}
+    for row in per_network:
+        conditions.setdefault((row["phase"], row["scenario"], row["algorithm"]),
+                              []).append(row)
+    for (phase, scenario, algorithm), sample in conditions.items():
+        item = dict(phase=phase, scenario=scenario, algorithm=algorithm,
+                    n_networks=len(sample))
+        statuses = Counter(row["status"] for row in rows
+                           if row["phase"] == phase and row["scenario"] == scenario
+                           and row["algorithm"] == algorithm)
+        item.update({f"status_{name}": statuses[name]
+                     for name in ("VALID", "NO_RECOVERY", "NO_EFFECT",
+                                  "OUT_OF_BASELINE")})
+        for field in (*numbers, "recovery_completed"):
+            values = [float(row[field]) for row in sample if row.get(field) is not None]
+            item[f"{field}_n"] = len(values)
+            (item[f"{field}_mean"], item[f"{field}_sd"],
+             item[f"{field}_ci_low"], item[f"{field}_ci_high"]) = _ci95(values)
+        out.append(item)
+    return out
+
+
+def _scenario_statistics(rows: list[dict]) -> list[dict]:
+    groups: dict[tuple[str, str], list[dict]] = {}
+    for row in rows:
+        groups.setdefault((row["phase"], row["scenario"]), []).append(row)
+    result = []
+    for (phase, scenario), sample in groups.items():
+        entry = dict(phase=phase, scenario=scenario, n_networks=len(sample))
+        for field in ("P0", "Pd", "Pd_over_P0", "affected_count", "fault_count"):
+            numbers = [float(row[field]) for row in sample]
+            (entry[f"{field}_mean"], entry[f"{field}_sd"],
+             entry[f"{field}_ci_low"], entry[f"{field}_ci_high"]) = _ci95(numbers)
+        result.append(entry)
+    return result
+
+
+def _network_statistics(rows: list[dict]) -> list[dict]:
+    phases = sorted({row["phase"] for row in rows})
+    output = []
+    for phase in phases:
+        sample = [row for row in rows if row["phase"] == phase]
+        entry = dict(phase=phase, n_networks=len(sample))
+        for field in ("nodes", "allowed_edges", "initial_edges", "P0",
+                      "resource_usage", "used_resources", "used_info_edges"):
+            (entry[f"{field}_mean"], entry[f"{field}_sd"],
+             entry[f"{field}_ci_low"], entry[f"{field}_ci_high"]) = _ci95(
+                [float(row[field]) for row in sample])
+        output.append(entry)
+    return output
+
+
+def _paired_statistics(rows: list[dict]) -> list[dict]:
+    grouped: dict[tuple[str, str, str, int], list[float]] = {}
+    for row in rows:
+        if row.get("Q") is None:
+            continue
+        key = (row["phase"], row["scenario"], row["algorithm"], row["seed"])
+        grouped.setdefault(key, []).append(float(row["Q"]))
+    means = {key: mean(values) for key, values in grouped.items()}
+    conditions = sorted({(phase, scenario) for phase, scenario, _, _ in means})
+    result = []
+    for phase, scenario in conditions:
+        for left, right in combinations(("M0", *ALGORITHMS), 2):
+            seeds = sorted({seed for p, s, a, seed in means
+                            if p == phase and s == scenario and a == left}
+                           & {seed for p, s, a, seed in means
+                              if p == phase and s == scenario and a == right})
+            if not seeds:
+                continue
+            diffs = [means[phase, scenario, left, seed]
+                     - means[phase, scenario, right, seed] for seed in seeds]
+            rng = Random(f"{phase}:{scenario}:{left}:{right}:bootstrap")
+            boots = sorted(mean(rng.choice(diffs) for _ in diffs)
+                           for _ in range(2000))
+            positive = sum(value > 1e-12 for value in diffs)
+            negative = sum(value < -1e-12 for value in diffs)
+            # 双侧精确符号检验；零差值不参与符号计数。
+            from math import comb
+            n_sign = positive + negative
+            p_sign = (min(1.0, 2 * sum(comb(n_sign, k) for k in
+                                      range(min(positive, negative) + 1)) / 2**n_sign)
+                      if n_sign else 1.0)
+            result.append(dict(phase=phase, scenario=scenario, left=left, right=right,
+                               n_paired=len(seeds), mean_difference=mean(diffs),
+                               sd_difference=stdev(diffs) if len(diffs) > 1 else 0.0,
+                               bootstrap_ci_low=boots[49],
+                               bootstrap_ci_high=boots[1949],
+                               bootstrap_seed=f"{phase}:{scenario}:{left}:{right}:bootstrap",
+                               sign_positive=positive, sign_negative=negative,
+                               sign_test_p=p_sign))
+    return result
+
+
+def run_experiments(output: Path, *, seeds: Iterable[int] = range(1001, 1031),
+                    budget: int = 5000, per_type_limit: int | None = 256,
+                    horizon: float = 30.0, phases: tuple[str, ...] = ("1", "2", "3", "4", "5"),
+                    exploratory_budget_resample: bool = False
+                    ) -> dict[str, int]:
+    """逐网络运行并保存完整条件表；候选抽样规模在元数据中显式标记。"""
+    output.mkdir(parents=True, exist_ok=True)
+    seeds = tuple(seeds)
+    records: dict[str, list[dict]] = {name: [] for name in (
+        "network_summary", "candidate_loop_stats", "scenario_summary",
+        "algorithm_summary", "event_log", "recovery_timeline", "convergence")}
+    snapshots: dict = {"networks": {}, "runs": {}}
+    sampled_candidates = (per_type_limit is not None
+                          and any(item in phases for item in ("1", "3", "4", "5")))
+    metadata = dict(created_utc=datetime.now(timezone.utc).isoformat(),
+                    network_seeds=seeds, budget=budget,
+                    candidate_per_type_limit=per_type_limit,
+                    candidate_pool_is_sampled=sampled_candidates,
+                    exploratory_budget_resample=exploratory_budget_resample,
+                    dataset_status=("EXPLORATORY" if sampled_candidates
+                                    or exploratory_budget_resample else "FORMAL"),
+                    horizon=horizon, phases=phases,
+                    generator_failed_attempts_are_recorded=True,
+                    python_version=sys.version,
+                    model_parameters=asdict(case_parameters(136)),
+                    role_groups=[asdict(group) for group in GROUPS],
+                    algorithm_parameters={
+                        "RA": "random feasible assignment, one objective evaluation per trial",
+                        "Greedy": "maximum positive marginal P gain",
+                        "GA": {"population": 50, "generations": 100,
+                               "crossover_probability": .8, "mutation_probability": .1,
+                               "elite": 1},
+                        "ACO": {"ants": 50, "iterations": 100, "alpha": 1,
+                                "beta": 2, "evaporation": .2,
+                                "initial_pheromone": 1},
+                    })
+    source_root = Path(__file__).resolve().parents[3]
+    metadata["source_sha256"] = {
+        str(path.relative_to(source_root)).replace("\\", "/"):
+        hashlib.sha256(path.read_bytes()).hexdigest()
+        for path in sorted((source_root / "src" / "ssw").rglob("*.py"))
+    }
+    for seed in seeds:
+        case = generate_case(seed,
+                             exploratory_budget_resample=exploratory_budget_resample)
+        bundle = case.bundle
+        print(f"seed={seed} attempt={bundle.attempt}", flush=True)
+        catalog = None
+        if any(item in phases for item in ("1", "2", "3", "4", "5")):
+            records["network_summary"].append(_network_record(case, phase="main"))
+            snapshots["networks"][str(seed)] = _snapshot(case)
+            if any(item in phases for item in ("1", "3", "4", "5")) and (
+                    "4" not in phases or seed in seeds[:10] or
+                    any(item in phases for item in ("1", "3", "5"))):
+                catalog = build_catalog(bundle.network, seed=seed,
+                                        per_type_limit=per_type_limit)
+                records["candidate_loop_stats"].extend(
+                    dict(phase="main", seed=seed, target_id=tid, loop_type=kind,
+                         candidate_count=count,
+                         retained_count=sum(loop.loop_type == kind
+                                            for loop in catalog.loops[tid]),
+                         sampled=catalog.sampled)
+                    for (tid, kind), count in catalog.counts.items())
+                print(f"seed={seed} main candidates={sum(catalog.counts.values())}",
+                      flush=True)
+            if "2" in phases or "3" in phases or "5" in phases:
+                wanted = (ALL_SCENARIOS if "2" in phases else MEDIUM)
+                scenarios = {name: make_scenario(bundle.network, bundle.initial_state,
+                                                 name, seed=_fault_seed(seed, name))
+                             for name in wanted}
+                for scenario in scenarios.values():
+                    records["scenario_summary"].append(
+                        _scenario_record("main", seed, scenario))
+                if "3" in phases:
+                    assert catalog is not None
+                    for name in MEDIUM:
+                        scenario = scenarios[name]
+                        for algorithm in ("M0", *ALGORITHMS):
+                            repeats = 3 if algorithm in ("RA", "GA", "ACO") else 1
+                            for repeat in range(repeats):
+                                _run_one(bundle, scenario, catalog, phase="main",
+                                         algorithm=algorithm, repeat=repeat,
+                                         budget=budget, horizon=horizon,
+                                         summary=records["algorithm_summary"],
+                                         events=records["event_log"],
+                                         timeline=records["recovery_timeline"],
+                                         convergence=records["convergence"],
+                                         snapshots=snapshots)
+                    print(f"seed={seed} algorithm comparison complete", flush=True)
+                if "5" in phases and seed in seeds[:10]:
+                    assert catalog is not None
+                    # 同一初始配置和故障对象下只更改 S/D 容量。
+                    scenario = scenarios["B"]
+                    for label, current in (("base", case), ("higher", _higher_capacity(case))):
+                        from ssw.disturbances import apply_fault
+                        damaged = current.bundle.initial_state
+                        for fault in scenario.faults:
+                            damaged = apply_fault(current.bundle.network, damaged, fault)
+                        capacity_scenario = replace(scenario, damaged_state=damaged)
+                        for algorithm in ("M0", *ALGORITHMS):
+                            repeats = 3 if algorithm in ("RA", "GA", "ACO") else 1
+                            for repeat in range(repeats):
+                                _run_one(current.bundle, capacity_scenario, catalog,
+                                         phase=f"capacity_{label}",
+                                         algorithm=algorithm, repeat=repeat,
+                                         budget=budget, horizon=horizon,
+                                         summary=records["algorithm_summary"],
+                                         events=records["event_log"],
+                                         timeline=records["recovery_timeline"],
+                                         convergence=records["convergence"],
+                                         snapshots=snapshots)
+                    print(f"seed={seed} capacity comparison complete", flush=True)
+        if "4" in phases and seed in seeds[:10]:
+            for scale in (68, 136, 204):
+                scaled = case if scale == 136 else generate_case(
+                    seed, scale,
+                    exploratory_budget_resample=exploratory_budget_resample)
+                b = scaled.bundle
+                records["network_summary"].append(_network_record(scaled,
+                                                                   phase=f"scale_{scale}"))
+                scenario = make_scenario(b.network, b.initial_state, "D",
+                                         seed=_fault_seed(seed, "D"))
+                records["scenario_summary"].append(
+                    _scenario_record(f"scale_{scale}", seed, scenario))
+                scaled_catalog = (catalog if scale == 136 else build_catalog(
+                    b.network, seed=seed, per_type_limit=per_type_limit))
+                assert scaled_catalog is not None
+                records["candidate_loop_stats"].extend(
+                    dict(phase=f"scale_{scale}", seed=seed,
+                         target_id=tid, loop_type=kind, candidate_count=count,
+                         retained_count=sum(loop.loop_type == kind
+                                            for loop in scaled_catalog.loops[tid]),
+                         sampled=scaled_catalog.sampled)
+                    for (tid, kind), count in scaled_catalog.counts.items())
+                for algorithm in ALGORITHMS:
+                    repeats = 3 if algorithm in ("RA", "GA", "ACO") else 1
+                    for repeat in range(repeats):
+                        _run_one(b, scenario, scaled_catalog, phase=f"scale_{scale}",
+                                 algorithm=algorithm, repeat=repeat,
+                                 budget=budget, horizon=horizon,
+                                 summary=records["algorithm_summary"],
+                                 events=records["event_log"],
+                                 timeline=records["recovery_timeline"],
+                                 convergence=records["convergence"],
+                                 snapshots=snapshots)
+                print(f"seed={seed} scale={scale} complete", flush=True)
+    records["condition_statistics"] = _aggregate(records["algorithm_summary"])
+    records["network_statistics"] = _network_statistics(records["network_summary"])
+    records["disturbance_statistics"] = _scenario_statistics(
+        records["scenario_summary"])
+    records["paired_comparisons"] = _paired_statistics(
+        records["algorithm_summary"])
+    for name, rows in records.items():
+        _write_csv(output / f"{name}.csv", rows,
+                   _fields(rows, OUTPUT_FIELDS.get(name, ())))
+    (output / "network_snapshots.json").write_text(
+        json.dumps(snapshots, ensure_ascii=False, indent=2), encoding="utf-8")
+    (output / "parameters.json").write_text(
+        json.dumps(metadata, ensure_ascii=False, indent=2), encoding="utf-8")
+    return {name: len(rows) for name, rows in records.items()}
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--output", type=Path, default=Path("outputs/chapter4"))
+    parser.add_argument("--seeds", nargs="+", type=int, default=list(range(1001, 1031)))
+    parser.add_argument("--budget", type=int, default=5000)
+    parser.add_argument("--candidate-limit", type=int, default=256,
+                        help="每目标每种循环保留的高效能+蓄水池样本数；报告将标明近似")
+    parser.add_argument("--horizon", type=float, default=30)
+    parser.add_argument("--phases", nargs="+", default=list("12345"))
+    parser.add_argument("--exploratory-budget-resample", action="store_true",
+                        help="仅探索用：预算耗尽时记录原因并重新抽样，正式实验不得使用")
+    args = parser.parse_args()
+    counts = run_experiments(args.output, seeds=args.seeds, budget=args.budget,
+                             per_type_limit=args.candidate_limit,
+                             horizon=args.horizon, phases=tuple(args.phases),
+                             exploratory_budget_resample=args.exploratory_budget_resample)
+    print(json.dumps(counts, ensure_ascii=False, indent=2))
+
+
+if __name__ == "__main__":
+    main()

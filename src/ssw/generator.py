@@ -53,18 +53,23 @@ def _initial_assignment(network: NetworkDefinition, params: ModelParameters
     usage = {rid: 0 for rid in resources}
     chosen: dict[str, CombatLoop] = {}
     examined = 0
+    backtracks = 0
     budget_exhausted = False
+    last_target = ""
 
     def assign(index: int) -> bool:
-        nonlocal examined, budget_exhausted
+        nonlocal examined, backtracks, budget_exhausted, last_target
+        if budget_exhausted:
+            return False
         if index == len(order):
             return True
         tid = order[index]
         for loop in candidates[tid]:
-            examined += 1
-            if examined > params.initial_search_budget:
+            if examined >= params.initial_search_budget:
                 budget_exhausted = True
+                last_target = tid
                 return False
+            examined += 1
             if any(usage[rid] >= resources[rid].capacity for rid in loop.resources):
                 continue
             for rid in loop.resources:
@@ -72,14 +77,19 @@ def _initial_assignment(network: NetworkDefinition, params: ModelParameters
             chosen[tid] = loop
             if assign(index + 1):
                 return True
+            backtracks += 1
             del chosen[tid]
             for rid in loop.resources:
                 usage[rid] -= 1
+            if budget_exhausted:
+                return False
         return False
 
     if not assign(0):
         if budget_exhausted:
-            return None, f"CL1 assignment search budget {params.initial_search_budget} exhausted"
+            return None, (f"CL1 assignment search budget {params.initial_search_budget} exhausted "
+                          f"at target={last_target}, examined={examined}, "
+                          f"backtracks={backtracks}")
         return None, "no capacity-feasible CL1 assignment in E0"
     return tuple((tid, chosen[tid]) for tid in target_ids), "complete"
 
@@ -96,6 +106,8 @@ def generate_network(seed: int = 42, params: ModelParameters | None = None
         network = NetworkDefinition(nodes, allowed, initial)
         assignments, last_reason = _initial_assignment(network, params)
         if assignments is None:
+            if "search budget" in last_reason:
+                raise RuntimeError(f"seed={seed}, attempt={attempt}: {last_reason}")
             continue
         prepared = frozenset(rid for _, loop in assignments if loop is not None
                              for rid in loop.resources)

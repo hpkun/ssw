@@ -1,0 +1,38 @@
+[
+  {
+    "figure": "fig01_spatial_deployment",
+    "caption": "节点空间部署及角色分组",
+    "source": "exported CSV/JSON",
+    "format": [
+      "PNG 300 DPI",
+      "SVG"
+    ]
+  },
+  {
+    "figure": "fig02_sdit_topology",
+    "caption": "初始有向拓扑与作战循环",
+    "source": "exported CSV/JSON",
+    "format": [
+      "PNG 300 DPI",
+      "SVG"
+    ]
+  },
+  {
+    "figure": "fig03_candidate_heatmap",
+    "caption": "目标—候选循环数量热力图",
+    "source": "exported CSV/JSON",
+    "format": [
+      "PNG 300 DPI",
+      "SVG"
+    ]
+  },
+  {
+    "figure": "fig04_loop_types",
+    "caption": "七类候选循环数量",
+    "source": "exported CSV/JSON",
+    "format": [
+      "PNG 300 DPI",
+      "SVG"
+    ]
+  }
+]

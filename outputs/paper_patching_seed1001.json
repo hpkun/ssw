@@ -1,0 +1,128 @@
+{
+  "seed": 1001,
+  "network_nodes": 136,
+  "scenario": "B",
+  "affected": [
+    "T02",
+    "T03",
+    "T19"
+  ],
+  "config": {
+    "radius": 2,
+    "similarity_threshold": 0.75,
+    "max_distance": 150.0,
+    "population_size": 100,
+    "generations": 300,
+    "crossover_probability": 0.7,
+    "mutation_probability": 0.1,
+    "directed_mutation_probability": 0.5,
+    "reference_points": 40,
+    "link_fixed_cost": 1.0,
+    "link_distance_cost": 0.02,
+    "link_fixed_delay": 5.0,
+    "link_distance_delay": 0.02,
+    "max_task_delay": 500.0
+  },
+  "patch_centers": [
+    "S16"
+  ],
+  "replacement_nodes": [
+    "S05",
+    "S06",
+    "S10",
+    "S12",
+    "S13",
+    "S14",
+    "S15",
+    "S26",
+    "S29",
+    "S30",
+    "S31",
+    "S32",
+    "S33",
+    "S34",
+    "S35",
+    "S36",
+    "S38",
+    "S47",
+    "S50",
+    "S51"
+  ],
+  "pareto_solutions": [
+    {
+      "task_recovery": 3.0,
+      "resource_cost": 35.87581228482486,
+      "task_delay": 69.93843912456947,
+      "network_effectiveness": 0.09321177434084824,
+      "plan": {
+        "T02": "CL1:T02:S32:D23:I17:T02",
+        "T03": "CL1:T03:S38:D13:I34:T03",
+        "T19": "CL1:T19:S26:D23:I15:T19"
+      }
+    },
+    {
+      "task_recovery": 2.0,
+      "resource_cost": 22.55895071411717,
+      "task_delay": 45.76533639632312,
+      "network_effectiveness": 0.0914290138860731,
+      "plan": {
+        "T02": "CL1:T02:S32:D23:I17:T02",
+        "T03": null,
+        "T19": "CL1:T19:S26:D23:I15:T19"
+      }
+    },
+    {
+      "task_recovery": 1.0,
+      "resource_cost": 13.273800251533574,
+      "task_delay": 22.95371607463977,
+      "network_effectiveness": 0.08654309553230367,
+      "plan": {
+        "T02": null,
+        "T03": null,
+        "T19": "CL1:T19:S26:D23:I15:T19"
+      }
+    },
+    {
+      "task_recovery": 1.0,
+      "resource_cost": 13.285150462583598,
+      "task_delay": 22.811620321683346,
+      "network_effectiveness": 0.08948310715548817,
+      "plan": {
+        "T02": "CL1:T02:S32:D23:I17:T02",
+        "T03": null,
+        "T19": null
+      }
+    },
+    {
+      "task_recovery": 0,
+      "resource_cost": 0,
+      "task_delay": 0,
+      "network_effectiveness": 0.08459718880171875,
+      "plan": {
+        "T02": null,
+        "T03": null,
+        "T19": null
+      }
+    }
+  ],
+  "evaluations": 30100,
+  "cpu_seconds": 17.927447699999902,
+  "selected_status": "VALID",
+  "selected_metrics": {
+    "P0": 0.09487633619994187,
+    "Pd": 0.08459718880171875,
+    "Pr": 0.09321177434084824,
+    "Er": 0.8380642095489964,
+    "Tr": 13.0,
+    "Teq": 8.202036115638458,
+    "Et": 0.9316496990363462,
+    "C_activation": 6.0,
+    "C_assignment": 3.0,
+    "C_link": 1.4068743806862245,
+    "Cr": 10.406874380686224,
+    "Rb": 0.7807822685994558,
+    "Cref": 17.25,
+    "Uc": 0.6237147322781451,
+    "Q": 0.48698540362703235
+  }
+}
