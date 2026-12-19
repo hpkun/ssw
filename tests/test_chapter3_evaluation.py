@@ -4,15 +4,19 @@ from math import isclose
 import pytest
 
 from ssw.disturbances import FaultEvent
-from ssw.effectiveness import NetworkEffectiveness
+from ssw.effectiveness import NetworkEffectiveness, evaluate_network
 from ssw.evaluation import (_recovery_measures, _standard_adjustment_cost,
                             evaluate_reconstruction)
 from ssw.operations import OperationRequest
-from ssw.models import NetworkDefinition
+from ssw.models import (CombatLoop, DirectedEdge, NetworkDefinition, ResourceNode,
+                        TargetNode)
 from ssw.parameters import ModelParameters
 from ssw.simulation import simulate
+from ssw.topology import edge_id
+from ssw.validation import validate_configuration
 
 from test_chapter2_dynamic_costs import _repair_case
+from test_chapter2_models_topology_loops import _template_network
 
 
 def _sample(time: float, value: float) -> NetworkEffectiveness:
@@ -72,6 +76,90 @@ def test_real_trace_hand_checked_effect_time_cost_and_reference_cost():
     assert [sample.time for sample in result.timeline] == [0, 2, 3, 4, 5, 10]
     assert all(sample.network_effectiveness == 0 for sample in result.timeline[:4])
     assert isclose(result.timeline[4].network_effectiveness, m.Pr)
+
+
+def test_two_targets_shared_failure_partial_recovery_and_shared_spare_costs():
+    base, first, initial = _template_network("CL1")
+    second_target = TargetNode("T2", (0, 0))
+    spare = ResourceNode("S_new", "S", (0, 0), .6, 100, 2, 2, 1, 1.5)
+
+    def edge(relation: str, source: str, target: str) -> DirectedEdge:
+        return DirectedEdge(edge_id(relation, source, target), source, target,
+                            relation, 0, 1.0 if relation == "SD" else None)
+
+    old_ts2 = edge("TS", "T2", first.resources[0])
+    old_it2 = edge("IT", first.resources[-1], "T2")
+    new_ts1 = edge("TS", "T", spare.node_id)
+    new_ts2 = edge("TS", "T2", spare.node_id)
+    new_sd = edge("SD", spare.node_id, first.resources[1])
+    network = NetworkDefinition(
+        base.nodes + (second_target, spare),
+        base.allowed_edges + (old_ts2, old_it2, new_ts1, new_ts2, new_sd),
+        base.initial_edge_ids | {old_ts2.edge_id, old_it2.edge_id},
+    )
+    old_second = CombatLoop("old:T2", "T2", "CL1",
+                            ("T2", *first.resources, "T2"),
+                            (old_ts2.edge_id, *first.edge_ids[1:-1], old_it2.edge_id))
+    new_first = CombatLoop("new:T", "T", "CL1",
+                           ("T", spare.node_id, *first.resources[1:], "T"),
+                           (new_ts1.edge_id, new_sd.edge_id, *first.edge_ids[2:]))
+    new_second = CombatLoop("new:T2", "T2", "CL1",
+                            ("T2", spare.node_id, *first.resources[1:], "T2"),
+                            (new_ts2.edge_id, new_sd.edge_id,
+                             first.edge_ids[2], old_it2.edge_id))
+    state = replace(
+        initial,
+        available_nodes=initial.available_nodes | {"T2", spare.node_id},
+        available_edges=initial.available_edges | {
+            old_ts2.edge_id, old_it2.edge_id, new_ts1.edge_id,
+            new_ts2.edge_id, new_sd.edge_id},
+        assignments=initial.assignments + (("T2", old_second),),
+    )
+    assert validate_configuration(network, state, require_complete=True).all_targets_operational
+    assert isclose(evaluate_network(network, state).network_effectiveness, .8 ** 3)
+
+    params = ModelParameters()
+    fault = FaultEvent("shared", "NODE_FAILURE", first.resources[0], 1)
+    partial_actions = (
+        OperationRequest("RESOURCE_ACTIVATE", spare.node_id),
+        OperationRequest("LINK_ENABLE", new_sd.edge_id),
+        OperationRequest("TASK_UNBIND", "T", resource_id=first.resources[0]),
+        OperationRequest("TASK_BIND", "T", new_first, resource_id=spare.node_id),
+    )
+    partial = simulate(network, state, (fault,), partial_actions, params)
+    damaged = evaluate_network(network, partial.state_at(1))
+    assert damaged.target_effectiveness == {"T": 0, "T2": 0}
+    partial_result = evaluate_reconstruction(network, partial, params,
+                                             observation_window=10)
+    assert isclose(partial_result.metrics.P0, .512)
+    assert partial_result.metrics.Pd == 0
+    assert isclose(partial_result.metrics.Pr, .384 / 2)
+    assert isclose(partial_result.metrics.Cref, 2 * 5.75)
+    assert (partial_result.metrics.C_activation,
+            partial_result.metrics.C_assignment,
+            partial_result.metrics.C_link,
+            partial_result.metrics.Cr) == (2, 1, 1, 4)
+    assert partial_result.metrics.Tr == 5
+    assert isclose(partial_result.metrics.Rb, .1875)
+    assert validate_configuration(network, partial.final_state).target_operational == {
+        "T": True, "T2": False}
+
+    full_actions = partial_actions + (
+        OperationRequest("TASK_UNBIND", "T2", resource_id=first.resources[0]),
+        OperationRequest("TASK_BIND", "T2", new_second, resource_id=spare.node_id),
+    )
+    full = simulate(network, state, (fault,), full_actions, params)
+    full_result = evaluate_reconstruction(network, full, params,
+                                          observation_window=10)
+    assert isclose(full_result.metrics.Pr, .384)
+    assert isclose(full_result.metrics.Cref, 11.5)
+    assert (full_result.metrics.C_activation,
+            full_result.metrics.C_assignment,
+            full_result.metrics.C_link,
+            full_result.metrics.Cr) == (2, 2, 1, 5)
+    assert validate_configuration(network, full.final_state).resource_usage[spare.node_id] == 2
+    assert full_result.metrics.Tr == 7
+    assert isclose(full_result.metrics.Rb, .3)
 
 
 def test_no_recovery_has_zero_gain_and_no_equivalent_time():
