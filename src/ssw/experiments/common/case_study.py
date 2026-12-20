@@ -52,6 +52,15 @@ class CaseStudyNetwork:
     bundle: GeneratedNetwork
     groups: tuple[tuple[str, str], ...]
     generation_failures: tuple[tuple[int, str], ...] = ()
+    generation_attempts: tuple[GenerationAttempt, ...] = ()
+
+
+@dataclass(frozen=True)
+class GenerationAttempt:
+    attempt: int
+    status: str
+    reason: str
+    examined: int
 
 
 @dataclass(frozen=True)
@@ -276,6 +285,7 @@ def generate_case(seed: int, num_nodes: int = 136,
         raise ValueError("node counts do not match requested case scale")
     last_reason = "no attempts made"
     failures: list[tuple[int, str]] = []
+    attempt_log: list[GenerationAttempt] = []
     for attempt in range(params.max_attempts):
         rng = _attempt_rng(seed, attempt)
         nodes, groups = _nodes(params, rng, num_nodes)
@@ -285,9 +295,9 @@ def generate_case(seed: int, num_nodes: int = 136,
         result = _initial_assignment_case(network, params, rng)
         assignments, last_reason = result.assignments, result.reason
         if assignments is None:
-            if result.status == "SEARCH_BUDGET_EXHAUSTED" and not exploratory_budget_resample:
-                raise RuntimeError(f"seed={seed}, attempt={attempt}: {last_reason}")
-            failures.append((attempt, last_reason))
+            attempt_log.append(GenerationAttempt(attempt, result.status,
+                                                 result.reason, result.examined))
+            failures.append((attempt, f"{result.status}: {last_reason}"))
             continue
         prepared = frozenset(rid for _, loop in assignments if loop is not None
                              for rid in loop.resources)
@@ -298,8 +308,15 @@ def generate_case(seed: int, num_nodes: int = 136,
             frozenset(edge.edge_id for edge in allowed), assignments)
         check = validate_configuration(network, state, require_complete=True)
         if check.is_legal and check.all_targets_operational:
+            attempt_log.append(GenerationAttempt(attempt, result.status,
+                                                 result.reason, result.examined))
             return CaseStudyNetwork(GeneratedNetwork(network, state, seed, attempt, params),
-                                    groups, tuple(failures))
-    raise RuntimeError(f"seed={seed}: no complete initial CL1 case in "
+                                    groups, tuple(failures), tuple(attempt_log))
+        reason = "initial configuration failed unified validation"
+        attempt_log.append(GenerationAttempt(attempt, "VALIDATION_FAILED",
+                                             reason, result.examined))
+        failures.append((attempt, f"VALIDATION_FAILED: {reason}"))
+        last_reason = reason
+    raise RuntimeError(f"seed={seed}: GENERATION_FAILED after "
                        f"{params.max_attempts} attempts; last failure: {last_reason}; "
-                       f"budget_exhaustions={sum('search budget' in r for _, r in failures)}")
+                       f"failures={failures}")

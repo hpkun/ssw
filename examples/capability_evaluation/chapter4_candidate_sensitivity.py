@@ -3,6 +3,8 @@
 import argparse
 from pathlib import Path
 import csv
+import hashlib
+import json
 import sys
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "src"))
@@ -13,6 +15,7 @@ from ssw.experiments.common.candidate_catalog import build_catalog
 from ssw.experiments.common.case_study import generate_case
 from ssw.experiments.capability_evaluation.runner import ALGORITHMS, ALL_SCENARIOS
 from ssw.experiments.capability_evaluation.scenarios import make_scenario
+from ssw.experiments.capability_evaluation.storage import source_hashes
 
 
 def main() -> None:
@@ -67,6 +70,18 @@ def main() -> None:
         writer = csv.DictWriter(stream, fieldnames=rows[0])
         writer.writeheader()
         writer.writerows(rows)
+    expected = len(args.seeds) * len(args.limits) * 2 * len(ALGORITHMS)
+    complete = (len(rows) == expected and len(set(
+        (row["seed"], row["scenario"], row["candidate_limit"], row["algorithm"])
+        for row in rows)) == expected)
+    summary = dict(status="PASS" if complete else "FAIL", seeds=args.seeds,
+                   limits=args.limits, budget=args.budget, scenarios=["B", "D"],
+                   sampling_rule="top_half_plus_reservoir",
+                   source_sha256=source_hashes(),
+                   csv_sha256=hashlib.sha256((output / "candidate_sensitivity.csv")
+                                      .read_bytes()).hexdigest(), rows=len(rows))
+    (output / "candidate_sensitivity.json").write_text(
+        json.dumps(summary, ensure_ascii=False, indent=2), encoding="utf-8")
     for row in rows:
         print("{seed} | {scenario} | {candidate_limit} | {algorithm} | {retained_candidates}/{total_candidates} | {best_P:.6f}".format(**row))
 

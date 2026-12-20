@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import argparse
 import csv
+import gzip
 import hashlib
 import json
 import sys
@@ -25,6 +26,8 @@ from .algorithms import search
 from .problem import CapabilityEvaluationProblem
 from .recovery_evaluator import execute_recovery
 from .scenarios import CaseScenario, make_scenario, used_objects
+from .storage import (open_manifest, read_seed, write_failure, write_seed,
+                      write_snapshot_archive)
 
 
 ALGORITHMS = ("RA", "Greedy", "GA", "ACO")
@@ -46,6 +49,8 @@ OUTPUT_FIELDS = {
     "condition_statistics": ("phase", "scenario", "algorithm", "n_networks"),
     "disturbance_statistics": ("phase", "scenario", "n_networks"),
     "paired_comparisons": ("phase", "scenario", "left", "right", "n_paired"),
+    "target_effectiveness": ("run_id", "phase", "seed", "scenario", "algorithm",
+                             "repeat", "target_id", "E0", "Ed", "Eplan", "EH"),
 }
 
 
@@ -83,6 +88,7 @@ def _network_record(case: CaseStudyNetwork, *, phase: str) -> dict:
     return dict(phase=phase, seed=bundle.seed, attempt=bundle.attempt,
                 initial_budget_exhaustions=sum("search budget" in reason
                                                for _, reason in case.generation_failures),
+                initial_examined=sum(item.examined for item in case.generation_attempts),
                 nodes=len(network.nodes), allowed_edges=len(network.allowed_edges),
                 initial_edges=len(network.initial_edge_ids),
                 P0=evaluate_network(network, bundle.initial_state).network_effectiveness,
@@ -97,7 +103,9 @@ def _snapshot(case: CaseStudyNetwork) -> dict:
     bundle = case.bundle
     return {
         "seed": bundle.seed, "attempt": bundle.attempt,
+        "parameters": asdict(bundle.parameters),
         "generation_failures": list(case.generation_failures),
+        "generation_attempts": [asdict(item) for item in case.generation_attempts],
         "nodes": [asdict(node) for node in bundle.network.nodes],
         "groups": dict(case.groups),
         "allowed_edges": [asdict(edge) for edge in bundle.network.allowed_edges],
@@ -140,7 +148,8 @@ def _run_one(bundle: GeneratedNetwork, scenario: CaseScenario,
              catalog: CandidateCatalog, *, phase: str, algorithm: str,
              repeat: int, budget: int, horizon: float,
              summary: list[dict], events: list[dict], timeline: list[dict],
-             convergence: list[dict], snapshots: dict) -> None:
+             convergence: list[dict], snapshots: dict,
+             target_effectiveness: list[dict] | None = None) -> None:
     run_id = f"{phase}:{bundle.seed}:{scenario.name}:{algorithm}:{repeat}"
     if algorithm == "M0":
         plan, result, healthy_count = {}, None, None
@@ -202,6 +211,31 @@ def _run_one(bundle: GeneratedNetwork, scenario: CaseScenario,
                exclusion_reason=recovered.exclusion_reason,
                **metrics)
     summary.append(row)
+    if target_effectiveness is not None:
+        from ssw.effectiveness import evaluate_network
+        pre = evaluate_network(bundle.network, bundle.initial_state)
+        damaged_effect = evaluate_network(bundle.network, scenario.damaged_state)
+        assignments = scenario.damaged_state.assignment_map()
+        assignments.update(plan)
+        planned_loops = [loop for loop in plan.values() if loop is not None]
+        info_edges = {edge.edge_id for edge in bundle.network.allowed_edges
+                      if edge.relation in ("SD", "DS", "DI", "SS", "DD")}
+        hypothetical = replace(
+            scenario.damaged_state, assignments=tuple(assignments.items()),
+            prepared_resources=scenario.damaged_state.prepared_resources | frozenset(
+                rid for loop in planned_loops for rid in loop.resources),
+            configured_info_edges=scenario.damaged_state.configured_info_edges | frozenset(
+                eid for loop in planned_loops for eid in loop.edge_ids if eid in info_edges))
+        planned_effect = evaluate_network(bundle.network, hypothetical)
+        final_effect = evaluate_network(bundle.network, recovered.trace.final_state)
+        for tid in pre.target_effectiveness:
+            target_effectiveness.append(dict(
+                run_id=run_id, phase=phase, seed=bundle.seed,
+                scenario=scenario.name, algorithm=algorithm, repeat=repeat,
+                target_id=tid, E0=pre.target_effectiveness[tid],
+                Ed=damaged_effect.target_effectiveness[tid],
+                Eplan=planned_effect.target_effectiveness[tid],
+                EH=final_effect.target_effectiveness[tid]))
     for event in recovered.trace.operations:
         events.append(dict(run_id=run_id, event_id=event.event_id,
                            type=event.operation_type, object_id=event.object_id,
@@ -396,25 +430,37 @@ def run_experiments(output: Path, *, seeds: Iterable[int] = range(1001, 1031),
                     budget: int = 5000, per_type_limit: int | None = 256,
                     horizon: float = 30.0, phases: tuple[str, ...] = ("1", "2", "3", "4", "5"),
                     exploratory_budget_resample: bool = False,
-                    formal_approved: bool = False
+                    formal_approved: bool = False, resume: bool = False,
+                    admission_dir: Path | None = None
                     ) -> dict[str, int]:
     """逐网络运行并保存完整条件表；候选抽样规模在元数据中显式标记。"""
+    if output.exists() and any(output.iterdir()) and not resume:
+        raise ValueError("output directory is not empty; use --resume or a new directory")
     output.mkdir(parents=True, exist_ok=True)
     seeds = tuple(seeds)
     records: dict[str, list[dict]] = {name: [] for name in (
         "network_summary", "candidate_loop_stats", "scenario_summary",
-        "algorithm_summary", "event_log", "recovery_timeline", "convergence")}
+        "algorithm_summary", "event_log", "recovery_timeline", "convergence",
+        "target_effectiveness")}
     snapshots: dict = {"networks": {}, "runs": {}}
     sampled_candidates = (per_type_limit is not None
                           and any(item in phases for item in ("1", "3", "4", "5")))
     complete_protocol = (seeds == tuple(range(1001, 1031))
                          and phases == ("1", "2", "3", "4", "5")
                          and budget == 5000)
-    if formal_approved and (not complete_protocol or exploratory_budget_resample):
+    if formal_approved and (not complete_protocol or exploratory_budget_resample
+                            or per_type_limit != 1024 or horizon != 160.0
+                            or case_parameters().initial_search_budget != 100_000
+                            or case_parameters().max_attempts != 200):
         raise ValueError("formal approval requires the complete strict protocol")
     protocol = dict(network_seeds=seeds, budget=budget, horizon=horizon,
                     phases=phases, candidate_per_type_limit=per_type_limit,
-                    exploratory_budget_resample=exploratory_budget_resample)
+                    exploratory_budget_resample=exploratory_budget_resample,
+                    initial_search_budget=case_parameters().initial_search_budget,
+                    max_attempts=case_parameters().max_attempts,
+                    attempt_rule="_attempt_rng(seed, attempt)",
+                    sampling_rule="top_half_plus_reservoir",
+                    repeats={"RA": 3, "Greedy": 1, "GA": 3, "ACO": 3})
     metadata = dict(created_utc=datetime.now(timezone.utc).isoformat(),
                     network_seeds=seeds, budget=budget,
                     candidate_per_type_limit=per_type_limit,
@@ -453,9 +499,73 @@ def run_experiments(output: Path, *, seeds: Iterable[int] = range(1001, 1031),
         hashlib.sha256(path.read_bytes()).hexdigest()
         for path in sorted((source_root / "src" / "ssw").rglob("*.py"))
     }
+    if formal_approved:
+        evidence_root = admission_dir or output.parent
+        evidence_files = (
+            evidence_root / "revision_v4_generator_preflight" / "preflight.json",
+            evidence_root / "revision_v4_candidate_sensitivity" / "candidate_sensitivity.json",
+            evidence_root / "revision_v4_h160_a30_pilot" / "pilot.json",
+        )
+        try:
+            preflight, sensitivity, pilot = (json.loads(path.read_text(encoding="utf-8"))
+                                             for path in evidence_files)
+        except FileNotFoundError as exc:
+            raise ValueError(f"missing formal admission evidence: {exc.filename}") from exc
+        if (preflight["status"] != "PASS"
+                or preflight["seeds"] != list(range(1001, 1031))
+                or len(preflight["results"]) != 30
+                or [row["seed"] for row in preflight["results"]]
+                != list(range(1001, 1031))
+                or any(row["status"] != "SUCCESS" for row in preflight["results"])
+                or preflight["initial_search_budget"] != 100_000
+                or preflight["max_attempts"] != 200
+                or sensitivity["status"] != "PASS"
+                or sensitivity["seeds"] != list(range(1001, 1006))
+                or sensitivity["limits"] != [128, 256, 512, 1024]
+                or sensitivity["scenarios"] != ["B", "D"]
+                or sensitivity["rows"] != 160
+                or sensitivity["budget"] != 5000
+                or pilot["status"] != "PASS"
+                or pilot["seeds"] != list(range(1001, 1006))
+                or pilot["scenarios"] != ["A30"]
+                or pilot["budget"] != 5000
+                or pilot["candidate_per_type_limit"] != 1024
+                or pilot["trial_horizon"] != 160.0
+                or pilot["n_runs"] != 50
+                or len(pilot["runs"]) != 50
+                or pilot["n_trial_truncated"] != 0
+                or pilot["n_full_truncated"] != 0
+                or any(not row["full_plan_completed"]
+                       or not row["trial_plan_completed"]
+                       or row["complete_time"] >= 160.0
+                       for row in pilot["runs"])
+                or any(item["source_sha256"] != metadata["source_sha256"]
+                       for item in (preflight, sensitivity, pilot))):
+            raise ValueError("formal admission evidence is incomplete or stale")
+        csv_path = evidence_files[1].with_name("candidate_sensitivity.csv")
+        if hashlib.sha256(csv_path.read_bytes()).hexdigest() != sensitivity["csv_sha256"]:
+            raise ValueError("candidate sensitivity evidence hash mismatch")
+        metadata["admission_evidence_sha256"] = {
+            str(path): hashlib.sha256(path.read_bytes()).hexdigest()
+            for path in evidence_files}
+    checkpoint_dir = output / "checkpoints"
+    normalized_protocol = json.loads(json.dumps(protocol))
+    manifest = open_manifest(checkpoint_dir, normalized_protocol,
+                             metadata["source_sha256"], resume=resume)
     for seed in seeds:
-        case = generate_case(seed,
-                             exploratory_budget_resample=exploratory_budget_resample)
+        if str(seed) in manifest["completed"]:
+            read_seed(checkpoint_dir, manifest["completed"][str(seed)])
+            print(f"seed={seed} recovered from checkpoint", flush=True)
+            continue
+        start_counts = {name: len(rows) for name, rows in records.items()}
+        old_networks = set(snapshots["networks"])
+        old_runs = set(snapshots["runs"])
+        try:
+            case = generate_case(seed,
+                                 exploratory_budget_resample=exploratory_budget_resample)
+        except Exception as exc:
+            write_failure(checkpoint_dir, manifest, seed, str(exc))
+            raise
         bundle = case.bundle
         print(f"seed={seed} attempt={bundle.attempt}", flush=True)
         catalog = None
@@ -505,7 +615,8 @@ def run_experiments(output: Path, *, seeds: Iterable[int] = range(1001, 1031),
                                          events=records["event_log"],
                                          timeline=records["recovery_timeline"],
                                          convergence=records["convergence"],
-                                         snapshots=snapshots)
+                                         snapshots=snapshots,
+                                         target_effectiveness=records["target_effectiveness"])
                     print(f"seed={seed} algorithm comparison complete", flush=True)
                 if "5" in phases and seed in seeds[:10]:
                     assert catalog is not None
@@ -532,7 +643,8 @@ def run_experiments(output: Path, *, seeds: Iterable[int] = range(1001, 1031),
                                          events=records["event_log"],
                                          timeline=records["recovery_timeline"],
                                          convergence=records["convergence"],
-                                         snapshots=snapshots)
+                                         snapshots=snapshots,
+                                         target_effectiveness=records["target_effectiveness"])
                     print(f"seed={seed} capacity comparison complete", flush=True)
         if "4" in phases and seed in seeds[:10]:
             for scale in (68, 136, 204):
@@ -572,8 +684,36 @@ def run_experiments(output: Path, *, seeds: Iterable[int] = range(1001, 1031),
                                  events=records["event_log"],
                                  timeline=records["recovery_timeline"],
                                  convergence=records["convergence"],
-                                 snapshots=snapshots)
+                                 snapshots=snapshots,
+                                 target_effectiveness=records["target_effectiveness"])
                 print(f"seed={seed} scale={scale} complete", flush=True)
+        seed_payload = {
+            "records": {name: rows[start_counts[name]:]
+                        for name, rows in records.items()},
+            "networks": {key: snapshots["networks"][key]
+                         for key in set(snapshots["networks"]) - old_networks},
+            "runs": {key: snapshots["runs"][key]
+                     for key in set(snapshots["runs"]) - old_runs},
+        }
+        write_seed(checkpoint_dir, manifest, seed, seed_payload)
+        for name, rows in records.items():
+            del rows[start_counts[name]:]
+        for key in seed_payload["networks"]:
+            del snapshots["networks"][key]
+        for key in seed_payload["runs"]:
+            del snapshots["runs"][key]
+    for seed in seeds:
+        payload = read_seed(checkpoint_dir, manifest["completed"][str(seed)])
+        for name, rows in payload["records"].items():
+            records[name].extend(rows)
+        snapshots["networks"].update(payload["networks"])
+        snapshots["runs"].update(payload["runs"])
+    metadata["candidate_pool_is_sampled"] = any(
+        row["sampled"] for row in records["candidate_loop_stats"])
+    if formal_approved:
+        metadata["dataset_status"] = ("FORMAL_APPROXIMATE"
+                                      if metadata["candidate_pool_is_sampled"]
+                                      else "FORMAL_EXHAUSTIVE")
     records["condition_statistics"] = _aggregate(records["algorithm_summary"])
     records["network_statistics"] = _network_statistics(records["network_summary"])
     records["disturbance_statistics"] = _scenario_statistics(
@@ -581,12 +721,20 @@ def run_experiments(output: Path, *, seeds: Iterable[int] = range(1001, 1031),
     records["paired_comparisons"] = _paired_statistics(
         records["algorithm_summary"])
     for name, rows in records.items():
-        _write_csv(output / f"{name}.csv", rows,
-                   _fields(rows, OUTPUT_FIELDS.get(name, ())))
-    (output / "network_snapshots.json").write_text(
-        json.dumps(snapshots, ensure_ascii=False, indent=2), encoding="utf-8")
+        path = output / f"{name}.csv"
+        _write_csv(path, rows, _fields(rows, OUTPUT_FIELDS.get(name, ())))
+        if path.stat().st_size > 4 * 1024 * 1024:
+            compressed = gzip.compress(path.read_bytes(), compresslevel=6)
+            if len(compressed) > 10 * 1024 * 1024:
+                raise RuntimeError(f"export part exceeds 10 MB: {path.name}")
+            path.with_suffix(".csv.gz").write_bytes(compressed)
+            path.unlink()
+    write_snapshot_archive(output, snapshots)
     (output / "parameters.json").write_text(
         json.dumps(metadata, ensure_ascii=False, indent=2), encoding="utf-8")
+    size = sum(path.stat().st_size for path in output.rglob("*") if path.is_file())
+    if size > 50 * 1024 * 1024:
+        raise RuntimeError(f"dataset exceeds 50 MB ({size} bytes); checkpoints retained")
     return {name: len(rows) for name, rows in records.items()}
 
 
@@ -604,12 +752,17 @@ def main() -> None:
                         help="仅探索用：预算耗尽时记录原因并重新抽样，正式实验不得使用")
     parser.add_argument("--formal-approved", action="store_true",
                         help="仅在候选敏感性和观察窗 pilot 已验收后用于完整严格协议")
+    parser.add_argument("--resume", action="store_true",
+                        help="仅恢复协议和源码哈希完全一致的逐种子检查点")
+    parser.add_argument("--admission-dir", type=Path,
+                        help="正式准入三项预检结果的共同父目录")
     args = parser.parse_args()
     counts = run_experiments(args.output, seeds=args.seeds, budget=args.budget,
                              per_type_limit=args.candidate_limit,
                              horizon=args.horizon, phases=tuple(args.phases),
                              exploratory_budget_resample=args.exploratory_budget_resample,
-                             formal_approved=args.formal_approved)
+                             formal_approved=args.formal_approved,
+                             resume=args.resume, admission_dir=args.admission_dir)
     print(json.dumps(counts, ensure_ascii=False, indent=2))
 
 

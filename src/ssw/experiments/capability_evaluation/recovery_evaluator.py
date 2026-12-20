@@ -5,7 +5,8 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Mapping
 
-from ssw.evaluation import ReconstructionEvaluation, evaluate_reconstruction
+from ssw.evaluation import (RecoveryEnvelopeError, ReconstructionEvaluation,
+                            evaluate_reconstruction)
 from ssw.models import CombatLoop, GeneratedNetwork
 from ssw.simulation import SimulationTrace
 
@@ -42,7 +43,7 @@ def execute_recovery(bundle: GeneratedNetwork, scenario: CaseScenario,
                 plan_completed=execution.plan_completed)
             status = execution.status
             reason = None
-        except ValueError as exc:
+        except RecoveryEnvelopeError as exc:
             evaluation, status, reason = None, "OUT_OF_ENVELOPE", str(exc)
     return RecoveryRun(execution.trace, evaluation, execution.plan_completed,
                        execution.recovery_completed, execution.any_recovery,

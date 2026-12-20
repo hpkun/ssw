@@ -11,6 +11,19 @@ conda run --no-capture-output -n ssw python examples/capability_evaluation/chapt
 conda run --no-capture-output -n ssw python examples/capability_evaluation/chapter4_verify.py outputs/capability_evaluation/main
 ```
 
-`chapter4_run.py` 支持 `--seeds`、`--phases`、`--budget`、`--horizon`、`--candidate-limit`。严格初始配置在部分预设种子上可能因搜索预算耗尽而停止；预算耗尽不是不可行性证明，不能静默重抽。仅显式使用 `--exploratory-budget-resample` 才允许探索性重抽，并在元数据中标注。`--formal-approved` 只适用于完整严格协议且前置候选与观察窗验收已完成的情况。
+`chapter4_run.py` 支持 `--seeds`、`--phases`、`--budget`、`--horizon`、`--candidate-limit` 和 `--resume`。初始配置搜索耗尽预算时记录 `SEARCH_BUDGET_EXHAUSTED` 并按 `_attempt_rng(seed, attempt)` 确定性重试，最多 200 次；仍未成功则显式报 `GENERATION_FAILED`，不跳过种子。候选数不超过 K 时完整保留，超过 K 才采样，`sampled` 记录实际情况。新运行使用空目录；续跑校验协议和源码 SHA-256，并验证每份压缩检查点。历史输出不覆盖。
+
+正式准入锁定种子 1001–1030、五阶段、预算 5000、K=1024、H=160、初始搜索预算 100000、最多 200 次尝试。必须先在同一源码下生成 30 种子初始网络预检、五种子 K=128/256/512/1024 候选敏感性、五种子 A30/H160 pilot 三份 `PASS` 证据；`--formal-approved` 本身不能跳过审查。以下长批量命令由使用者依次运行，本项目开发验收只运行短测试与 smoke：
+
+```powershell
+conda run --no-capture-output -n ssw python examples/capability_evaluation/chapter4_preflight.py --output outputs/capability_evaluation/revision_v4_generator_preflight
+conda run --no-capture-output -n ssw python examples/capability_evaluation/chapter4_candidate_sensitivity.py --output outputs/capability_evaluation/revision_v4_candidate_sensitivity --limits 128 256 512 1024 --budget 5000
+conda run --no-capture-output -n ssw python examples/capability_evaluation/chapter4_revision_pilot.py --output outputs/capability_evaluation/revision_v4_h160_a30_pilot --scenarios A30 --candidate-limit 1024 --budget 5000 --trial-horizon 160
+conda run --no-capture-output -n ssw python examples/capability_evaluation/chapter4_run.py --output outputs/capability_evaluation/revision_v4_formal --phases 1 2 3 4 5 --budget 5000 --candidate-limit 1024 --horizon 160 --admission-dir outputs/capability_evaluation --formal-approved
+conda run --no-capture-output -n ssw python examples/capability_evaluation/chapter4_verify.py outputs/capability_evaluation/revision_v4_formal
+conda run --no-capture-output -n ssw python examples/capability_evaluation/chapter4_plot.py outputs/capability_evaluation/revision_v4_formal
+```
+
+中断后在相同源码下给运行命令追加 `--resume`。`target_effectiveness.csv` 提供逐运行、逐目标的 `E0/Ed/Eplan/EH`。超过 4 MB 的事件、曲线、收敛表自动压缩为 `.csv.gz`；网络快照超过 4 MB 时写为由 `network_snapshots.parts.json` 索引的 gzip 分片。绘图和校验器兼容原始及压缩格式。默认图表只输出 300 DPI PNG，需要 SVG 时加 `--svg`。校验器从保存的网络和事件独立回放并复算目标效能、成本和第三章指标。场景比较图标注独立网络样本数；容量比较按同种子配对并显示均值、标准差与 95% 区间。正式候选发生采样时结果标记为 `FORMAL_APPROXIMATE`，不能称为全候选最优。
 
 历史 A 文件已移至 `outputs/capability_evaluation/`，原目录名、文件内容与正式/探索性元数据均保留。`outputs/migration_manifest.json` 提供路径映射。新实验输出请使用 `main/`、`pilot/` 或新的自定义目录；不要将旧目录当作新代码的可续跑缓存。

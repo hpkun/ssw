@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import argparse
 import csv
+import gzip
 import json
 from bisect import bisect_right
 from collections import defaultdict
@@ -18,6 +19,7 @@ import matplotlib.pyplot as plt
 from matplotlib.lines import Line2D
 
 from .runner import _ci95
+from .storage import MAX_DATASET_BYTES, read_snapshot_archive
 
 
 COLORS = {"M0": "#60656B", "RA": "#4477AA", "Greedy": "#EE6677",
@@ -27,6 +29,7 @@ KINDS = {"S": ("#4477AA", "^"), "D": ("#EE6677", "s"),
 RELATION_COLORS = {"TS": "#AA4499", "SD": "#4477AA", "DS": "#66CCEE",
                    "DI": "#228833", "IT": "#CCBB44", "SS": "#999933",
                    "DD": "#BBBBBB"}
+_EXPORT_SVG = True  # 直接调用绘图辅助函数兼容旧接口；plot_all 默认仅导出 PNG。
 
 
 def _style() -> None:
@@ -41,9 +44,11 @@ def _style() -> None:
 
 
 def _read(path: Path) -> list[dict]:
-    if not path.exists():
+    if not path.exists() and not path.with_suffix(path.suffix + ".gz").exists():
         return []
-    with path.open(encoding="utf-8-sig", newline="") as stream:
+    stream_path = path if path.exists() else path.with_suffix(path.suffix + ".gz")
+    opener = gzip.open if stream_path.suffix == ".gz" else open
+    with opener(stream_path, "rt", encoding="utf-8-sig", newline="") as stream:
         return list(csv.DictReader(stream))
 
 
@@ -60,10 +65,16 @@ def _mean_ci(values: list[float]) -> tuple[float, float]:
 def _save(fig, directory: Path, name: str, caption: str,
           manifest: list[dict]) -> None:
     fig.savefig(directory / f"{name}.png", dpi=300, bbox_inches="tight")
-    fig.savefig(directory / f"{name}.svg", bbox_inches="tight")
+    if _EXPORT_SVG:
+        fig.savefig(directory / f"{name}.svg", bbox_inches="tight")
     plt.close(fig)
     manifest.append({"figure": name, "caption": caption,
-                     "source": "exported CSV/JSON", "format": ["PNG 300 DPI", "SVG"]})
+                     "source": "exported CSV/JSON",
+                     "format": ["PNG 300 DPI", "SVG"] if _EXPORT_SVG else ["PNG 300 DPI"]})
+    total = sum(path.stat().st_size for path in directory.parent.rglob("*")
+                if path.is_file())
+    if total > MAX_DATASET_BYTES:
+        raise RuntimeError(f"dataset and figures exceed 50 MB ({total} bytes)")
 
 
 def _network_axes(ax, snapshot: dict, *, edges: bool = False,
@@ -436,9 +447,15 @@ def _figure_scale_capacity(rows: list[dict], out: Path,
                 for position, method in zip(x, methods):
                     sample = paired_values[method][group]
                     if sample:
-                        ax.bar(position, mean(sample), width=.34,
+                        center, sd, low, high = _ci95(sample)
+                        ax.bar(position, center, width=.34,
+                               yerr=high - center, capsize=2,
                                label=group if not labeled else None,
                                color="#4477AA" if j == 0 else "#EE6677")
+                        ax.annotate(f"n={len(sample)}\nsd={sd:.3g}",
+                                    (position, center), xytext=(0, 4),
+                                    textcoords="offset points", fontsize=5,
+                                    ha="center", rotation=90)
                         labeled = True
             if not has_paired:
                 ax.text(.5, .5, "No eligible paired samples",
@@ -454,17 +471,104 @@ def _figure_scale_capacity(rows: list[dict], out: Path,
         _save(fig, out, "fig14_capacity_sensitivity", "资源并发容量对有效性、成本与综合评分的影响", manifest)
 
 
-def plot_all(data_dir: Path) -> list[dict]:
+def _figure_condition_comparisons(rows: list[dict], out: Path,
+                                  manifest: list[dict]) -> None:
+    """以独立网络种子为统计单位绘制场景均值和配对容量差值。"""
+    methods = ("M0", "RA", "Greedy", "GA", "ACO")
+    scenarios = ("A10", "A20", "A30", "B", "C05", "C10", "C15", "D")
+    if any(row["phase"] == "main" for row in rows):
+        fig, axes = plt.subplots(3, 1, figsize=(11, 10), sharex=True,
+                                 layout="constrained")
+        for ax, field in zip(axes, ("Q", "Er", "Cr")):
+            for index, method in enumerate(methods):
+                xs, ys, errors = [], [], []
+                for position, scenario in enumerate(scenarios):
+                    by_seed = defaultdict(list)
+                    for row in rows:
+                        value = _number(row, field)
+                        if (row["phase"] == "main" and row["scenario"] == scenario
+                                and row["algorithm"] == method and value is not None):
+                            by_seed[row["seed"]].append(value)
+                    sample = [mean(group) for group in by_seed.values()]
+                    if sample:
+                        center, _, low, high = _ci95(sample)
+                        x = position + (index - 2) * .12
+                        xs.append(x)
+                        ys.append(center)
+                        errors.append(high - center)
+                        ax.annotate(f"n={len(sample)}", (x, center), xytext=(0, 5),
+                                    textcoords="offset points", fontsize=5,
+                                    ha="center", rotation=90)
+                if xs:
+                    ax.errorbar(xs, ys, yerr=errors, color=COLORS[method],
+                                marker="o", ms=3, capsize=2, label=method)
+            ax.set_ylabel(field)
+            ax.grid(axis="y", color="#E5E5E5", lw=.5)
+        axes[-1].set_xticks(range(len(scenarios)), scenarios)
+        axes[0].legend(ncol=5, frameon=False)
+        _save(fig, out, "fig15_scenario_condition_comparison",
+              "场景条件下 Q、Er 与 Cr 的独立网络均值及95%区间", manifest)
+
+    capacity = [row for row in rows if row["phase"] in
+                ("capacity_base", "capacity_higher")]
+    if not capacity:
+        return
+    fig, axes = plt.subplots(1, 3, figsize=(11, 4), layout="constrained")
+    plotted = False
+    for ax, field in zip(axes, ("Q", "Er", "Cr")):
+        for index, method in enumerate(methods):
+            by_phase = {}
+            for phase in ("capacity_base", "capacity_higher"):
+                by_seed = defaultdict(list)
+                for row in capacity:
+                    value = _number(row, field)
+                    if (row["phase"] == phase and row["algorithm"] == method
+                            and value is not None):
+                        by_seed[row["seed"]].append(value)
+                by_phase[phase] = {seed: mean(group)
+                                   for seed, group in by_seed.items()}
+            common = sorted(set(by_phase["capacity_base"]) &
+                            set(by_phase["capacity_higher"]))
+            if not common:
+                continue
+            differences = [by_phase["capacity_higher"][seed] -
+                           by_phase["capacity_base"][seed] for seed in common]
+            center, sd, low, high = _ci95(differences)
+            ax.errorbar(index, center, yerr=high - center,
+                        color=COLORS[method], marker="o", capsize=3)
+            ax.annotate(f"n={len(common)}; sd={sd:.3g}", (index, center),
+                        xytext=(0, 7), textcoords="offset points", fontsize=6,
+                        rotation=90, ha="center")
+            plotted = True
+        ax.axhline(0, color="#999999", lw=.8)
+        ax.set_xticks(range(len(methods)), methods, rotation=30)
+        ax.set_ylabel(f"Δ {field} (higher − base)")
+        ax.grid(axis="y", color="#E5E5E5", lw=.5)
+    if plotted:
+        _save(fig, out, "fig16_capacity_paired_differences",
+              "同种子容量提升的 Q、Er 与 Cr 配对差值及95%区间", manifest)
+    else:
+        plt.close(fig)
+
+
+def plot_all(data_dir: Path, *, svg: bool = False) -> list[dict]:
+    global _EXPORT_SVG
     _style()
     out = data_dir / "figures"
     out.mkdir(parents=True, exist_ok=True)
     manifest: list[dict] = []
-    network_snapshots = json.loads((data_dir / "network_snapshots.json").read_text(
-        encoding="utf-8"))
+    network_snapshots = read_snapshot_archive(data_dir)
+    if network_snapshots is None:
+        raise FileNotFoundError(f"missing network snapshots in {data_dir}")
     params = json.loads((data_dir / "parameters.json").read_text(encoding="utf-8"))
     network_items = network_snapshots["networks"]
+    primary = sorted(key for key in network_items if key.isdecimal())
+    if network_items and not primary:
+        raise ValueError(f"no primary network seed in {data_dir}; "
+                         f"available keys: {sorted(network_items)}")
+    _EXPORT_SVG = svg
     if network_items:
-        seed = int(sorted(network_items, key=int)[0])
+        seed = int(primary[0])
         snapshot = network_items[str(seed)]
         _figure_network(snapshot, out, manifest)
         _figure_candidates(_read(data_dir / "candidate_loop_stats.csv"),
@@ -478,19 +582,22 @@ def plot_all(data_dir: Path) -> list[dict]:
     _figure_algorithms(algorithms, _read(data_dir / "convergence.csv"),
                        out, manifest)
     _figure_scale_capacity(algorithms, out, manifest)
+    _figure_condition_comparisons(algorithms, out, manifest)
     for entry in manifest:
         entry["dataset_status"] = params.get("dataset_status", "UNSPECIFIED")
         entry["network_count"] = len(network_items)
     (out / "figure_manifest.json").write_text(
         json.dumps(manifest, ensure_ascii=False, indent=2), encoding="utf-8")
+    _EXPORT_SVG = True
     return manifest
 
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("data_dir", type=Path)
+    parser.add_argument("--svg", action="store_true", help="also export vector SVG")
     args = parser.parse_args()
-    figures = plot_all(args.data_dir)
+    figures = plot_all(args.data_dir, svg=args.svg)
     print(f"Generated {len(figures)} figures in {args.data_dir / 'figures'}")
 
 

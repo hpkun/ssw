@@ -16,6 +16,7 @@ from ssw.experiments.common.case_study import generate_case
 from ssw.experiments.capability_evaluation.recovery_evaluator import execute_recovery
 from ssw.experiments.capability_evaluation.runner import ALGORITHMS, ALL_SCENARIOS, MEDIUM
 from ssw.experiments.capability_evaluation.scenarios import make_scenario
+from ssw.experiments.capability_evaluation.storage import source_hashes
 
 
 def main() -> None:
@@ -95,6 +96,15 @@ def main() -> None:
                   n_trial_truncated=sum(not row["trial_plan_completed"] for row in records),
                   n_full_truncated=sum(not row["full_plan_completed"] for row in records),
                   catalog_stats=catalog_stats, runs=records)
+    result["status"] = ("PASS" if args.seeds == list(range(1001, 1006))
+                        and args.scenarios == ["A30"] and args.budget == 5000
+                        and args.candidate_limit == 1024
+                        and args.trial_horizon == 160.0
+                        and result["n_trial_truncated"] == 0
+                        and result["n_full_truncated"] == 0
+                        and max(row["complete_time"] for row in records) < 160
+                        else "FAIL")
+    result["source_sha256"] = source_hashes()
     args.output.mkdir(parents=True, exist_ok=True)
     (args.output / "pilot.json").write_text(
         json.dumps(result, indent=2, ensure_ascii=False), encoding="utf-8")

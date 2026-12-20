@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+
 from dataclasses import dataclass, replace
 from math import isfinite
 
@@ -10,6 +11,10 @@ from .models import INFO_RELATIONS, NetworkDefinition
 from .operations import summarize_costs
 from .parameters import ModelParameters
 from .simulation import SimulationTrace
+
+
+class RecoveryEnvelopeError(ValueError):
+    """恢复轨迹越出受损值与期末值的评价包络。"""
 
 
 @dataclass(frozen=True)
@@ -113,7 +118,7 @@ def evaluate_reconstruction(network: NetworkDefinition, trace: SimulationTrace,
             or any(point.network_effectiveness < pd - tolerance
                    or point.network_effectiveness > pr + tolerance
                    for point in timeline)):
-        raise ValueError("recovery curve lies outside the damaged-to-final envelope")
+        raise RecoveryEnvelopeError("recovery curve lies outside the damaged-to-final envelope")
     er, teq, et, rb = _recovery_measures(tuple(timeline), p0, pd, pr,
                                         observation_window)
 

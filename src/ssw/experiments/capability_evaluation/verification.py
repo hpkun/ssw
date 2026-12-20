@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import csv
+import gzip
 import hashlib
 import json
 from collections import defaultdict
@@ -14,12 +15,34 @@ from ssw.disturbances import FaultEvent, apply_fault
 from ssw.effectiveness import evaluate_network
 from ssw.models import (INFO_RELATIONS, CombatLoop, DirectedEdge, NetworkDefinition, NetworkState,
                         ResourceNode, TargetNode)
-from ssw.operations import OperationEvent, apply_operation
+from ssw.operations import OperationEvent, apply_operation, summarize_costs
+from ssw.parameters import ModelParameters, RelationParameters
+from .storage import read_snapshot_archive
 
 
 def _read(path: Path) -> list[dict[str, str]]:
-    with path.open(newline="", encoding="utf-8-sig") as stream:
+    stream_path = path if path.exists() else path.with_suffix(path.suffix + ".gz")
+    opener = gzip.open if stream_path.suffix == ".gz" else open
+    with opener(stream_path, "rt", newline="", encoding="utf-8-sig") as stream:
         return list(csv.DictReader(stream))
+
+
+def _parameters(data: dict) -> ModelParameters:
+    values = dict(data)
+    for name in ("counts", "plane_size", "capability_levels", "resource_capacity",
+                 "activation_costs", "bind_costs"):
+        values[name] = tuple(values[name])
+    values["relations"] = tuple(RelationParameters(**item) for item in values["relations"])
+    return ModelParameters(**values)
+
+
+def _reference_cost(params: ModelParameters, affected: int) -> float:
+    activation = sum(params.activation_costs) / len(params.activation_costs)
+    binding = sum(params.bind_costs) / len(params.bind_costs)
+    link = sum(params.relation(kind).base_link_cost
+               for kind in sorted(INFO_RELATIONS)) / len(INFO_RELATIONS)
+    return affected * (activation + binding
+                       + link * (1 + params.link_distance_beta / 2))
 
 
 def _number(row: dict[str, str], field: str) -> float | None:
@@ -84,9 +107,13 @@ def verify_exports(directory: Path) -> dict[str, int]:
     events = _read(directory / "event_log.csv")
     timeline = _read(directory / "recovery_timeline.csv")
     candidates = _read(directory / "candidate_loop_stats.csv")
-    snapshot_path = directory / "network_snapshots.json"
-    snapshots = (json.loads(snapshot_path.read_text(encoding="utf-8"))
-                 if snapshot_path.exists() else None)
+    targets_path = directory / "target_effectiveness.csv"
+    targets = (_read(targets_path) if targets_path.exists() or
+               targets_path.with_suffix(".csv.gz").exists() else [])
+    by_target: dict[str, list[dict]] = defaultdict(list)
+    for item in targets:
+        by_target[item["run_id"]].append(item)
+    snapshots = read_snapshot_archive(directory)
     networks = ({key: (_network(item), _state(item["initial_state"]))
                  for key, item in snapshots["networks"].items()}
                 if snapshots is not None else {})
@@ -102,6 +129,9 @@ def verify_exports(directory: Path) -> dict[str, int]:
         by_time[point["run_id"]].append(point)
     identifiers = {row["run_id"] for row in rows}
     assert set(by_event) <= identifiers and set(by_time) == identifiers
+    if targets:
+        assert set(by_target) == identifiers, "missing target effectiveness runs"
+        assert len({(item["run_id"], item["target_id"]) for item in targets}) == len(targets)
     tolerance = dict(rel_tol=1e-9, abs_tol=1e-10)
     counts: dict[str, int] = defaultdict(int)
     for row in rows:
@@ -166,6 +196,12 @@ def verify_exports(directory: Path) -> dict[str, int]:
         # 从完整网络和事件重新推进状态；不使用导出曲线作为回放输入。
         run_snapshot = snapshots["runs"][run_id]
         network, state = networks[run_snapshot["network_key"]]
+        network_snapshot = snapshots["networks"][run_snapshot["network_key"]]
+        params = (_parameters(network_snapshot["parameters"])
+                  if "parameters" in network_snapshot else None)
+        initial_effect = evaluate_network(network, state)
+        assert isclose(initial_effect.network_effectiveness, float(row["P0"]),
+                       **tolerance), run_id
         recorded = run_snapshot["event_snapshots"]
         fault_records = [item for item in recorded if item["cause"] == "FAULT"]
         operation_records = [item for item in recorded if item["cause"] == "OPERATION"]
@@ -178,6 +214,9 @@ def verify_exports(directory: Path) -> dict[str, int]:
             assert isclose(evaluate_network(network, state).network_effectiveness,
                            float(point_by_event[saved["event_id"]]["P"]),
                            **tolerance), run_id
+        damaged_effect = evaluate_network(network, state)
+        assert isclose(damaged_effect.network_effectiveness, float(row["Pd"]),
+                       **tolerance), run_id
         if "plan" in run_snapshot:
             planned = {tid: _loop(loop) for tid, loop in run_snapshot["plan"].items()}
             assignments = state.assignment_map()
@@ -194,6 +233,11 @@ def verify_exports(directory: Path) -> dict[str, int]:
                     if eid in info_edges))
             assert isclose(evaluate_network(network, hypothetical).network_effectiveness,
                            float(row["P_plan"]), **tolerance), run_id
+            planned_effect = evaluate_network(network, hypothetical)
+        else:
+            planned_effect = damaged_effect
+        replayed = [(state.time, damaged_effect.network_effectiveness)]
+        applied_events = []
         for event_data, saved in zip(by_event[run_id], operation_records):
             event = OperationEvent(event_data["event_id"], event_data["type"],
                                    event_data["object_id"],
@@ -207,11 +251,63 @@ def verify_exports(directory: Path) -> dict[str, int]:
                                    if event_data["loop_json"] else None,
                                    event_data["resource_id"] or None)
             state, applied = apply_operation(network, state, event)
+            applied_events.append(applied)
             assert applied.status == event_data["status"], run_id
             _check_saved_state(state, saved, run_id)
             assert isclose(evaluate_network(network, state).network_effectiveness,
                            float(point_by_event[saved["event_id"]]["P"]),
                            **tolerance), run_id
+            replayed.append((state.time,
+                             evaluate_network(network, state).network_effectiveness))
+        final_effect = evaluate_network(network, state)
+        replayed.append((float(points[-1]["time"]),
+                         final_effect.network_effectiveness))
+        if params is not None:
+            affected = sum(damaged_effect.target_effectiveness[tid]
+                           < initial_effect.target_effectiveness[tid]
+                           for tid in initial_effect.target_effectiveness)
+            cref = _reference_cost(params, affected)
+            replay_costs = summarize_costs(tuple(applied_events))
+            for field, value in (("C_activation", replay_costs.resource_activation),
+                                 ("C_assignment", replay_costs.task_assignment),
+                                 ("C_link", replay_costs.communication_links),
+                                 ("Cr", replay_costs.total), ("Cref", cref)):
+                assert isclose(float(row[field]), value, **tolerance), (run_id, field)
+            if row["status"] in ("VALID", "NO_RECOVERY", "WINDOW_LIMITED"):
+                p0, pd, pr = (initial_effect.network_effectiveness,
+                              damaged_effect.network_effectiveness,
+                              final_effect.network_effectiveness)
+                h = float(parameters["horizon"])
+                area = sum((value - pd) * (right_time - time)
+                           for (time, value), (right_time, _) in zip(replayed, replayed[1:]))
+                rb = area / ((p0 - pd) * h)
+                restored = pr - pd
+                er = restored / (p0 - pd) if restored else 0.0
+                teq = (sum((pr - value) * (right_time - time)
+                           for (time, value), (right_time, _) in zip(replayed, replayed[1:]))
+                       / restored if restored else None)
+                et = 1 - teq / h if teq is not None else 0.0
+                uc = cref / (cref + replay_costs.total)
+                tf = max((event.effective_time for event in applied_events
+                          if event.status == "APPLIED"), default=replayed[0][0])
+                tr = (tf - replayed[0][0] if row["plan_completed"].lower() == "true"
+                      and restored > 1e-12 else None)
+                for field, value in (("Er", er), ("Tr", tr), ("Teq", teq),
+                                     ("Et", et), ("Rb", rb), ("Uc", uc),
+                                     ("Q", rb * uc)):
+                    exported = _number(row, field)
+                    assert (exported is None and value is None or
+                            exported is not None and value is not None and
+                            isclose(exported, value, **tolerance)), (run_id, field)
+            if run_id in by_target:
+                observed = {item["target_id"]: item for item in by_target[run_id]}
+                assert set(observed) == set(initial_effect.target_effectiveness)
+                for field, effect in (("E0", initial_effect), ("Ed", damaged_effect),
+                                      ("Eplan", planned_effect), ("EH", final_effect)):
+                    for tid, item in observed.items():
+                        assert isclose(float(item[field]),
+                                       effect.target_effectiveness[tid],
+                                       **tolerance), (run_id, tid, field)
         assert isclose(evaluate_network(network, state).network_effectiveness,
                        float(row["P_H"]), **tolerance), run_id
         counts["replayed_runs"] += 1

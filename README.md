@@ -18,3 +18,5 @@ conda run --no-capture-output -n ssw python examples/chapter3_demo.py
 ```
 
 能力评估入口位于 [`examples/capability_evaluation`](examples/capability_evaluation)，补网算法入口位于 [`examples/reconstruction_algorithm`](examples/reconstruction_algorithm)。新结果分别写入 `outputs/capability_evaluation/` 和 `outputs/reconstruction_algorithm/`；第二章示例保留在 `outputs/chapter2_demo/`。历史文件按方向归档，内容与原元数据均未改；[迁移清单](outputs/migration_manifest.json)记录旧路径、新路径与逐文件 SHA-256。新实验请使用各方向文档中的新目录，不要在历史目录续跑。
+
+第四章能力评估修订版加入确定性初始网络重试、候选全量保留边界、逐种子压缩检查点与严格续跑、目标级效能导出及独立事件回放校验。正式 30 种子实验需先通过三项同源码准入检查；完整命令和数据口径见[能力评估实验说明](docs/capability_evaluation.md)。开发验收只执行短测试和单种子 smoke，不自动运行长批量正式实验。

@@ -64,6 +64,7 @@ def build_catalog(network: NetworkDefinition, *, seed: int,
             random_size = per_type_limit - top_size
             heap: list[tuple[float, int, tuple[str, ...], tuple[str, ...]]] = []
             reservoir: list[tuple[tuple[str, ...], tuple[str, ...]]] = []
+            full_buffer: list[tuple[tuple[str, ...], tuple[str, ...]]] = []
             rng = Random(f"{seed}:{target}:{loop_type}")
             count = 0
             template = LOOP_TEMPLATES[loop_type]
@@ -73,6 +74,10 @@ def build_catalog(network: NetworkDefinition, *, seed: int,
             def record(score: float) -> None:
                 nonlocal count
                 count += 1
+                if count <= per_type_limit:
+                    full_buffer.append((tuple(path), tuple(edge_path)))
+                elif count == per_type_limit + 1:
+                    full_buffer.clear()
                 if len(heap) < top_size:
                     heappush(heap, (score, count, tuple(path), tuple(edge_path)))
                 elif score > heap[0][0]:
@@ -115,7 +120,9 @@ def build_catalog(network: NetworkDefinition, *, seed: int,
             if count > per_type_limit:
                 sampled = True
             seen: set[str] = set()
-            for node_ids, edge_ids in ([item[2:] for item in heap] + reservoir):
+            selected = (full_buffer if count <= per_type_limit else
+                        [item[2:] for item in heap] + reservoir)
+            for node_ids, edge_ids in selected:
                 loop_id = f"{loop_type}:{':'.join(node_ids)}"
                 if loop_id not in seen:
                     kept.append(CombatLoop(loop_id, target, loop_type,
