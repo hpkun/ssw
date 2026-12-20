@@ -1,0 +1,734 @@
+{
+  "G:cc03aed93a867ce55b89": {
+    "algorithm": "G",
+    "algorithm_seed": 1001090101,
+    "candidate_sampled": true,
+    "cpu_seconds": 0.11902230000123382,
+    "evaluations": 12,
+    "front_sizes": [
+      3,
+      4
+    ],
+    "preparation_cpu_seconds": 0.10594720000517555,
+    "radius": 2,
+    "repeat": 1,
+    "run_id": "G:cc03aed93a867ce55b89",
+    "signature": {
+      "algorithm": "G",
+      "algorithm_seed": 1001090101,
+      "candidate_sampled": true,
+      "catalog_seed": 901,
+      "context": {
+        "candidate_limit": 16,
+        "generations": 1,
+        "horizon": 120,
+        "implementation_sha256": "89a088bf1b1915dba8d9169f53f38ac9932c2f649f38235a33f658a044fb6ebb",
+        "max_distance": 106.06601717798213,
+        "network_seed": 1001,
+        "nodes": 68,
+        "population": 6,
+        "scenario_seed": 901,
+        "similarity_threshold": 0.75
+      },
+      "directed_mutation": false,
+      "failed_edges": [
+        "DD:D12:D07",
+        "DI:D11:I16",
+        "DI:D12:I03",
+        "DI:D12:I07",
+        "DI:D12:I08",
+        "DI:D12:I16",
+        "DI:D12:I17",
+        "DS:D12:S11",
+        "DS:D12:S13",
+        "DS:D12:S17",
+        "IT:I16:T02",
+        "SD:S10:D12",
+        "SD:S11:D12",
+        "SD:S20:D12"
+      ],
+      "failed_nodes": [
+        "D12",
+        "I16"
+      ],
+      "guided_initialization": false,
+      "radius": 2
+    },
+    "snapshots": [
+      {
+        "evaluations": 6,
+        "generation": 0,
+        "objectives": [
+          [
+            0,
+            0,
+            0
+          ],
+          [
+            -2.0,
+            37.938688813099574,
+            74.89507245227497
+          ],
+          [
+            -1.0,
+            21.37353784690859,
+            33.07394266927278
+          ]
+        ]
+      },
+      {
+        "evaluations": 12,
+        "generation": 1,
+        "objectives": [
+          [
+            0,
+            0,
+            0
+          ],
+          [
+            -2.0,
+            37.938688813099574,
+            74.89507245227497
+          ],
+          [
+            -2.0,
+            37.938688813099574,
+            74.89507245227497
+          ],
+          [
+            -1.0,
+            16.32945146212362,
+            28.092571575650364
+          ]
+        ]
+      }
+    ],
+    "solutions": [
+      {
+        "P": 0.0732217346412,
+        "RC": 37.938688813099574,
+        "TD": 74.89507245227497,
+        "TR": 2.0,
+        "objectives": [
+          -2.0,
+          37.938688813099574,
+          74.89507245227497
+        ],
+        "plan": {
+          "T02": {
+            "edge_ids": [
+              "TS:T02:S09",
+              "SD:S09:D05",
+              "DD:D05:D07",
+              "DS:D07:S10",
+              "SD:S10:D13",
+              "DI:D13:I09",
+              "IT:I09:T02"
+            ],
+            "loop_id": "CL7:T02:S09:D05:D07:S10:D13:I09:T02",
+            "loop_type": "CL7",
+            "node_ids": [
+              "T02",
+              "S09",
+              "D05",
+              "D07",
+              "S10",
+              "D13",
+              "I09",
+              "T02"
+            ],
+            "target_id": "T02"
+          },
+          "T04": {
+            "edge_ids": [
+              "TS:T04:S20",
+              "SD:S20:D05",
+              "DS:D05:S09",
+              "SD:S09:D07",
+              "DI:D07:I17",
+              "IT:I17:T04"
+            ],
+            "loop_id": "CL5:T04:S20:D05:S09:D07:I17:T04",
+            "loop_type": "CL5",
+            "node_ids": [
+              "T04",
+              "S20",
+              "D05",
+              "S09",
+              "D07",
+              "I17",
+              "T04"
+            ],
+            "target_id": "T04"
+          },
+          "T05": null
+        }
+      },
+      {
+        "P": 0.0776794873346119,
+        "RC": 16.32945146212362,
+        "TD": 28.092571575650364,
+        "TR": 1.0,
+        "objectives": [
+          -1.0,
+          16.32945146212362,
+          28.092571575650364
+        ],
+        "plan": {
+          "T02": {
+            "edge_ids": [
+              "TS:T02:S10",
+              "SS:S10:S20",
+              "SD:S20:D13",
+              "DI:D13:I09",
+              "IT:I09:T02"
+            ],
+            "loop_id": "CL2:T02:S10:S20:D13:I09:T02",
+            "loop_type": "CL2",
+            "node_ids": [
+              "T02",
+              "S10",
+              "S20",
+              "D13",
+              "I09",
+              "T02"
+            ],
+            "target_id": "T02"
+          },
+          "T04": null,
+          "T05": null
+        }
+      },
+      {
+        "P": 0.07268929852774383,
+        "RC": 0,
+        "TD": 0,
+        "TR": 0,
+        "objectives": [
+          0,
+          0,
+          0
+        ],
+        "plan": {
+          "T02": null,
+          "T04": null,
+          "T05": null
+        }
+      }
+    ]
+  },
+  "P:7fefa02e5e583dd6719a": {
+    "algorithm": "P",
+    "algorithm_seed": 1001090101,
+    "candidate_sampled": false,
+    "cpu_seconds": 0.07719069998711348,
+    "evaluations": 12,
+    "front_sizes": [
+      4,
+      6
+    ],
+    "preparation_cpu_seconds": 0.06330739997792989,
+    "radius": 2,
+    "repeat": 1,
+    "run_id": "P:7fefa02e5e583dd6719a",
+    "signature": {
+      "algorithm": "P",
+      "algorithm_seed": 1001090101,
+      "candidate_sampled": false,
+      "catalog_seed": 901,
+      "context": {
+        "candidate_limit": 16,
+        "generations": 1,
+        "horizon": 120,
+        "implementation_sha256": "89a088bf1b1915dba8d9169f53f38ac9932c2f649f38235a33f658a044fb6ebb",
+        "max_distance": 106.06601717798213,
+        "network_seed": 1001,
+        "nodes": 68,
+        "population": 6,
+        "scenario_seed": 901,
+        "similarity_threshold": 0.75
+      },
+      "directed_mutation": false,
+      "failed_edges": [
+        "DD:D12:D07",
+        "DI:D11:I16",
+        "DI:D12:I03",
+        "DI:D12:I07",
+        "DI:D12:I08",
+        "DI:D12:I16",
+        "DI:D12:I17",
+        "DS:D12:S11",
+        "DS:D12:S13",
+        "DS:D12:S17",
+        "IT:I16:T02",
+        "SD:S10:D12",
+        "SD:S11:D12",
+        "SD:S20:D12"
+      ],
+      "failed_nodes": [
+        "D12",
+        "I16"
+      ],
+      "guided_initialization": false,
+      "radius": 2
+    },
+    "snapshots": [
+      {
+        "evaluations": 6,
+        "generation": 0,
+        "objectives": [
+          [
+            0,
+            0,
+            0
+          ],
+          [
+            -2.0,
+            38.87990652998399,
+            69.29379012477976
+          ],
+          [
+            -1.0,
+            21.37353784690859,
+            33.07394266927278
+          ],
+          [
+            -2.0,
+            38.85637602234143,
+            74.73076394560796
+          ]
+        ]
+      },
+      {
+        "evaluations": 12,
+        "generation": 1,
+        "objectives": [
+          [
+            0,
+            0,
+            0
+          ],
+          [
+            -2.0,
+            38.87990652998399,
+            69.29379012477976
+          ],
+          [
+            -2.0,
+            38.85637602234143,
+            74.73076394560796
+          ],
+          [
+            -2.0,
+            38.87990652998399,
+            69.29379012477976
+          ],
+          [
+            -1.0,
+            16.32945146212362,
+            28.092571575650364
+          ],
+          [
+            -2.0,
+            38.87990652998399,
+            69.29379012477976
+          ]
+        ]
+      }
+    ],
+    "solutions": [
+      {
+        "P": 0.07325947301155639,
+        "RC": 38.85637602234143,
+        "TD": 74.73076394560796,
+        "TR": 2.0,
+        "objectives": [
+          -2.0,
+          38.85637602234143,
+          74.73076394560796
+        ],
+        "plan": {
+          "T02": {
+            "edge_ids": [
+              "TS:T02:S09",
+              "SS:S09:S11",
+              "SD:S11:D07",
+              "DS:D07:S10",
+              "SD:S10:D05",
+              "DI:D05:I09",
+              "IT:I09:T02"
+            ],
+            "loop_id": "CL6:T02:S09:S11:D07:S10:D05:I09:T02",
+            "loop_type": "CL6",
+            "node_ids": [
+              "T02",
+              "S09",
+              "S11",
+              "D07",
+              "S10",
+              "D05",
+              "I09",
+              "T02"
+            ],
+            "target_id": "T02"
+          },
+          "T04": {
+            "edge_ids": [
+              "TS:T04:S10",
+              "SD:S10:D05",
+              "DS:D05:S20",
+              "SD:S20:D13",
+              "DI:D13:I17",
+              "IT:I17:T04"
+            ],
+            "loop_id": "CL5:T04:S10:D05:S20:D13:I17:T04",
+            "loop_type": "CL5",
+            "node_ids": [
+              "T04",
+              "S10",
+              "D05",
+              "S20",
+              "D13",
+              "I17",
+              "T04"
+            ],
+            "target_id": "T04"
+          },
+          "T05": null
+        }
+      },
+      {
+        "P": 0.07322034624963326,
+        "RC": 38.87990652998399,
+        "TD": 69.29379012477976,
+        "TR": 2.0,
+        "objectives": [
+          -2.0,
+          38.87990652998399,
+          69.29379012477976
+        ],
+        "plan": {
+          "T02": {
+            "edge_ids": [
+              "TS:T02:S10",
+              "SD:S10:D13",
+              "DS:D13:S19",
+              "SD:S19:D07",
+              "DI:D07:I09",
+              "IT:I09:T02"
+            ],
+            "loop_id": "CL5:T02:S10:D13:S19:D07:I09:T02",
+            "loop_type": "CL5",
+            "node_ids": [
+              "T02",
+              "S10",
+              "D13",
+              "S19",
+              "D07",
+              "I09",
+              "T02"
+            ],
+            "target_id": "T02"
+          },
+          "T04": {
+            "edge_ids": [
+              "TS:T04:S20",
+              "SD:S20:D05",
+              "DS:D05:S09",
+              "SD:S09:D07",
+              "DI:D07:I17",
+              "IT:I17:T04"
+            ],
+            "loop_id": "CL5:T04:S20:D05:S09:D07:I17:T04",
+            "loop_type": "CL5",
+            "node_ids": [
+              "T04",
+              "S20",
+              "D05",
+              "S09",
+              "D07",
+              "I17",
+              "T04"
+            ],
+            "target_id": "T04"
+          },
+          "T05": null
+        }
+      },
+      {
+        "P": 0.0776794873346119,
+        "RC": 16.32945146212362,
+        "TD": 28.092571575650364,
+        "TR": 1.0,
+        "objectives": [
+          -1.0,
+          16.32945146212362,
+          28.092571575650364
+        ],
+        "plan": {
+          "T02": {
+            "edge_ids": [
+              "TS:T02:S10",
+              "SS:S10:S20",
+              "SD:S20:D13",
+              "DI:D13:I09",
+              "IT:I09:T02"
+            ],
+            "loop_id": "CL2:T02:S10:S20:D13:I09:T02",
+            "loop_type": "CL2",
+            "node_ids": [
+              "T02",
+              "S10",
+              "S20",
+              "D13",
+              "I09",
+              "T02"
+            ],
+            "target_id": "T02"
+          },
+          "T04": null,
+          "T05": null
+        }
+      },
+      {
+        "P": 0.07268929852774383,
+        "RC": 0,
+        "TD": 0,
+        "TR": 0,
+        "objectives": [
+          0,
+          0,
+          0
+        ],
+        "plan": {
+          "T02": null,
+          "T04": null,
+          "T05": null
+        }
+      }
+    ]
+  },
+  "TM:086e24cfa3789271a1d1": {
+    "algorithm": "TM",
+    "algorithm_seed": 1001090101,
+    "candidate_sampled": false,
+    "cpu_seconds": 0.10153030001674779,
+    "evaluations": 12,
+    "front_sizes": [
+      3,
+      4
+    ],
+    "preparation_cpu_seconds": 0.08739600001717918,
+    "radius": 2,
+    "repeat": 1,
+    "run_id": "TM:086e24cfa3789271a1d1",
+    "signature": {
+      "algorithm": "TM",
+      "algorithm_seed": 1001090101,
+      "candidate_sampled": false,
+      "catalog_seed": 901,
+      "context": {
+        "candidate_limit": 16,
+        "generations": 1,
+        "horizon": 120,
+        "implementation_sha256": "89a088bf1b1915dba8d9169f53f38ac9932c2f649f38235a33f658a044fb6ebb",
+        "max_distance": 106.06601717798213,
+        "network_seed": 1001,
+        "nodes": 68,
+        "population": 6,
+        "scenario_seed": 901,
+        "similarity_threshold": 0.75
+      },
+      "directed_mutation": true,
+      "failed_edges": [
+        "DD:D12:D07",
+        "DI:D11:I16",
+        "DI:D12:I03",
+        "DI:D12:I07",
+        "DI:D12:I08",
+        "DI:D12:I16",
+        "DI:D12:I17",
+        "DS:D12:S11",
+        "DS:D12:S13",
+        "DS:D12:S17",
+        "IT:I16:T02",
+        "SD:S10:D12",
+        "SD:S11:D12",
+        "SD:S20:D12"
+      ],
+      "failed_nodes": [
+        "D12",
+        "I16"
+      ],
+      "guided_initialization": true,
+      "radius": 2
+    },
+    "snapshots": [
+      {
+        "evaluations": 6,
+        "generation": 0,
+        "objectives": [
+          [
+            -3.0,
+            32.77088426594974,
+            67.95349162341873
+          ],
+          [
+            0,
+            0,
+            0
+          ],
+          [
+            -1.0,
+            21.37353784690859,
+            33.07394266927278
+          ]
+        ]
+      },
+      {
+        "evaluations": 12,
+        "generation": 1,
+        "objectives": [
+          [
+            -3.0,
+            32.77088426594974,
+            67.95349162341873
+          ],
+          [
+            0,
+            0,
+            0
+          ],
+          [
+            0,
+            0,
+            0
+          ],
+          [
+            -1.0,
+            13.27378449098887,
+            22.632846257898663
+          ]
+        ]
+      }
+    ],
+    "solutions": [
+      {
+        "P": 0.11113003390262602,
+        "RC": 32.77088426594974,
+        "TD": 67.95349162341873,
+        "TR": 3.0,
+        "objectives": [
+          -3.0,
+          32.77088426594974,
+          67.95349162341873
+        ],
+        "plan": {
+          "T02": {
+            "edge_ids": [
+              "TS:T02:S11",
+              "SD:S11:D11",
+              "DI:D11:I09",
+              "IT:I09:T02"
+            ],
+            "loop_id": "CL1:T02:S11:D11:I09:T02",
+            "loop_type": "CL1",
+            "node_ids": [
+              "T02",
+              "S11",
+              "D11",
+              "I09",
+              "T02"
+            ],
+            "target_id": "T02"
+          },
+          "T04": {
+            "edge_ids": [
+              "TS:T04:S10",
+              "SD:S10:D07",
+              "DI:D07:I17",
+              "IT:I17:T04"
+            ],
+            "loop_id": "CL1:T04:S10:D07:I17:T04",
+            "loop_type": "CL1",
+            "node_ids": [
+              "T04",
+              "S10",
+              "D07",
+              "I17",
+              "T04"
+            ],
+            "target_id": "T04"
+          },
+          "T05": {
+            "edge_ids": [
+              "TS:T05:S10",
+              "SD:S10:D07",
+              "DI:D07:I07",
+              "IT:I07:T05"
+            ],
+            "loop_id": "CL1:T05:S10:D07:I07:T05",
+            "loop_type": "CL1",
+            "node_ids": [
+              "T05",
+              "S10",
+              "D07",
+              "I07",
+              "T05"
+            ],
+            "target_id": "T05"
+          }
+        }
+      },
+      {
+        "P": 0.08765680947932966,
+        "RC": 13.27378449098887,
+        "TD": 22.632846257898663,
+        "TR": 1.0,
+        "objectives": [
+          -1.0,
+          13.27378449098887,
+          22.632846257898663
+        ],
+        "plan": {
+          "T02": null,
+          "T04": null,
+          "T05": {
+            "edge_ids": [
+              "TS:T05:S10",
+              "SD:S10:D07",
+              "DI:D07:I07",
+              "IT:I07:T05"
+            ],
+            "loop_id": "CL1:T05:S10:D07:I07:T05",
+            "loop_type": "CL1",
+            "node_ids": [
+              "T05",
+              "S10",
+              "D07",
+              "I07",
+              "T05"
+            ],
+            "target_id": "T05"
+          }
+        }
+      },
+      {
+        "P": 0.07268929852774383,
+        "RC": 0,
+        "TD": 0,
+        "TR": 0,
+        "objectives": [
+          0,
+          0,
+          0
+        ],
+        "plan": {
+          "T02": null,
+          "T04": null,
+          "T05": null
+        }
+      }
+    ]
+  }
+}

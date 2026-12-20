@@ -1,0 +1,5627 @@
+{
+  "E0": [
+    "DD:D01:D04",
+    "DD:D02:D03",
+    "DD:D03:D02",
+    "DD:D05:D11",
+    "DD:D09:D08",
+    "DD:D12:D07",
+    "DI:D05:I08",
+    "DI:D05:I14",
+    "DI:D06:I05",
+    "DI:D06:I11",
+    "DI:D07:I01",
+    "DI:D07:I05",
+    "DI:D07:I14",
+    "DI:D07:I17",
+    "DI:D08:I09",
+    "DI:D08:I10",
+    "DI:D08:I13",
+    "DI:D09:I02",
+    "DI:D09:I04",
+    "DI:D09:I06",
+    "DI:D10:I03",
+    "DI:D10:I10",
+    "DI:D10:I18",
+    "DI:D11:I11",
+    "DI:D11:I13",
+    "DI:D11:I16",
+    "DI:D12:I03",
+    "DI:D12:I07",
+    "DI:D12:I08",
+    "DI:D12:I16",
+    "DI:D12:I17",
+    "DI:D13:I01",
+    "DI:D13:I03",
+    "DI:D13:I07",
+    "DI:D13:I08",
+    "DI:D13:I09",
+    "DI:D13:I12",
+    "DI:D13:I17",
+    "DS:D01:S25",
+    "DS:D02:S02",
+    "DS:D02:S04",
+    "DS:D04:S06",
+    "DS:D04:S25",
+    "DS:D06:S25",
+    "DS:D07:S17",
+    "DS:D07:S19",
+    "DS:D08:S12",
+    "DS:D08:S21",
+    "DS:D08:S22",
+    "DS:D09:S05",
+    "DS:D09:S15",
+    "DS:D09:S16",
+    "DS:D09:S18",
+    "DS:D09:S22",
+    "DS:D10:S13",
+    "DS:D10:S18",
+    "DS:D10:S21",
+    "DS:D10:S23",
+    "DS:D11:S10",
+    "DS:D11:S11",
+    "DS:D12:S11",
+    "DS:D12:S13",
+    "DS:D12:S17",
+    "DS:D13:S10",
+    "DS:D13:S13",
+    "DS:D13:S14",
+    "DS:D13:S20",
+    "IT:I01:T05",
+    "IT:I01:T07",
+    "IT:I01:T08",
+    "IT:I03:T05",
+    "IT:I03:T07",
+    "IT:I03:T10",
+    "IT:I05:T08",
+    "IT:I05:T09",
+    "IT:I06:T05",
+    "IT:I06:T06",
+    "IT:I06:T07",
+    "IT:I07:T05",
+    "IT:I07:T07",
+    "IT:I07:T08",
+    "IT:I08:T08",
+    "IT:I08:T10",
+    "IT:I09:T01",
+    "IT:I09:T02",
+    "IT:I09:T07",
+    "IT:I10:T01",
+    "IT:I12:T01",
+    "IT:I12:T02",
+    "IT:I12:T07",
+    "IT:I12:T08",
+    "IT:I15:T01",
+    "IT:I15:T02",
+    "IT:I15:T05",
+    "IT:I15:T10",
+    "IT:I16:T02",
+    "IT:I16:T08",
+    "IT:I17:T04",
+    "IT:I17:T05",
+    "IT:I18:T03",
+    "SD:S02:D02",
+    "SD:S02:D03",
+    "SD:S02:D04",
+    "SD:S03:D02",
+    "SD:S03:D03",
+    "SD:S04:D03",
+    "SD:S05:D08",
+    "SD:S05:D09",
+    "SD:S06:D04",
+    "SD:S07:D01",
+    "SD:S07:D11",
+    "SD:S08:D09",
+    "SD:S09:D05",
+    "SD:S09:D07",
+    "SD:S09:D11",
+    "SD:S10:D12",
+    "SD:S10:D13",
+    "SD:S11:D05",
+    "SD:S11:D07",
+    "SD:S11:D11",
+    "SD:S11:D12",
+    "SD:S12:D08",
+    "SD:S12:D09",
+    "SD:S12:D10",
+    "SD:S13:D13",
+    "SD:S15:D08",
+    "SD:S15:D09",
+    "SD:S16:D08",
+    "SD:S17:D06",
+    "SD:S17:D07",
+    "SD:S18:D08",
+    "SD:S18:D09",
+    "SD:S18:D10",
+    "SD:S19:D07",
+    "SD:S19:D11",
+    "SD:S20:D05",
+    "SD:S20:D07",
+    "SD:S20:D11",
+    "SD:S20:D12",
+    "SD:S20:D13",
+    "SD:S21:D08",
+    "SD:S21:D10",
+    "SD:S22:D08",
+    "SD:S22:D09",
+    "SD:S24:D10",
+    "SD:S25:D04",
+    "SD:S26:D08",
+    "SD:S26:D09",
+    "SD:S27:D09",
+    "SD:S27:D10",
+    "SS:S05:S15",
+    "SS:S05:S18",
+    "SS:S05:S21",
+    "SS:S08:S15",
+    "SS:S08:S18",
+    "SS:S09:S11",
+    "SS:S09:S17",
+    "SS:S12:S08",
+    "SS:S15:S12",
+    "SS:S15:S22",
+    "SS:S16:S15",
+    "SS:S18:S21",
+    "SS:S18:S27",
+    "SS:S19:S12",
+    "SS:S19:S14",
+    "SS:S19:S27",
+    "SS:S21:S05",
+    "SS:S21:S14",
+    "SS:S21:S15",
+    "SS:S21:S18",
+    "SS:S22:S14",
+    "SS:S22:S18",
+    "SS:S22:S19",
+    "SS:S22:S21",
+    "SS:S22:S27",
+    "SS:S23:S24",
+    "SS:S26:S01",
+    "SS:S27:S12",
+    "SS:S27:S14",
+    "TS:T01:S11",
+    "TS:T01:S13",
+    "TS:T01:S18",
+    "TS:T01:S21",
+    "TS:T01:S23",
+    "TS:T01:S24",
+    "TS:T02:S09",
+    "TS:T02:S11",
+    "TS:T02:S13",
+    "TS:T02:S14",
+    "TS:T02:S19",
+    "TS:T02:S21",
+    "TS:T03:S08",
+    "TS:T03:S18",
+    "TS:T04:S10",
+    "TS:T05:S10",
+    "TS:T05:S14",
+    "TS:T06:S05",
+    "TS:T06:S12",
+    "TS:T06:S16",
+    "TS:T07:S20",
+    "TS:T07:S21",
+    "TS:T08:S09",
+    "TS:T08:S17",
+    "TS:T09:S17",
+    "TS:T10:S09",
+    "TS:T10:S10",
+    "TS:T10:S13",
+    "TS:T10:S14",
+    "TS:T10:S19",
+    "TS:T10:S20",
+    "TS:T10:S21"
+  ],
+  "X0": {
+    "T01": {
+      "edge_ids": [
+        "TS:T01:S24",
+        "SD:S24:D10",
+        "DI:D10:I10",
+        "IT:I10:T01"
+      ],
+      "loop_id": "CL1:T01:S24:D10:I10:T01",
+      "loop_type": "CL1",
+      "node_ids": [
+        "T01",
+        "S24",
+        "D10",
+        "I10",
+        "T01"
+      ],
+      "target_id": "T01"
+    },
+    "T02": {
+      "edge_ids": [
+        "TS:T02:S11",
+        "SD:S11:D11",
+        "DI:D11:I16",
+        "IT:I16:T02"
+      ],
+      "loop_id": "CL1:T02:S11:D11:I16:T02",
+      "loop_type": "CL1",
+      "node_ids": [
+        "T02",
+        "S11",
+        "D11",
+        "I16",
+        "T02"
+      ],
+      "target_id": "T02"
+    },
+    "T03": {
+      "edge_ids": [
+        "TS:T03:S18",
+        "SD:S18:D10",
+        "DI:D10:I18",
+        "IT:I18:T03"
+      ],
+      "loop_id": "CL1:T03:S18:D10:I18:T03",
+      "loop_type": "CL1",
+      "node_ids": [
+        "T03",
+        "S18",
+        "D10",
+        "I18",
+        "T03"
+      ],
+      "target_id": "T03"
+    },
+    "T04": {
+      "edge_ids": [
+        "TS:T04:S10",
+        "SD:S10:D12",
+        "DI:D12:I17",
+        "IT:I17:T04"
+      ],
+      "loop_id": "CL1:T04:S10:D12:I17:T04",
+      "loop_type": "CL1",
+      "node_ids": [
+        "T04",
+        "S10",
+        "D12",
+        "I17",
+        "T04"
+      ],
+      "target_id": "T04"
+    },
+    "T05": {
+      "edge_ids": [
+        "TS:T05:S10",
+        "SD:S10:D12",
+        "DI:D12:I07",
+        "IT:I07:T05"
+      ],
+      "loop_id": "CL1:T05:S10:D12:I07:T05",
+      "loop_type": "CL1",
+      "node_ids": [
+        "T05",
+        "S10",
+        "D12",
+        "I07",
+        "T05"
+      ],
+      "target_id": "T05"
+    },
+    "T06": {
+      "edge_ids": [
+        "TS:T06:S05",
+        "SD:S05:D09",
+        "DI:D09:I06",
+        "IT:I06:T06"
+      ],
+      "loop_id": "CL1:T06:S05:D09:I06:T06",
+      "loop_type": "CL1",
+      "node_ids": [
+        "T06",
+        "S05",
+        "D09",
+        "I06",
+        "T06"
+      ],
+      "target_id": "T06"
+    },
+    "T07": {
+      "edge_ids": [
+        "TS:T07:S20",
+        "SD:S20:D07",
+        "DI:D07:I01",
+        "IT:I01:T07"
+      ],
+      "loop_id": "CL1:T07:S20:D07:I01:T07",
+      "loop_type": "CL1",
+      "node_ids": [
+        "T07",
+        "S20",
+        "D07",
+        "I01",
+        "T07"
+      ],
+      "target_id": "T07"
+    },
+    "T08": {
+      "edge_ids": [
+        "TS:T08:S09",
+        "SD:S09:D05",
+        "DI:D05:I08",
+        "IT:I08:T08"
+      ],
+      "loop_id": "CL1:T08:S09:D05:I08:T08",
+      "loop_type": "CL1",
+      "node_ids": [
+        "T08",
+        "S09",
+        "D05",
+        "I08",
+        "T08"
+      ],
+      "target_id": "T08"
+    },
+    "T09": {
+      "edge_ids": [
+        "TS:T09:S17",
+        "SD:S17:D06",
+        "DI:D06:I05",
+        "IT:I05:T09"
+      ],
+      "loop_id": "CL1:T09:S17:D06:I05:T09",
+      "loop_type": "CL1",
+      "node_ids": [
+        "T09",
+        "S17",
+        "D06",
+        "I05",
+        "T09"
+      ],
+      "target_id": "T09"
+    },
+    "T10": {
+      "edge_ids": [
+        "TS:T10:S10",
+        "SD:S10:D13",
+        "DI:D13:I03",
+        "IT:I03:T10"
+      ],
+      "loop_id": "CL1:T10:S10:D13:I03:T10",
+      "loop_type": "CL1",
+      "node_ids": [
+        "T10",
+        "S10",
+        "D13",
+        "I03",
+        "T10"
+      ],
+      "target_id": "T10"
+    }
+  },
+  "allowed_edges": [
+    {
+      "allowed": true,
+      "distance": 66.96913407258711,
+      "edge_id": "TS:T01:S05",
+      "relation": "TS",
+      "reliability": null,
+      "source": "T01",
+      "target": "S05"
+    },
+    {
+      "allowed": true,
+      "distance": 63.14497377453341,
+      "edge_id": "TS:T01:S08",
+      "relation": "TS",
+      "reliability": null,
+      "source": "T01",
+      "target": "S08"
+    },
+    {
+      "allowed": true,
+      "distance": 63.58520491078807,
+      "edge_id": "TS:T01:S10",
+      "relation": "TS",
+      "reliability": null,
+      "source": "T01",
+      "target": "S10"
+    },
+    {
+      "allowed": true,
+      "distance": 58.86321439337968,
+      "edge_id": "TS:T01:S11",
+      "relation": "TS",
+      "reliability": null,
+      "source": "T01",
+      "target": "S11"
+    },
+    {
+      "allowed": true,
+      "distance": 39.17305848458583,
+      "edge_id": "TS:T01:S12",
+      "relation": "TS",
+      "reliability": null,
+      "source": "T01",
+      "target": "S12"
+    },
+    {
+      "allowed": true,
+      "distance": 28.22182506498039,
+      "edge_id": "TS:T01:S13",
+      "relation": "TS",
+      "reliability": null,
+      "source": "T01",
+      "target": "S13"
+    },
+    {
+      "allowed": true,
+      "distance": 15.492288623596824,
+      "edge_id": "TS:T01:S14",
+      "relation": "TS",
+      "reliability": null,
+      "source": "T01",
+      "target": "S14"
+    },
+    {
+      "allowed": true,
+      "distance": 45.286371066156306,
+      "edge_id": "TS:T01:S18",
+      "relation": "TS",
+      "reliability": null,
+      "source": "T01",
+      "target": "S18"
+    },
+    {
+      "allowed": true,
+      "distance": 37.616745860362755,
+      "edge_id": "TS:T01:S19",
+      "relation": "TS",
+      "reliability": null,
+      "source": "T01",
+      "target": "S19"
+    },
+    {
+      "allowed": true,
+      "distance": 45.43160439034065,
+      "edge_id": "TS:T01:S21",
+      "relation": "TS",
+      "reliability": null,
+      "source": "T01",
+      "target": "S21"
+    },
+    {
+      "allowed": true,
+      "distance": 29.32551385861373,
+      "edge_id": "TS:T01:S22",
+      "relation": "TS",
+      "reliability": null,
+      "source": "T01",
+      "target": "S22"
+    },
+    {
+      "allowed": true,
+      "distance": 44.63501165658213,
+      "edge_id": "TS:T01:S23",
+      "relation": "TS",
+      "reliability": null,
+      "source": "T01",
+      "target": "S23"
+    },
+    {
+      "allowed": true,
+      "distance": 27.653082605054408,
+      "edge_id": "TS:T01:S24",
+      "relation": "TS",
+      "reliability": null,
+      "source": "T01",
+      "target": "S24"
+    },
+    {
+      "allowed": true,
+      "distance": 42.17212290900425,
+      "edge_id": "TS:T01:S27",
+      "relation": "TS",
+      "reliability": null,
+      "source": "T01",
+      "target": "S27"
+    },
+    {
+      "allowed": true,
+      "distance": 68.59540896208928,
+      "edge_id": "TS:T02:S09",
+      "relation": "TS",
+      "reliability": null,
+      "source": "T02",
+      "target": "S09"
+    },
+    {
+      "allowed": true,
+      "distance": 37.78457807335641,
+      "edge_id": "TS:T02:S10",
+      "relation": "TS",
+      "reliability": null,
+      "source": "T02",
+      "target": "S10"
+    },
+    {
+      "allowed": true,
+      "distance": 39.750954737926534,
+      "edge_id": "TS:T02:S11",
+      "relation": "TS",
+      "reliability": null,
+      "source": "T02",
+      "target": "S11"
+    },
+    {
+      "allowed": true,
+      "distance": 25.783404942732098,
+      "edge_id": "TS:T02:S13",
+      "relation": "TS",
+      "reliability": null,
+      "source": "T02",
+      "target": "S13"
+    },
+    {
+      "allowed": true,
+      "distance": 35.67131895106844,
+      "edge_id": "TS:T02:S14",
+      "relation": "TS",
+      "reliability": null,
+      "source": "T02",
+      "target": "S14"
+    },
+    {
+      "allowed": true,
+      "distance": 28.729882592749888,
+      "edge_id": "TS:T02:S19",
+      "relation": "TS",
+      "reliability": null,
+      "source": "T02",
+      "target": "S19"
+    },
+    {
+      "allowed": true,
+      "distance": 31.424320287853366,
+      "edge_id": "TS:T02:S20",
+      "relation": "TS",
+      "reliability": null,
+      "source": "T02",
+      "target": "S20"
+    },
+    {
+      "allowed": true,
+      "distance": 50.00732145138386,
+      "edge_id": "TS:T02:S21",
+      "relation": "TS",
+      "reliability": null,
+      "source": "T02",
+      "target": "S21"
+    },
+    {
+      "allowed": true,
+      "distance": 46.621352694187735,
+      "edge_id": "TS:T03:S08",
+      "relation": "TS",
+      "reliability": null,
+      "source": "T03",
+      "target": "S08"
+    },
+    {
+      "allowed": true,
+      "distance": 44.28726091977008,
+      "edge_id": "TS:T03:S16",
+      "relation": "TS",
+      "reliability": null,
+      "source": "T03",
+      "target": "S16"
+    },
+    {
+      "allowed": true,
+      "distance": 47.113337334986696,
+      "edge_id": "TS:T03:S18",
+      "relation": "TS",
+      "reliability": null,
+      "source": "T03",
+      "target": "S18"
+    },
+    {
+      "allowed": true,
+      "distance": 23.335121766334996,
+      "edge_id": "TS:T03:S23",
+      "relation": "TS",
+      "reliability": null,
+      "source": "T03",
+      "target": "S23"
+    },
+    {
+      "allowed": true,
+      "distance": 35.3516973104934,
+      "edge_id": "TS:T03:S24",
+      "relation": "TS",
+      "reliability": null,
+      "source": "T03",
+      "target": "S24"
+    },
+    {
+      "allowed": true,
+      "distance": 40.29761505217757,
+      "edge_id": "TS:T04:S10",
+      "relation": "TS",
+      "reliability": null,
+      "source": "T04",
+      "target": "S10"
+    },
+    {
+      "allowed": true,
+      "distance": 42.17499258242028,
+      "edge_id": "TS:T04:S20",
+      "relation": "TS",
+      "reliability": null,
+      "source": "T04",
+      "target": "S20"
+    },
+    {
+      "allowed": true,
+      "distance": 52.904800729551106,
+      "edge_id": "TS:T05:S10",
+      "relation": "TS",
+      "reliability": null,
+      "source": "T05",
+      "target": "S10"
+    },
+    {
+      "allowed": true,
+      "distance": 4.517164420409388,
+      "edge_id": "TS:T05:S13",
+      "relation": "TS",
+      "reliability": null,
+      "source": "T05",
+      "target": "S13"
+    },
+    {
+      "allowed": true,
+      "distance": 45.33962908838195,
+      "edge_id": "TS:T05:S14",
+      "relation": "TS",
+      "reliability": null,
+      "source": "T05",
+      "target": "S14"
+    },
+    {
+      "allowed": true,
+      "distance": 46.21194485921403,
+      "edge_id": "TS:T05:S20",
+      "relation": "TS",
+      "reliability": null,
+      "source": "T05",
+      "target": "S20"
+    },
+    {
+      "allowed": true,
+      "distance": 64.37063464444184,
+      "edge_id": "TS:T06:S05",
+      "relation": "TS",
+      "reliability": null,
+      "source": "T06",
+      "target": "S05"
+    },
+    {
+      "allowed": true,
+      "distance": 30.16563194827954,
+      "edge_id": "TS:T06:S08",
+      "relation": "TS",
+      "reliability": null,
+      "source": "T06",
+      "target": "S08"
+    },
+    {
+      "allowed": true,
+      "distance": 37.61457539949424,
+      "edge_id": "TS:T06:S12",
+      "relation": "TS",
+      "reliability": null,
+      "source": "T06",
+      "target": "S12"
+    },
+    {
+      "allowed": true,
+      "distance": 40.28045200792614,
+      "edge_id": "TS:T06:S14",
+      "relation": "TS",
+      "reliability": null,
+      "source": "T06",
+      "target": "S14"
+    },
+    {
+      "allowed": true,
+      "distance": 28.90716736548319,
+      "edge_id": "TS:T06:S16",
+      "relation": "TS",
+      "reliability": null,
+      "source": "T06",
+      "target": "S16"
+    },
+    {
+      "allowed": true,
+      "distance": 28.297772713744493,
+      "edge_id": "TS:T06:S18",
+      "relation": "TS",
+      "reliability": null,
+      "source": "T06",
+      "target": "S18"
+    },
+    {
+      "allowed": true,
+      "distance": 56.09844508556026,
+      "edge_id": "TS:T06:S21",
+      "relation": "TS",
+      "reliability": null,
+      "source": "T06",
+      "target": "S21"
+    },
+    {
+      "allowed": true,
+      "distance": 34.343897771516716,
+      "edge_id": "TS:T06:S22",
+      "relation": "TS",
+      "reliability": null,
+      "source": "T06",
+      "target": "S22"
+    },
+    {
+      "allowed": true,
+      "distance": 27.7373562554866,
+      "edge_id": "TS:T06:S23",
+      "relation": "TS",
+      "reliability": null,
+      "source": "T06",
+      "target": "S23"
+    },
+    {
+      "allowed": true,
+      "distance": 29.571033689578215,
+      "edge_id": "TS:T06:S24",
+      "relation": "TS",
+      "reliability": null,
+      "source": "T06",
+      "target": "S24"
+    },
+    {
+      "allowed": true,
+      "distance": 74.14290738894908,
+      "edge_id": "TS:T07:S08",
+      "relation": "TS",
+      "reliability": null,
+      "source": "T07",
+      "target": "S08"
+    },
+    {
+      "allowed": true,
+      "distance": 54.1848218610827,
+      "edge_id": "TS:T07:S10",
+      "relation": "TS",
+      "reliability": null,
+      "source": "T07",
+      "target": "S10"
+    },
+    {
+      "allowed": true,
+      "distance": 56.634800080607555,
+      "edge_id": "TS:T07:S11",
+      "relation": "TS",
+      "reliability": null,
+      "source": "T07",
+      "target": "S11"
+    },
+    {
+      "allowed": true,
+      "distance": 17.73462034299976,
+      "edge_id": "TS:T07:S13",
+      "relation": "TS",
+      "reliability": null,
+      "source": "T07",
+      "target": "S13"
+    },
+    {
+      "allowed": true,
+      "distance": 26.098303116050623,
+      "edge_id": "TS:T07:S14",
+      "relation": "TS",
+      "reliability": null,
+      "source": "T07",
+      "target": "S14"
+    },
+    {
+      "allowed": true,
+      "distance": 39.0945465414892,
+      "edge_id": "TS:T07:S19",
+      "relation": "TS",
+      "reliability": null,
+      "source": "T07",
+      "target": "S19"
+    },
+    {
+      "allowed": true,
+      "distance": 47.36926841797769,
+      "edge_id": "TS:T07:S20",
+      "relation": "TS",
+      "reliability": null,
+      "source": "T07",
+      "target": "S20"
+    },
+    {
+      "allowed": true,
+      "distance": 52.471615493089246,
+      "edge_id": "TS:T07:S21",
+      "relation": "TS",
+      "reliability": null,
+      "source": "T07",
+      "target": "S21"
+    },
+    {
+      "allowed": true,
+      "distance": 39.750423502827296,
+      "edge_id": "TS:T07:S22",
+      "relation": "TS",
+      "reliability": null,
+      "source": "T07",
+      "target": "S22"
+    },
+    {
+      "allowed": true,
+      "distance": 52.93375941173834,
+      "edge_id": "TS:T07:S23",
+      "relation": "TS",
+      "reliability": null,
+      "source": "T07",
+      "target": "S23"
+    },
+    {
+      "allowed": true,
+      "distance": 36.744670557447286,
+      "edge_id": "TS:T07:S24",
+      "relation": "TS",
+      "reliability": null,
+      "source": "T07",
+      "target": "S24"
+    },
+    {
+      "allowed": true,
+      "distance": 48.92406333802319,
+      "edge_id": "TS:T08:S09",
+      "relation": "TS",
+      "reliability": null,
+      "source": "T08",
+      "target": "S09"
+    },
+    {
+      "allowed": true,
+      "distance": 2.2099407234499804,
+      "edge_id": "TS:T08:S10",
+      "relation": "TS",
+      "reliability": null,
+      "source": "T08",
+      "target": "S10"
+    },
+    {
+      "allowed": true,
+      "distance": 45.71984076442065,
+      "edge_id": "TS:T08:S11",
+      "relation": "TS",
+      "reliability": null,
+      "source": "T08",
+      "target": "S11"
+    },
+    {
+      "allowed": true,
+      "distance": 28.654181219699293,
+      "edge_id": "TS:T08:S17",
+      "relation": "TS",
+      "reliability": null,
+      "source": "T08",
+      "target": "S17"
+    },
+    {
+      "allowed": true,
+      "distance": 9.055140277225243,
+      "edge_id": "TS:T08:S20",
+      "relation": "TS",
+      "reliability": null,
+      "source": "T08",
+      "target": "S20"
+    },
+    {
+      "allowed": true,
+      "distance": 47.92942814466795,
+      "edge_id": "TS:T09:S10",
+      "relation": "TS",
+      "reliability": null,
+      "source": "T09",
+      "target": "S10"
+    },
+    {
+      "allowed": true,
+      "distance": 46.826806122732414,
+      "edge_id": "TS:T09:S17",
+      "relation": "TS",
+      "reliability": null,
+      "source": "T09",
+      "target": "S17"
+    },
+    {
+      "allowed": true,
+      "distance": 66.66349228913315,
+      "edge_id": "TS:T10:S09",
+      "relation": "TS",
+      "reliability": null,
+      "source": "T10",
+      "target": "S09"
+    },
+    {
+      "allowed": true,
+      "distance": 31.41141237451656,
+      "edge_id": "TS:T10:S10",
+      "relation": "TS",
+      "reliability": null,
+      "source": "T10",
+      "target": "S10"
+    },
+    {
+      "allowed": true,
+      "distance": 41.321294989755884,
+      "edge_id": "TS:T10:S11",
+      "relation": "TS",
+      "reliability": null,
+      "source": "T10",
+      "target": "S11"
+    },
+    {
+      "allowed": true,
+      "distance": 24.596662722504753,
+      "edge_id": "TS:T10:S13",
+      "relation": "TS",
+      "reliability": null,
+      "source": "T10",
+      "target": "S13"
+    },
+    {
+      "allowed": true,
+      "distance": 42.696681725399216,
+      "edge_id": "TS:T10:S14",
+      "relation": "TS",
+      "reliability": null,
+      "source": "T10",
+      "target": "S14"
+    },
+    {
+      "allowed": true,
+      "distance": 34.38271300302805,
+      "edge_id": "TS:T10:S19",
+      "relation": "TS",
+      "reliability": null,
+      "source": "T10",
+      "target": "S19"
+    },
+    {
+      "allowed": true,
+      "distance": 24.795045138718166,
+      "edge_id": "TS:T10:S20",
+      "relation": "TS",
+      "reliability": null,
+      "source": "T10",
+      "target": "S20"
+    },
+    {
+      "allowed": true,
+      "distance": 56.85587827845155,
+      "edge_id": "TS:T10:S21",
+      "relation": "TS",
+      "reliability": null,
+      "source": "T10",
+      "target": "S21"
+    },
+    {
+      "allowed": true,
+      "distance": 24.33899930791554,
+      "edge_id": "SD:S01:D03",
+      "relation": "SD",
+      "reliability": 0.508346473391448,
+      "source": "S01",
+      "target": "D03"
+    },
+    {
+      "allowed": true,
+      "distance": 34.656638689096546,
+      "edge_id": "SD:S02:D01",
+      "relation": "SD",
+      "reliability": 0.33772930895721515,
+      "source": "S02",
+      "target": "D01"
+    },
+    {
+      "allowed": true,
+      "distance": 24.808655347751433,
+      "edge_id": "SD:S02:D02",
+      "relation": "SD",
+      "reliability": 0.4987909388411947,
+      "source": "S02",
+      "target": "D02"
+    },
+    {
+      "allowed": true,
+      "distance": 48.73441898236314,
+      "edge_id": "SD:S02:D03",
+      "relation": "SD",
+      "reliability": 0.20501792888400686,
+      "source": "S02",
+      "target": "D03"
+    },
+    {
+      "allowed": true,
+      "distance": 43.5196224285843,
+      "edge_id": "SD:S02:D04",
+      "relation": "SD",
+      "reliability": 0.24436879185979735,
+      "source": "S02",
+      "target": "D04"
+    },
+    {
+      "allowed": true,
+      "distance": 42.394243281640584,
+      "edge_id": "SD:S03:D01",
+      "relation": "SD",
+      "reliability": 0.25417343828140754,
+      "source": "S03",
+      "target": "D01"
+    },
+    {
+      "allowed": true,
+      "distance": 18.612354960385957,
+      "edge_id": "SD:S03:D02",
+      "relation": "SD",
+      "reliability": 0.6387395769242844,
+      "source": "S03",
+      "target": "D02"
+    },
+    {
+      "allowed": true,
+      "distance": 38.71834611418195,
+      "edge_id": "SD:S03:D03",
+      "relation": "SD",
+      "reliability": 0.2900629877166602,
+      "source": "S03",
+      "target": "D03"
+    },
+    {
+      "allowed": true,
+      "distance": 39.269806038614654,
+      "edge_id": "SD:S04:D02",
+      "relation": "SD",
+      "reliability": 0.2842731727197103,
+      "source": "S04",
+      "target": "D02"
+    },
+    {
+      "allowed": true,
+      "distance": 12.870161747704968,
+      "edge_id": "SD:S04:D03",
+      "relation": "SD",
+      "reliability": 0.7871323450201112,
+      "source": "S04",
+      "target": "D03"
+    },
+    {
+      "allowed": true,
+      "distance": 6.664339179534006,
+      "edge_id": "SD:S05:D08",
+      "relation": "SD",
+      "reliability": 0.9323907602268331,
+      "source": "S05",
+      "target": "D08"
+    },
+    {
+      "allowed": true,
+      "distance": 31.561216130230584,
+      "edge_id": "SD:S05:D09",
+      "relation": "SD",
+      "reliability": 0.38076343025788345,
+      "source": "S05",
+      "target": "D09"
+    },
+    {
+      "allowed": true,
+      "distance": 32.66008286331696,
+      "edge_id": "SD:S06:D04",
+      "relation": "SD",
+      "reliability": 0.3647611516506454,
+      "source": "S06",
+      "target": "D04"
+    },
+    {
+      "allowed": true,
+      "distance": 37.32123889280001,
+      "edge_id": "SD:S07:D01",
+      "relation": "SD",
+      "reliability": 0.30542917855474483,
+      "source": "S07",
+      "target": "D01"
+    },
+    {
+      "allowed": true,
+      "distance": 34.48102443186444,
+      "edge_id": "SD:S07:D05",
+      "relation": "SD",
+      "reliability": 0.3400055757605501,
+      "source": "S07",
+      "target": "D05"
+    },
+    {
+      "allowed": true,
+      "distance": 47.43219616834115,
+      "edge_id": "SD:S07:D11",
+      "relation": "SD",
+      "reliability": 0.21398776097007166,
+      "source": "S07",
+      "target": "D11"
+    },
+    {
+      "allowed": true,
+      "distance": 36.52636261960718,
+      "edge_id": "SD:S08:D08",
+      "relation": "SD",
+      "reliability": 0.31463903717929415,
+      "source": "S08",
+      "target": "D08"
+    },
+    {
+      "allowed": true,
+      "distance": 10.168829543140937,
+      "edge_id": "SD:S08:D09",
+      "relation": "SD",
+      "reliability": 0.8555603318037288,
+      "source": "S08",
+      "target": "D09"
+    },
+    {
+      "allowed": true,
+      "distance": 26.122830298694907,
+      "edge_id": "SD:S09:D05",
+      "relation": "SD",
+      "reliability": 0.4730086722288665,
+      "source": "S09",
+      "target": "D05"
+    },
+    {
+      "allowed": true,
+      "distance": 25.190260762921458,
+      "edge_id": "SD:S09:D06",
+      "relation": "SD",
+      "reliability": 0.49115943595312683,
+      "source": "S09",
+      "target": "D06"
+    },
+    {
+      "allowed": true,
+      "distance": 38.45098808370452,
+      "edge_id": "SD:S09:D07",
+      "relation": "SD",
+      "reliability": 0.2929250609258694,
+      "source": "S09",
+      "target": "D07"
+    },
+    {
+      "allowed": true,
+      "distance": 24.48353558434327,
+      "edge_id": "SD:S09:D11",
+      "relation": "SD",
+      "reliability": 0.5053865898582425,
+      "source": "S09",
+      "target": "D11"
+    },
+    {
+      "allowed": true,
+      "distance": 48.03898012797237,
+      "edge_id": "SD:S10:D05",
+      "relation": "SD",
+      "reliability": 0.20974277541042008,
+      "source": "S10",
+      "target": "D05"
+    },
+    {
+      "allowed": true,
+      "distance": 17.80480357685582,
+      "edge_id": "SD:S10:D07",
+      "relation": "SD",
+      "reliability": 0.658948608420016,
+      "source": "S10",
+      "target": "D07"
+    },
+    {
+      "allowed": true,
+      "distance": 35.31234866663341,
+      "edge_id": "SD:S10:D11",
+      "relation": "SD",
+      "reliability": 0.32939635788422383,
+      "source": "S10",
+      "target": "D11"
+    },
+    {
+      "allowed": true,
+      "distance": 10.677613598019487,
+      "edge_id": "SD:S10:D12",
+      "relation": "SD",
+      "reliability": 0.8430700094953368,
+      "source": "S10",
+      "target": "D12"
+    },
+    {
+      "allowed": true,
+      "distance": 30.275635478455442,
+      "edge_id": "SD:S10:D13",
+      "relation": "SD",
+      "reliability": 0.400558727794251,
+      "source": "S10",
+      "target": "D13"
+    },
+    {
+      "allowed": true,
+      "distance": 12.34691751374982,
+      "edge_id": "SD:S11:D05",
+      "relation": "SD",
+      "reliability": 0.8007097259974476,
+      "source": "S11",
+      "target": "D05"
+    },
+    {
+      "allowed": true,
+      "distance": 26.896692718857306,
+      "edge_id": "SD:S11:D07",
+      "relation": "SD",
+      "reliability": 0.45848139252782516,
+      "source": "S11",
+      "target": "D07"
+    },
+    {
+      "allowed": true,
+      "distance": 15.66443197093464,
+      "edge_id": "SD:S11:D11",
+      "relation": "SD",
+      "reliability": 0.7139739562279962,
+      "source": "S11",
+      "target": "D11"
+    },
+    {
+      "allowed": true,
+      "distance": 46.48058732871827,
+      "edge_id": "SD:S11:D12",
+      "relation": "SD",
+      "reliability": 0.2208842946212138,
+      "source": "S11",
+      "target": "D12"
+    },
+    {
+      "allowed": true,
+      "distance": 32.617243604628335,
+      "edge_id": "SD:S12:D08",
+      "relation": "SD",
+      "reliability": 0.36536962172911824,
+      "source": "S12",
+      "target": "D08"
+    },
+    {
+      "allowed": true,
+      "distance": 27.693330342967144,
+      "edge_id": "SD:S12:D09",
+      "relation": "SD",
+      "reliability": 0.4440270242493582,
+      "source": "S12",
+      "target": "D09"
+    },
+    {
+      "allowed": true,
+      "distance": 33.5408964755427,
+      "edge_id": "SD:S12:D10",
+      "relation": "SD",
+      "reliability": 0.352519662208603,
+      "source": "S12",
+      "target": "D10"
+    },
+    {
+      "allowed": true,
+      "distance": 43.02097781981663,
+      "edge_id": "SD:S13:D10",
+      "relation": "SD",
+      "reliability": 0.24864972718585704,
+      "source": "S13",
+      "target": "D10"
+    },
+    {
+      "allowed": true,
+      "distance": 38.49029950509821,
+      "edge_id": "SD:S13:D12",
+      "relation": "SD",
+      "reliability": 0.29250194692748227,
+      "source": "S13",
+      "target": "D12"
+    },
+    {
+      "allowed": true,
+      "distance": 19.539491973798995,
+      "edge_id": "SD:S13:D13",
+      "relation": "SD",
+      "reliability": 0.6160163775854081,
+      "source": "S13",
+      "target": "D13"
+    },
+    {
+      "allowed": true,
+      "distance": 14.634454542714323,
+      "edge_id": "SD:S14:D10",
+      "relation": "SD",
+      "reliability": 0.7409268877731636,
+      "source": "S14",
+      "target": "D10"
+    },
+    {
+      "allowed": true,
+      "distance": 48.471541103573735,
+      "edge_id": "SD:S14:D13",
+      "relation": "SD",
+      "reliability": 0.20678663283589238,
+      "source": "S14",
+      "target": "D13"
+    },
+    {
+      "allowed": true,
+      "distance": 19.88685374072946,
+      "edge_id": "SD:S15:D08",
+      "relation": "SD",
+      "reliability": 0.6076467547162806,
+      "source": "S15",
+      "target": "D08"
+    },
+    {
+      "allowed": true,
+      "distance": 10.938646940440083,
+      "edge_id": "SD:S15:D09",
+      "relation": "SD",
+      "reliability": 0.8365726371825454,
+      "source": "S15",
+      "target": "D09"
+    },
+    {
+      "allowed": true,
+      "distance": 40.46486376798305,
+      "edge_id": "SD:S16:D08",
+      "relation": "SD",
+      "reliability": 0.27223369236399275,
+      "source": "S16",
+      "target": "D08"
+    },
+    {
+      "allowed": true,
+      "distance": 13.785365465319003,
+      "edge_id": "SD:S16:D09",
+      "relation": "SD",
+      "reliability": 0.7632053518667298,
+      "source": "S16",
+      "target": "D09"
+    },
+    {
+      "allowed": true,
+      "distance": 44.822158280205464,
+      "edge_id": "SD:S17:D05",
+      "relation": "SD",
+      "reliability": 0.23364255387776128,
+      "source": "S17",
+      "target": "D05"
+    },
+    {
+      "allowed": true,
+      "distance": 48.04584141223432,
+      "edge_id": "SD:S17:D06",
+      "relation": "SD",
+      "reliability": 0.20969543520977305,
+      "source": "S17",
+      "target": "D06"
+    },
+    {
+      "allowed": true,
+      "distance": 31.573823331919503,
+      "edge_id": "SD:S17:D07",
+      "relation": "SD",
+      "reliability": 0.3805751179589735,
+      "source": "S17",
+      "target": "D07"
+    },
+    {
+      "allowed": true,
+      "distance": 33.98964298318459,
+      "edge_id": "SD:S17:D11",
+      "relation": "SD",
+      "reliability": 0.3464766629508997,
+      "source": "S17",
+      "target": "D11"
+    },
+    {
+      "allowed": true,
+      "distance": 40.99920157519108,
+      "edge_id": "SD:S17:D12",
+      "relation": "SD",
+      "reliability": 0.26706670368853824,
+      "source": "S17",
+      "target": "D12"
+    },
+    {
+      "allowed": true,
+      "distance": 35.16264254430677,
+      "edge_id": "SD:S18:D08",
+      "relation": "SD",
+      "reliability": 0.33127600913178407,
+      "source": "S18",
+      "target": "D08"
+    },
+    {
+      "allowed": true,
+      "distance": 20.314344223278443,
+      "edge_id": "SD:S18:D09",
+      "relation": "SD",
+      "reliability": 0.5974603800562002,
+      "source": "S18",
+      "target": "D09"
+    },
+    {
+      "allowed": true,
+      "distance": 35.04589570528331,
+      "edge_id": "SD:S18:D10",
+      "relation": "SD",
+      "reliability": 0.33275116714161074,
+      "source": "S18",
+      "target": "D10"
+    },
+    {
+      "allowed": true,
+      "distance": 36.89687365893829,
+      "edge_id": "SD:S19:D05",
+      "relation": "SD",
+      "reliability": 0.31030266359506575,
+      "source": "S19",
+      "target": "D05"
+    },
+    {
+      "allowed": true,
+      "distance": 39.93918422147832,
+      "edge_id": "SD:S19:D07",
+      "relation": "SD",
+      "reliability": 0.2774457945354856,
+      "source": "S19",
+      "target": "D07"
+    },
+    {
+      "allowed": true,
+      "distance": 48.25676455464931,
+      "edge_id": "SD:S19:D10",
+      "relation": "SD",
+      "reliability": 0.20824724892969054,
+      "source": "S19",
+      "target": "D10"
+    },
+    {
+      "allowed": true,
+      "distance": 38.66255022655351,
+      "edge_id": "SD:S19:D11",
+      "relation": "SD",
+      "reliability": 0.2906572845029106,
+      "source": "S19",
+      "target": "D11"
+    },
+    {
+      "allowed": true,
+      "distance": 43.74506423568984,
+      "edge_id": "SD:S19:D13",
+      "relation": "SD",
+      "reliability": 0.24246568609428618,
+      "source": "S19",
+      "target": "D13"
+    },
+    {
+      "allowed": true,
+      "distance": 48.815920932701324,
+      "edge_id": "SD:S20:D05",
+      "relation": "SD",
+      "reliability": 0.20447377697559913,
+      "source": "S20",
+      "target": "D05"
+    },
+    {
+      "allowed": true,
+      "distance": 18.01696461535195,
+      "edge_id": "SD:S20:D07",
+      "relation": "SD",
+      "reliability": 0.6536045259117278,
+      "source": "S20",
+      "target": "D07"
+    },
+    {
+      "allowed": true,
+      "distance": 36.66627559622782,
+      "edge_id": "SD:S20:D11",
+      "relation": "SD",
+      "reliability": 0.3129925215029211,
+      "source": "S20",
+      "target": "D11"
+    },
+    {
+      "allowed": true,
+      "distance": 4.425124703458008,
+      "edge_id": "SD:S20:D12",
+      "relation": "SD",
+      "reliability": 0.9690202583718865,
+      "source": "S20",
+      "target": "D12"
+    },
+    {
+      "allowed": true,
+      "distance": 23.38332027527709,
+      "edge_id": "SD:S20:D13",
+      "relation": "SD",
+      "reliability": 0.5283453314886626,
+      "source": "S20",
+      "target": "D13"
+    },
+    {
+      "allowed": true,
+      "distance": 26.887121163819593,
+      "edge_id": "SD:S21:D08",
+      "relation": "SD",
+      "reliability": 0.4586581341422868,
+      "source": "S21",
+      "target": "D08"
+    },
+    {
+      "allowed": true,
+      "distance": 37.61222939183508,
+      "edge_id": "SD:S21:D09",
+      "relation": "SD",
+      "reliability": 0.30214389471184083,
+      "source": "S21",
+      "target": "D09"
+    },
+    {
+      "allowed": true,
+      "distance": 46.53824729370095,
+      "edge_id": "SD:S21:D10",
+      "relation": "SD",
+      "reliability": 0.22045788239875228,
+      "source": "S21",
+      "target": "D10"
+    },
+    {
+      "allowed": true,
+      "distance": 43.13865064690694,
+      "edge_id": "SD:S22:D08",
+      "relation": "SD",
+      "reliability": 0.247630511605351,
+      "source": "S22",
+      "target": "D08"
+    },
+    {
+      "allowed": true,
+      "distance": 36.12617600657224,
+      "edge_id": "SD:S22:D09",
+      "relation": "SD",
+      "reliability": 0.31940958001435527,
+      "source": "S22",
+      "target": "D09"
+    },
+    {
+      "allowed": true,
+      "distance": 23.091803738876756,
+      "edge_id": "SD:S22:D10",
+      "relation": "SD",
+      "reliability": 0.5345930119795494,
+      "source": "S22",
+      "target": "D10"
+    },
+    {
+      "allowed": true,
+      "distance": 28.877195662515426,
+      "edge_id": "SD:S23:D10",
+      "relation": "SD",
+      "reliability": 0.4234673713573121,
+      "source": "S23",
+      "target": "D10"
+    },
+    {
+      "allowed": true,
+      "distance": 11.869451696300718,
+      "edge_id": "SD:S24:D10",
+      "relation": "SD",
+      "reliability": 0.8129985434476403,
+      "source": "S24",
+      "target": "D10"
+    },
+    {
+      "allowed": true,
+      "distance": 29.012979574794883,
+      "edge_id": "SD:S25:D01",
+      "relation": "SD",
+      "reliability": 0.42117843787837916,
+      "source": "S25",
+      "target": "D01"
+    },
+    {
+      "allowed": true,
+      "distance": 42.40896707151408,
+      "edge_id": "SD:S25:D04",
+      "relation": "SD",
+      "reliability": 0.2540418063761865,
+      "source": "S25",
+      "target": "D04"
+    },
+    {
+      "allowed": true,
+      "distance": 39.528621753638014,
+      "edge_id": "SD:S25:D05",
+      "relation": "SD",
+      "reliability": 0.2816076497657379,
+      "source": "S25",
+      "target": "D05"
+    },
+    {
+      "allowed": true,
+      "distance": 49.32326824101435,
+      "edge_id": "SD:S25:D06",
+      "relation": "SD",
+      "reliability": 0.20113061412723154,
+      "source": "S25",
+      "target": "D06"
+    },
+    {
+      "allowed": true,
+      "distance": 36.52637459254119,
+      "edge_id": "SD:S26:D08",
+      "relation": "SD",
+      "reliability": 0.3146388958097027,
+      "source": "S26",
+      "target": "D08"
+    },
+    {
+      "allowed": true,
+      "distance": 40.063929332902326,
+      "edge_id": "SD:S26:D09",
+      "relation": "SD",
+      "reliability": 0.2761971990862095,
+      "source": "S26",
+      "target": "D09"
+    },
+    {
+      "allowed": true,
+      "distance": 30.70206512657762,
+      "edge_id": "SD:S27:D08",
+      "relation": "SD",
+      "reliability": 0.39386109056502766,
+      "source": "S27",
+      "target": "D08"
+    },
+    {
+      "allowed": true,
+      "distance": 40.3313029267408,
+      "edge_id": "SD:S27:D09",
+      "relation": "SD",
+      "reliability": 0.27354569760963493,
+      "source": "S27",
+      "target": "D09"
+    },
+    {
+      "allowed": true,
+      "distance": 44.30661567362966,
+      "edge_id": "SD:S27:D10",
+      "relation": "SD",
+      "reliability": 0.23781086414577815,
+      "source": "S27",
+      "target": "D10"
+    },
+    {
+      "allowed": true,
+      "distance": 34.656638689096546,
+      "edge_id": "DS:D01:S02",
+      "relation": "DS",
+      "reliability": 0.33772930895721515,
+      "source": "D01",
+      "target": "S02"
+    },
+    {
+      "allowed": true,
+      "distance": 42.394243281640584,
+      "edge_id": "DS:D01:S03",
+      "relation": "DS",
+      "reliability": 0.25417343828140754,
+      "source": "D01",
+      "target": "S03"
+    },
+    {
+      "allowed": true,
+      "distance": 37.32123889280001,
+      "edge_id": "DS:D01:S07",
+      "relation": "DS",
+      "reliability": 0.30542917855474483,
+      "source": "D01",
+      "target": "S07"
+    },
+    {
+      "allowed": true,
+      "distance": 29.012979574794883,
+      "edge_id": "DS:D01:S25",
+      "relation": "DS",
+      "reliability": 0.42117843787837916,
+      "source": "D01",
+      "target": "S25"
+    },
+    {
+      "allowed": true,
+      "distance": 24.808655347751433,
+      "edge_id": "DS:D02:S02",
+      "relation": "DS",
+      "reliability": 0.4987909388411947,
+      "source": "D02",
+      "target": "S02"
+    },
+    {
+      "allowed": true,
+      "distance": 18.612354960385957,
+      "edge_id": "DS:D02:S03",
+      "relation": "DS",
+      "reliability": 0.6387395769242844,
+      "source": "D02",
+      "target": "S03"
+    },
+    {
+      "allowed": true,
+      "distance": 39.269806038614654,
+      "edge_id": "DS:D02:S04",
+      "relation": "DS",
+      "reliability": 0.2842731727197103,
+      "source": "D02",
+      "target": "S04"
+    },
+    {
+      "allowed": true,
+      "distance": 24.33899930791554,
+      "edge_id": "DS:D03:S01",
+      "relation": "DS",
+      "reliability": 0.508346473391448,
+      "source": "D03",
+      "target": "S01"
+    },
+    {
+      "allowed": true,
+      "distance": 48.73441898236314,
+      "edge_id": "DS:D03:S02",
+      "relation": "DS",
+      "reliability": 0.20501792888400686,
+      "source": "D03",
+      "target": "S02"
+    },
+    {
+      "allowed": true,
+      "distance": 38.71834611418195,
+      "edge_id": "DS:D03:S03",
+      "relation": "DS",
+      "reliability": 0.2900629877166602,
+      "source": "D03",
+      "target": "S03"
+    },
+    {
+      "allowed": true,
+      "distance": 12.870161747704968,
+      "edge_id": "DS:D03:S04",
+      "relation": "DS",
+      "reliability": 0.7871323450201112,
+      "source": "D03",
+      "target": "S04"
+    },
+    {
+      "allowed": true,
+      "distance": 43.5196224285843,
+      "edge_id": "DS:D04:S02",
+      "relation": "DS",
+      "reliability": 0.24436879185979735,
+      "source": "D04",
+      "target": "S02"
+    },
+    {
+      "allowed": true,
+      "distance": 32.66008286331696,
+      "edge_id": "DS:D04:S06",
+      "relation": "DS",
+      "reliability": 0.3647611516506454,
+      "source": "D04",
+      "target": "S06"
+    },
+    {
+      "allowed": true,
+      "distance": 42.40896707151408,
+      "edge_id": "DS:D04:S25",
+      "relation": "DS",
+      "reliability": 0.2540418063761865,
+      "source": "D04",
+      "target": "S25"
+    },
+    {
+      "allowed": true,
+      "distance": 34.48102443186444,
+      "edge_id": "DS:D05:S07",
+      "relation": "DS",
+      "reliability": 0.3400055757605501,
+      "source": "D05",
+      "target": "S07"
+    },
+    {
+      "allowed": true,
+      "distance": 26.122830298694907,
+      "edge_id": "DS:D05:S09",
+      "relation": "DS",
+      "reliability": 0.4730086722288665,
+      "source": "D05",
+      "target": "S09"
+    },
+    {
+      "allowed": true,
+      "distance": 48.03898012797237,
+      "edge_id": "DS:D05:S10",
+      "relation": "DS",
+      "reliability": 0.20974277541042008,
+      "source": "D05",
+      "target": "S10"
+    },
+    {
+      "allowed": true,
+      "distance": 12.34691751374982,
+      "edge_id": "DS:D05:S11",
+      "relation": "DS",
+      "reliability": 0.8007097259974476,
+      "source": "D05",
+      "target": "S11"
+    },
+    {
+      "allowed": true,
+      "distance": 44.822158280205464,
+      "edge_id": "DS:D05:S17",
+      "relation": "DS",
+      "reliability": 0.23364255387776128,
+      "source": "D05",
+      "target": "S17"
+    },
+    {
+      "allowed": true,
+      "distance": 36.89687365893829,
+      "edge_id": "DS:D05:S19",
+      "relation": "DS",
+      "reliability": 0.31030266359506575,
+      "source": "D05",
+      "target": "S19"
+    },
+    {
+      "allowed": true,
+      "distance": 48.815920932701324,
+      "edge_id": "DS:D05:S20",
+      "relation": "DS",
+      "reliability": 0.20447377697559913,
+      "source": "D05",
+      "target": "S20"
+    },
+    {
+      "allowed": true,
+      "distance": 39.528621753638014,
+      "edge_id": "DS:D05:S25",
+      "relation": "DS",
+      "reliability": 0.2816076497657379,
+      "source": "D05",
+      "target": "S25"
+    },
+    {
+      "allowed": true,
+      "distance": 25.190260762921458,
+      "edge_id": "DS:D06:S09",
+      "relation": "DS",
+      "reliability": 0.49115943595312683,
+      "source": "D06",
+      "target": "S09"
+    },
+    {
+      "allowed": true,
+      "distance": 48.04584141223432,
+      "edge_id": "DS:D06:S17",
+      "relation": "DS",
+      "reliability": 0.20969543520977305,
+      "source": "D06",
+      "target": "S17"
+    },
+    {
+      "allowed": true,
+      "distance": 49.32326824101435,
+      "edge_id": "DS:D06:S25",
+      "relation": "DS",
+      "reliability": 0.20113061412723154,
+      "source": "D06",
+      "target": "S25"
+    },
+    {
+      "allowed": true,
+      "distance": 38.45098808370452,
+      "edge_id": "DS:D07:S09",
+      "relation": "DS",
+      "reliability": 0.2929250609258694,
+      "source": "D07",
+      "target": "S09"
+    },
+    {
+      "allowed": true,
+      "distance": 17.80480357685582,
+      "edge_id": "DS:D07:S10",
+      "relation": "DS",
+      "reliability": 0.658948608420016,
+      "source": "D07",
+      "target": "S10"
+    },
+    {
+      "allowed": true,
+      "distance": 26.896692718857306,
+      "edge_id": "DS:D07:S11",
+      "relation": "DS",
+      "reliability": 0.45848139252782516,
+      "source": "D07",
+      "target": "S11"
+    },
+    {
+      "allowed": true,
+      "distance": 31.573823331919503,
+      "edge_id": "DS:D07:S17",
+      "relation": "DS",
+      "reliability": 0.3805751179589735,
+      "source": "D07",
+      "target": "S17"
+    },
+    {
+      "allowed": true,
+      "distance": 39.93918422147832,
+      "edge_id": "DS:D07:S19",
+      "relation": "DS",
+      "reliability": 0.2774457945354856,
+      "source": "D07",
+      "target": "S19"
+    },
+    {
+      "allowed": true,
+      "distance": 18.01696461535195,
+      "edge_id": "DS:D07:S20",
+      "relation": "DS",
+      "reliability": 0.6536045259117278,
+      "source": "D07",
+      "target": "S20"
+    },
+    {
+      "allowed": true,
+      "distance": 6.664339179534006,
+      "edge_id": "DS:D08:S05",
+      "relation": "DS",
+      "reliability": 0.9323907602268331,
+      "source": "D08",
+      "target": "S05"
+    },
+    {
+      "allowed": true,
+      "distance": 36.52636261960718,
+      "edge_id": "DS:D08:S08",
+      "relation": "DS",
+      "reliability": 0.31463903717929415,
+      "source": "D08",
+      "target": "S08"
+    },
+    {
+      "allowed": true,
+      "distance": 32.617243604628335,
+      "edge_id": "DS:D08:S12",
+      "relation": "DS",
+      "reliability": 0.36536962172911824,
+      "source": "D08",
+      "target": "S12"
+    },
+    {
+      "allowed": true,
+      "distance": 19.88685374072946,
+      "edge_id": "DS:D08:S15",
+      "relation": "DS",
+      "reliability": 0.6076467547162806,
+      "source": "D08",
+      "target": "S15"
+    },
+    {
+      "allowed": true,
+      "distance": 40.46486376798305,
+      "edge_id": "DS:D08:S16",
+      "relation": "DS",
+      "reliability": 0.27223369236399275,
+      "source": "D08",
+      "target": "S16"
+    },
+    {
+      "allowed": true,
+      "distance": 35.16264254430677,
+      "edge_id": "DS:D08:S18",
+      "relation": "DS",
+      "reliability": 0.33127600913178407,
+      "source": "D08",
+      "target": "S18"
+    },
+    {
+      "allowed": true,
+      "distance": 26.887121163819593,
+      "edge_id": "DS:D08:S21",
+      "relation": "DS",
+      "reliability": 0.4586581341422868,
+      "source": "D08",
+      "target": "S21"
+    },
+    {
+      "allowed": true,
+      "distance": 43.13865064690694,
+      "edge_id": "DS:D08:S22",
+      "relation": "DS",
+      "reliability": 0.247630511605351,
+      "source": "D08",
+      "target": "S22"
+    },
+    {
+      "allowed": true,
+      "distance": 36.52637459254119,
+      "edge_id": "DS:D08:S26",
+      "relation": "DS",
+      "reliability": 0.3146388958097027,
+      "source": "D08",
+      "target": "S26"
+    },
+    {
+      "allowed": true,
+      "distance": 30.70206512657762,
+      "edge_id": "DS:D08:S27",
+      "relation": "DS",
+      "reliability": 0.39386109056502766,
+      "source": "D08",
+      "target": "S27"
+    },
+    {
+      "allowed": true,
+      "distance": 31.561216130230584,
+      "edge_id": "DS:D09:S05",
+      "relation": "DS",
+      "reliability": 0.38076343025788345,
+      "source": "D09",
+      "target": "S05"
+    },
+    {
+      "allowed": true,
+      "distance": 10.168829543140937,
+      "edge_id": "DS:D09:S08",
+      "relation": "DS",
+      "reliability": 0.8555603318037288,
+      "source": "D09",
+      "target": "S08"
+    },
+    {
+      "allowed": true,
+      "distance": 27.693330342967144,
+      "edge_id": "DS:D09:S12",
+      "relation": "DS",
+      "reliability": 0.4440270242493582,
+      "source": "D09",
+      "target": "S12"
+    },
+    {
+      "allowed": true,
+      "distance": 10.938646940440083,
+      "edge_id": "DS:D09:S15",
+      "relation": "DS",
+      "reliability": 0.8365726371825454,
+      "source": "D09",
+      "target": "S15"
+    },
+    {
+      "allowed": true,
+      "distance": 13.785365465319003,
+      "edge_id": "DS:D09:S16",
+      "relation": "DS",
+      "reliability": 0.7632053518667298,
+      "source": "D09",
+      "target": "S16"
+    },
+    {
+      "allowed": true,
+      "distance": 20.314344223278443,
+      "edge_id": "DS:D09:S18",
+      "relation": "DS",
+      "reliability": 0.5974603800562002,
+      "source": "D09",
+      "target": "S18"
+    },
+    {
+      "allowed": true,
+      "distance": 37.61222939183508,
+      "edge_id": "DS:D09:S21",
+      "relation": "DS",
+      "reliability": 0.30214389471184083,
+      "source": "D09",
+      "target": "S21"
+    },
+    {
+      "allowed": true,
+      "distance": 36.12617600657224,
+      "edge_id": "DS:D09:S22",
+      "relation": "DS",
+      "reliability": 0.31940958001435527,
+      "source": "D09",
+      "target": "S22"
+    },
+    {
+      "allowed": true,
+      "distance": 40.063929332902326,
+      "edge_id": "DS:D09:S26",
+      "relation": "DS",
+      "reliability": 0.2761971990862095,
+      "source": "D09",
+      "target": "S26"
+    },
+    {
+      "allowed": true,
+      "distance": 40.3313029267408,
+      "edge_id": "DS:D09:S27",
+      "relation": "DS",
+      "reliability": 0.27354569760963493,
+      "source": "D09",
+      "target": "S27"
+    },
+    {
+      "allowed": true,
+      "distance": 33.5408964755427,
+      "edge_id": "DS:D10:S12",
+      "relation": "DS",
+      "reliability": 0.352519662208603,
+      "source": "D10",
+      "target": "S12"
+    },
+    {
+      "allowed": true,
+      "distance": 43.02097781981663,
+      "edge_id": "DS:D10:S13",
+      "relation": "DS",
+      "reliability": 0.24864972718585704,
+      "source": "D10",
+      "target": "S13"
+    },
+    {
+      "allowed": true,
+      "distance": 14.634454542714323,
+      "edge_id": "DS:D10:S14",
+      "relation": "DS",
+      "reliability": 0.7409268877731636,
+      "source": "D10",
+      "target": "S14"
+    },
+    {
+      "allowed": true,
+      "distance": 35.04589570528331,
+      "edge_id": "DS:D10:S18",
+      "relation": "DS",
+      "reliability": 0.33275116714161074,
+      "source": "D10",
+      "target": "S18"
+    },
+    {
+      "allowed": true,
+      "distance": 48.25676455464931,
+      "edge_id": "DS:D10:S19",
+      "relation": "DS",
+      "reliability": 0.20824724892969054,
+      "source": "D10",
+      "target": "S19"
+    },
+    {
+      "allowed": true,
+      "distance": 46.53824729370095,
+      "edge_id": "DS:D10:S21",
+      "relation": "DS",
+      "reliability": 0.22045788239875228,
+      "source": "D10",
+      "target": "S21"
+    },
+    {
+      "allowed": true,
+      "distance": 23.091803738876756,
+      "edge_id": "DS:D10:S22",
+      "relation": "DS",
+      "reliability": 0.5345930119795494,
+      "source": "D10",
+      "target": "S22"
+    },
+    {
+      "allowed": true,
+      "distance": 28.877195662515426,
+      "edge_id": "DS:D10:S23",
+      "relation": "DS",
+      "reliability": 0.4234673713573121,
+      "source": "D10",
+      "target": "S23"
+    },
+    {
+      "allowed": true,
+      "distance": 11.869451696300718,
+      "edge_id": "DS:D10:S24",
+      "relation": "DS",
+      "reliability": 0.8129985434476403,
+      "source": "D10",
+      "target": "S24"
+    },
+    {
+      "allowed": true,
+      "distance": 44.30661567362966,
+      "edge_id": "DS:D10:S27",
+      "relation": "DS",
+      "reliability": 0.23781086414577815,
+      "source": "D10",
+      "target": "S27"
+    },
+    {
+      "allowed": true,
+      "distance": 47.43219616834115,
+      "edge_id": "DS:D11:S07",
+      "relation": "DS",
+      "reliability": 0.21398776097007166,
+      "source": "D11",
+      "target": "S07"
+    },
+    {
+      "allowed": true,
+      "distance": 24.48353558434327,
+      "edge_id": "DS:D11:S09",
+      "relation": "DS",
+      "reliability": 0.5053865898582425,
+      "source": "D11",
+      "target": "S09"
+    },
+    {
+      "allowed": true,
+      "distance": 35.31234866663341,
+      "edge_id": "DS:D11:S10",
+      "relation": "DS",
+      "reliability": 0.32939635788422383,
+      "source": "D11",
+      "target": "S10"
+    },
+    {
+      "allowed": true,
+      "distance": 15.66443197093464,
+      "edge_id": "DS:D11:S11",
+      "relation": "DS",
+      "reliability": 0.7139739562279962,
+      "source": "D11",
+      "target": "S11"
+    },
+    {
+      "allowed": true,
+      "distance": 33.98964298318459,
+      "edge_id": "DS:D11:S17",
+      "relation": "DS",
+      "reliability": 0.3464766629508997,
+      "source": "D11",
+      "target": "S17"
+    },
+    {
+      "allowed": true,
+      "distance": 38.66255022655351,
+      "edge_id": "DS:D11:S19",
+      "relation": "DS",
+      "reliability": 0.2906572845029106,
+      "source": "D11",
+      "target": "S19"
+    },
+    {
+      "allowed": true,
+      "distance": 36.66627559622782,
+      "edge_id": "DS:D11:S20",
+      "relation": "DS",
+      "reliability": 0.3129925215029211,
+      "source": "D11",
+      "target": "S20"
+    },
+    {
+      "allowed": true,
+      "distance": 10.677613598019487,
+      "edge_id": "DS:D12:S10",
+      "relation": "DS",
+      "reliability": 0.8430700094953368,
+      "source": "D12",
+      "target": "S10"
+    },
+    {
+      "allowed": true,
+      "distance": 46.48058732871827,
+      "edge_id": "DS:D12:S11",
+      "relation": "DS",
+      "reliability": 0.2208842946212138,
+      "source": "D12",
+      "target": "S11"
+    },
+    {
+      "allowed": true,
+      "distance": 38.49029950509821,
+      "edge_id": "DS:D12:S13",
+      "relation": "DS",
+      "reliability": 0.29250194692748227,
+      "source": "D12",
+      "target": "S13"
+    },
+    {
+      "allowed": true,
+      "distance": 40.99920157519108,
+      "edge_id": "DS:D12:S17",
+      "relation": "DS",
+      "reliability": 0.26706670368853824,
+      "source": "D12",
+      "target": "S17"
+    },
+    {
+      "allowed": true,
+      "distance": 4.425124703458008,
+      "edge_id": "DS:D12:S20",
+      "relation": "DS",
+      "reliability": 0.9690202583718865,
+      "source": "D12",
+      "target": "S20"
+    },
+    {
+      "allowed": true,
+      "distance": 30.275635478455442,
+      "edge_id": "DS:D13:S10",
+      "relation": "DS",
+      "reliability": 0.400558727794251,
+      "source": "D13",
+      "target": "S10"
+    },
+    {
+      "allowed": true,
+      "distance": 19.539491973798995,
+      "edge_id": "DS:D13:S13",
+      "relation": "DS",
+      "reliability": 0.6160163775854081,
+      "source": "D13",
+      "target": "S13"
+    },
+    {
+      "allowed": true,
+      "distance": 48.471541103573735,
+      "edge_id": "DS:D13:S14",
+      "relation": "DS",
+      "reliability": 0.20678663283589238,
+      "source": "D13",
+      "target": "S14"
+    },
+    {
+      "allowed": true,
+      "distance": 43.74506423568984,
+      "edge_id": "DS:D13:S19",
+      "relation": "DS",
+      "reliability": 0.24246568609428618,
+      "source": "D13",
+      "target": "S19"
+    },
+    {
+      "allowed": true,
+      "distance": 23.38332027527709,
+      "edge_id": "DS:D13:S20",
+      "relation": "DS",
+      "reliability": 0.5283453314886626,
+      "source": "D13",
+      "target": "S20"
+    },
+    {
+      "allowed": true,
+      "distance": 16.228107762974698,
+      "edge_id": "DI:D05:I08",
+      "relation": "DI",
+      "reliability": 0.7275138230577426,
+      "source": "D05",
+      "target": "I08"
+    },
+    {
+      "allowed": true,
+      "distance": 33.2312412894737,
+      "edge_id": "DI:D05:I09",
+      "relation": "DI",
+      "reliability": 0.3890169772228079,
+      "source": "D05",
+      "target": "I09"
+    },
+    {
+      "allowed": true,
+      "distance": 35.185091303457796,
+      "edge_id": "DI:D05:I11",
+      "relation": "DI",
+      "reliability": 0.3622272583234127,
+      "source": "D05",
+      "target": "I11"
+    },
+    {
+      "allowed": true,
+      "distance": 34.52313745861966,
+      "edge_id": "DI:D05:I13",
+      "relation": "DI",
+      "reliability": 0.37104769494428586,
+      "source": "D05",
+      "target": "I13"
+    },
+    {
+      "allowed": true,
+      "distance": 21.391736921913722,
+      "edge_id": "DI:D05:I14",
+      "relation": "DI",
+      "reliability": 0.6057602946116629,
+      "source": "D05",
+      "target": "I14"
+    },
+    {
+      "allowed": true,
+      "distance": 28.875994172125054,
+      "edge_id": "DI:D05:I16",
+      "relation": "DI",
+      "reliability": 0.4574813083865899,
+      "source": "D05",
+      "target": "I16"
+    },
+    {
+      "allowed": true,
+      "distance": 43.58113727682464,
+      "edge_id": "DI:D06:I05",
+      "relation": "DI",
+      "reliability": 0.2701790849331984,
+      "source": "D06",
+      "target": "I05"
+    },
+    {
+      "allowed": true,
+      "distance": 26.170552683470333,
+      "edge_id": "DI:D06:I11",
+      "relation": "DI",
+      "reliability": 0.5065658762511641,
+      "source": "D06",
+      "target": "I11"
+    },
+    {
+      "allowed": true,
+      "distance": 30.94031871579696,
+      "edge_id": "DI:D06:I14",
+      "relation": "DI",
+      "reliability": 0.4234600136508913,
+      "source": "D06",
+      "target": "I14"
+    },
+    {
+      "allowed": true,
+      "distance": 51.44758867493275,
+      "edge_id": "DI:D07:I01",
+      "relation": "DI",
+      "reliability": 0.2098893515883035,
+      "source": "D07",
+      "target": "I01"
+    },
+    {
+      "allowed": true,
+      "distance": 45.79889499223933,
+      "edge_id": "DI:D07:I03",
+      "relation": "DI",
+      "reliability": 0.2510565546606978,
+      "source": "D07",
+      "target": "I03"
+    },
+    {
+      "allowed": true,
+      "distance": 45.739024556527035,
+      "edge_id": "DI:D07:I05",
+      "relation": "DI",
+      "reliability": 0.2515487921847532,
+      "source": "D07",
+      "target": "I05"
+    },
+    {
+      "allowed": true,
+      "distance": 41.45060548867684,
+      "edge_id": "DI:D07:I07",
+      "relation": "DI",
+      "reliability": 0.2903942002779042,
+      "source": "D07",
+      "target": "I07"
+    },
+    {
+      "allowed": true,
+      "distance": 15.736516193953081,
+      "edge_id": "DI:D07:I08",
+      "relation": "DI",
+      "reliability": 0.7395376586493829,
+      "source": "D07",
+      "target": "I08"
+    },
+    {
+      "allowed": true,
+      "distance": 42.39245016163601,
+      "edge_id": "DI:D07:I09",
+      "relation": "DI",
+      "reliability": 0.28122245924261496,
+      "source": "D07",
+      "target": "I09"
+    },
+    {
+      "allowed": true,
+      "distance": 40.067695849482035,
+      "edge_id": "DI:D07:I11",
+      "relation": "DI",
+      "reliability": 0.30457492647843004,
+      "source": "D07",
+      "target": "I11"
+    },
+    {
+      "allowed": true,
+      "distance": 46.99368019352225,
+      "edge_id": "DI:D07:I12",
+      "relation": "DI",
+      "reliability": 0.24149665769702586,
+      "source": "D07",
+      "target": "I12"
+    },
+    {
+      "allowed": true,
+      "distance": 32.96770662489208,
+      "edge_id": "DI:D07:I14",
+      "relation": "DI",
+      "reliability": 0.39280842999978843,
+      "source": "D07",
+      "target": "I14"
+    },
+    {
+      "allowed": true,
+      "distance": 17.64300882552955,
+      "edge_id": "DI:D07:I16",
+      "relation": "DI",
+      "reliability": 0.6931432106877213,
+      "source": "D07",
+      "target": "I16"
+    },
+    {
+      "allowed": true,
+      "distance": 48.544633679398316,
+      "edge_id": "DI:D07:I17",
+      "relation": "DI",
+      "reliability": 0.22980145625290177,
+      "source": "D07",
+      "target": "I17"
+    },
+    {
+      "allowed": true,
+      "distance": 45.91049552181704,
+      "edge_id": "DI:D08:I04",
+      "relation": "DI",
+      "reliability": 0.2501424278468951,
+      "source": "D08",
+      "target": "I04"
+    },
+    {
+      "allowed": true,
+      "distance": 47.328875744116345,
+      "edge_id": "DI:D08:I09",
+      "relation": "DI",
+      "reliability": 0.23890240124516057,
+      "source": "D08",
+      "target": "I09"
+    },
+    {
+      "allowed": true,
+      "distance": 41.826895361369225,
+      "edge_id": "DI:D08:I10",
+      "relation": "DI",
+      "reliability": 0.28668390120363046,
+      "source": "D08",
+      "target": "I10"
+    },
+    {
+      "allowed": true,
+      "distance": 39.620486716319974,
+      "edge_id": "DI:D08:I13",
+      "relation": "DI",
+      "reliability": 0.30935040486072063,
+      "source": "D08",
+      "target": "I13"
+    },
+    {
+      "allowed": true,
+      "distance": 51.41325362576584,
+      "edge_id": "DI:D09:I02",
+      "relation": "DI",
+      "reliability": 0.21011086198788756,
+      "source": "D09",
+      "target": "I02"
+    },
+    {
+      "allowed": true,
+      "distance": 25.85960991452629,
+      "edge_id": "DI:D09:I04",
+      "relation": "DI",
+      "reliability": 0.5125398968145577,
+      "source": "D09",
+      "target": "I04"
+    },
+    {
+      "allowed": true,
+      "distance": 52.133145444214456,
+      "edge_id": "DI:D09:I06",
+      "relation": "DI",
+      "reliability": 0.20553261775882117,
+      "source": "D09",
+      "target": "I06"
+    },
+    {
+      "allowed": true,
+      "distance": 30.825662271579855,
+      "edge_id": "DI:D09:I10",
+      "relation": "DI",
+      "reliability": 0.4252738426928818,
+      "source": "D09",
+      "target": "I10"
+    },
+    {
+      "allowed": true,
+      "distance": 45.485395329920514,
+      "edge_id": "DI:D10:I01",
+      "relation": "DI",
+      "reliability": 0.25364837099858845,
+      "source": "D10",
+      "target": "I01"
+    },
+    {
+      "allowed": true,
+      "distance": 36.483639681892534,
+      "edge_id": "DI:D10:I03",
+      "relation": "DI",
+      "reliability": 0.34565508786687604,
+      "source": "D10",
+      "target": "I03"
+    },
+    {
+      "allowed": true,
+      "distance": 16.237986970219545,
+      "edge_id": "DI:D10:I06",
+      "relation": "DI",
+      "reliability": 0.7272724671109836,
+      "source": "D10",
+      "target": "I06"
+    },
+    {
+      "allowed": true,
+      "distance": 39.56668934451625,
+      "edge_id": "DI:D10:I07",
+      "relation": "DI",
+      "reliability": 0.30993130235762867,
+      "source": "D10",
+      "target": "I07"
+    },
+    {
+      "allowed": true,
+      "distance": 25.216439600057974,
+      "edge_id": "DI:D10:I10",
+      "relation": "DI",
+      "reliability": 0.5251144451100089,
+      "source": "D10",
+      "target": "I10"
+    },
+    {
+      "allowed": true,
+      "distance": 42.57940826332561,
+      "edge_id": "DI:D10:I15",
+      "relation": "DI",
+      "reliability": 0.2794468959482102,
+      "source": "D10",
+      "target": "I15"
+    },
+    {
+      "allowed": true,
+      "distance": 35.381070497229956,
+      "edge_id": "DI:D10:I18",
+      "relation": "DI",
+      "reliability": 0.3596648223961978,
+      "source": "D10",
+      "target": "I18"
+    },
+    {
+      "allowed": true,
+      "distance": 45.28181039920738,
+      "edge_id": "DI:D11:I05",
+      "relation": "DI",
+      "reliability": 0.25535057249511167,
+      "source": "D11",
+      "target": "I05"
+    },
+    {
+      "allowed": true,
+      "distance": 8.499441238609457,
+      "edge_id": "DI:D11:I08",
+      "relation": "DI",
+      "reliability": 0.9068303900017921,
+      "source": "D11",
+      "target": "I08"
+    },
+    {
+      "allowed": true,
+      "distance": 37.52660076725738,
+      "edge_id": "DI:D11:I09",
+      "relation": "DI",
+      "reliability": 0.3330182512741535,
+      "source": "D11",
+      "target": "I09"
+    },
+    {
+      "allowed": true,
+      "distance": 30.406386575797118,
+      "edge_id": "DI:D11:I11",
+      "relation": "DI",
+      "reliability": 0.43198163951881163,
+      "source": "D11",
+      "target": "I11"
+    },
+    {
+      "allowed": true,
+      "distance": 44.746826086677224,
+      "edge_id": "DI:D11:I13",
+      "relation": "DI",
+      "reliability": 0.25989654199018547,
+      "source": "D11",
+      "target": "I13"
+    },
+    {
+      "allowed": true,
+      "distance": 18.586313192478404,
+      "edge_id": "DI:D11:I14",
+      "relation": "DI",
+      "reliability": 0.6705522293657354,
+      "source": "D11",
+      "target": "I14"
+    },
+    {
+      "allowed": true,
+      "distance": 22.91553271656199,
+      "edge_id": "DI:D11:I16",
+      "relation": "DI",
+      "reliability": 0.5724623844124658,
+      "source": "D11",
+      "target": "I16"
+    },
+    {
+      "allowed": true,
+      "distance": 36.63669728933459,
+      "edge_id": "DI:D12:I01",
+      "relation": "DI",
+      "reliability": 0.34376377391201657,
+      "source": "D12",
+      "target": "I01"
+    },
+    {
+      "allowed": true,
+      "distance": 36.91880848059096,
+      "edge_id": "DI:D12:I03",
+      "relation": "DI",
+      "reliability": 0.3403112289037833,
+      "source": "D12",
+      "target": "I03"
+    },
+    {
+      "allowed": true,
+      "distance": 33.13887609862898,
+      "edge_id": "DI:D12:I07",
+      "relation": "DI",
+      "reliability": 0.3903408949162025,
+      "source": "D12",
+      "target": "I07"
+    },
+    {
+      "allowed": true,
+      "distance": 36.484666558788334,
+      "edge_id": "DI:D12:I08",
+      "relation": "DI",
+      "reliability": 0.3456423560606882,
+      "source": "D12",
+      "target": "I08"
+    },
+    {
+      "allowed": true,
+      "distance": 28.033830437049236,
+      "edge_id": "DI:D12:I12",
+      "relation": "DI",
+      "reliability": 0.4722063461543318,
+      "source": "D12",
+      "target": "I12"
+    },
+    {
+      "allowed": true,
+      "distance": 41.87915087049449,
+      "edge_id": "DI:D12:I15",
+      "relation": "DI",
+      "reliability": 0.28617352650831107,
+      "source": "D12",
+      "target": "I15"
+    },
+    {
+      "allowed": true,
+      "distance": 30.771960438832384,
+      "edge_id": "DI:D12:I16",
+      "relation": "DI",
+      "reliability": 0.4261264079678581,
+      "source": "D12",
+      "target": "I16"
+    },
+    {
+      "allowed": true,
+      "distance": 26.842993358726954,
+      "edge_id": "DI:D12:I17",
+      "relation": "DI",
+      "reliability": 0.4938815608107833,
+      "source": "D12",
+      "target": "I17"
+    },
+    {
+      "allowed": true,
+      "distance": 18.20490879110753,
+      "edge_id": "DI:D13:I01",
+      "relation": "DI",
+      "reliability": 0.6796474592794028,
+      "source": "D13",
+      "target": "I01"
+    },
+    {
+      "allowed": true,
+      "distance": 17.19499402814209,
+      "edge_id": "DI:D13:I03",
+      "relation": "DI",
+      "reliability": 0.7039748245907391,
+      "source": "D13",
+      "target": "I03"
+    },
+    {
+      "allowed": true,
+      "distance": 13.882188958519938,
+      "edge_id": "DI:D13:I07",
+      "relation": "DI",
+      "reliability": 0.7848777307900725,
+      "source": "D13",
+      "target": "I07"
+    },
+    {
+      "allowed": true,
+      "distance": 43.06710043724266,
+      "edge_id": "DI:D13:I08",
+      "relation": "DI",
+      "reliability": 0.2748836786022198,
+      "source": "D13",
+      "target": "I08"
+    },
+    {
+      "allowed": true,
+      "distance": 50.579878319446635,
+      "edge_id": "DI:D13:I09",
+      "relation": "DI",
+      "reliability": 0.21558668567945324,
+      "source": "D13",
+      "target": "I09"
+    },
+    {
+      "allowed": true,
+      "distance": 16.51971368703408,
+      "edge_id": "DI:D13:I12",
+      "relation": "DI",
+      "reliability": 0.7203958122083745,
+      "source": "D13",
+      "target": "I12"
+    },
+    {
+      "allowed": true,
+      "distance": 23.195582692696526,
+      "edge_id": "DI:D13:I15",
+      "relation": "DI",
+      "reliability": 0.5665063070181202,
+      "source": "D13",
+      "target": "I15"
+    },
+    {
+      "allowed": true,
+      "distance": 31.039404776394758,
+      "edge_id": "DI:D13:I16",
+      "relation": "DI",
+      "reliability": 0.4218995590586523,
+      "source": "D13",
+      "target": "I16"
+    },
+    {
+      "allowed": true,
+      "distance": 28.100700203962486,
+      "edge_id": "DI:D13:I17",
+      "relation": "DI",
+      "reliability": 0.4710189447454739,
+      "source": "D13",
+      "target": "I17"
+    },
+    {
+      "allowed": true,
+      "distance": 30.447612076875295,
+      "edge_id": "IT:I01:T01",
+      "relation": "IT",
+      "reliability": null,
+      "source": "I01",
+      "target": "T01"
+    },
+    {
+      "allowed": true,
+      "distance": 26.00866188104345,
+      "edge_id": "IT:I01:T02",
+      "relation": "IT",
+      "reliability": null,
+      "source": "I01",
+      "target": "T02"
+    },
+    {
+      "allowed": true,
+      "distance": 5.639404034729597,
+      "edge_id": "IT:I01:T05",
+      "relation": "IT",
+      "reliability": null,
+      "source": "I01",
+      "target": "T05"
+    },
+    {
+      "allowed": true,
+      "distance": 19.734971768664842,
+      "edge_id": "IT:I01:T07",
+      "relation": "IT",
+      "reliability": null,
+      "source": "I01",
+      "target": "T07"
+    },
+    {
+      "allowed": true,
+      "distance": 49.26620756949602,
+      "edge_id": "IT:I01:T08",
+      "relation": "IT",
+      "reliability": null,
+      "source": "I01",
+      "target": "T08"
+    },
+    {
+      "allowed": true,
+      "distance": 24.09980606992183,
+      "edge_id": "IT:I01:T10",
+      "relation": "IT",
+      "reliability": null,
+      "source": "I01",
+      "target": "T10"
+    },
+    {
+      "allowed": true,
+      "distance": 15.792788939469892,
+      "edge_id": "IT:I02:T03",
+      "relation": "IT",
+      "reliability": null,
+      "source": "I02",
+      "target": "T03"
+    },
+    {
+      "allowed": true,
+      "distance": 23.15503065961643,
+      "edge_id": "IT:I02:T06",
+      "relation": "IT",
+      "reliability": null,
+      "source": "I02",
+      "target": "T06"
+    },
+    {
+      "allowed": true,
+      "distance": 19.264860479914148,
+      "edge_id": "IT:I03:T01",
+      "relation": "IT",
+      "reliability": null,
+      "source": "I03",
+      "target": "T01"
+    },
+    {
+      "allowed": true,
+      "distance": 14.750138668939297,
+      "edge_id": "IT:I03:T02",
+      "relation": "IT",
+      "reliability": null,
+      "source": "I03",
+      "target": "T02"
+    },
+    {
+      "allowed": true,
+      "distance": 16.683478740803572,
+      "edge_id": "IT:I03:T05",
+      "relation": "IT",
+      "reliability": null,
+      "source": "I03",
+      "target": "T05"
+    },
+    {
+      "allowed": true,
+      "distance": 8.138611103558418,
+      "edge_id": "IT:I03:T07",
+      "relation": "IT",
+      "reliability": null,
+      "source": "I03",
+      "target": "T07"
+    },
+    {
+      "allowed": true,
+      "distance": 48.93260158886855,
+      "edge_id": "IT:I03:T08",
+      "relation": "IT",
+      "reliability": null,
+      "source": "I03",
+      "target": "T08"
+    },
+    {
+      "allowed": true,
+      "distance": 16.7182672259739,
+      "edge_id": "IT:I03:T10",
+      "relation": "IT",
+      "reliability": null,
+      "source": "I03",
+      "target": "T10"
+    },
+    {
+      "allowed": true,
+      "distance": 50.444633541071255,
+      "edge_id": "IT:I04:T06",
+      "relation": "IT",
+      "reliability": null,
+      "source": "I04",
+      "target": "T06"
+    },
+    {
+      "allowed": true,
+      "distance": 42.24156610246849,
+      "edge_id": "IT:I05:T08",
+      "relation": "IT",
+      "reliability": null,
+      "source": "I05",
+      "target": "T08"
+    },
+    {
+      "allowed": true,
+      "distance": 47.970342606948265,
+      "edge_id": "IT:I05:T09",
+      "relation": "IT",
+      "reliability": null,
+      "source": "I05",
+      "target": "T09"
+    },
+    {
+      "allowed": true,
+      "distance": 33.90404723392271,
+      "edge_id": "IT:I06:T01",
+      "relation": "IT",
+      "reliability": null,
+      "source": "I06",
+      "target": "T01"
+    },
+    {
+      "allowed": true,
+      "distance": 27.898745777632108,
+      "edge_id": "IT:I06:T03",
+      "relation": "IT",
+      "reliability": null,
+      "source": "I06",
+      "target": "T03"
+    },
+    {
+      "allowed": true,
+      "distance": 56.5975736222531,
+      "edge_id": "IT:I06:T05",
+      "relation": "IT",
+      "reliability": null,
+      "source": "I06",
+      "target": "T05"
+    },
+    {
+      "allowed": true,
+      "distance": 20.26286796486943,
+      "edge_id": "IT:I06:T06",
+      "relation": "IT",
+      "reliability": null,
+      "source": "I06",
+      "target": "T06"
+    },
+    {
+      "allowed": true,
+      "distance": 44.04923777388349,
+      "edge_id": "IT:I06:T07",
+      "relation": "IT",
+      "reliability": null,
+      "source": "I06",
+      "target": "T07"
+    },
+    {
+      "allowed": true,
+      "distance": 21.959316308796225,
+      "edge_id": "IT:I07:T01",
+      "relation": "IT",
+      "reliability": null,
+      "source": "I07",
+      "target": "T01"
+    },
+    {
+      "allowed": true,
+      "distance": 10.871868840051334,
+      "edge_id": "IT:I07:T02",
+      "relation": "IT",
+      "reliability": null,
+      "source": "I07",
+      "target": "T02"
+    },
+    {
+      "allowed": true,
+      "distance": 19.48210309984936,
+      "edge_id": "IT:I07:T05",
+      "relation": "IT",
+      "reliability": null,
+      "source": "I07",
+      "target": "T05"
+    },
+    {
+      "allowed": true,
+      "distance": 11.50046365859261,
+      "edge_id": "IT:I07:T07",
+      "relation": "IT",
+      "reliability": null,
+      "source": "I07",
+      "target": "T07"
+    },
+    {
+      "allowed": true,
+      "distance": 44.95077091283657,
+      "edge_id": "IT:I07:T08",
+      "relation": "IT",
+      "reliability": null,
+      "source": "I07",
+      "target": "T08"
+    },
+    {
+      "allowed": true,
+      "distance": 12.379569651019004,
+      "edge_id": "IT:I07:T10",
+      "relation": "IT",
+      "reliability": null,
+      "source": "I07",
+      "target": "T10"
+    },
+    {
+      "allowed": true,
+      "distance": 36.51637269622469,
+      "edge_id": "IT:I08:T02",
+      "relation": "IT",
+      "reliability": null,
+      "source": "I08",
+      "target": "T02"
+    },
+    {
+      "allowed": true,
+      "distance": 34.45512259392151,
+      "edge_id": "IT:I08:T08",
+      "relation": "IT",
+      "reliability": null,
+      "source": "I08",
+      "target": "T08"
+    },
+    {
+      "allowed": true,
+      "distance": 36.04531808084431,
+      "edge_id": "IT:I08:T10",
+      "relation": "IT",
+      "reliability": null,
+      "source": "I08",
+      "target": "T10"
+    },
+    {
+      "allowed": true,
+      "distance": 44.88982976745915,
+      "edge_id": "IT:I09:T01",
+      "relation": "IT",
+      "reliability": null,
+      "source": "I09",
+      "target": "T01"
+    },
+    {
+      "allowed": true,
+      "distance": 35.978211762867204,
+      "edge_id": "IT:I09:T02",
+      "relation": "IT",
+      "reliability": null,
+      "source": "I09",
+      "target": "T02"
+    },
+    {
+      "allowed": true,
+      "distance": 46.795840211680236,
+      "edge_id": "IT:I09:T07",
+      "relation": "IT",
+      "reliability": null,
+      "source": "I09",
+      "target": "T07"
+    },
+    {
+      "allowed": true,
+      "distance": 41.179377258449406,
+      "edge_id": "IT:I09:T10",
+      "relation": "IT",
+      "reliability": null,
+      "source": "I09",
+      "target": "T10"
+    },
+    {
+      "allowed": true,
+      "distance": 34.719460586621594,
+      "edge_id": "IT:I10:T01",
+      "relation": "IT",
+      "reliability": null,
+      "source": "I10",
+      "target": "T01"
+    },
+    {
+      "allowed": true,
+      "distance": 28.668390512072566,
+      "edge_id": "IT:I10:T06",
+      "relation": "IT",
+      "reliability": null,
+      "source": "I10",
+      "target": "T06"
+    },
+    {
+      "allowed": true,
+      "distance": 46.46119375522744,
+      "edge_id": "IT:I11:T08",
+      "relation": "IT",
+      "reliability": null,
+      "source": "I11",
+      "target": "T08"
+    },
+    {
+      "allowed": true,
+      "distance": 43.24617492602275,
+      "edge_id": "IT:I12:T01",
+      "relation": "IT",
+      "reliability": null,
+      "source": "I12",
+      "target": "T01"
+    },
+    {
+      "allowed": true,
+      "distance": 30.88984628217244,
+      "edge_id": "IT:I12:T02",
+      "relation": "IT",
+      "reliability": null,
+      "source": "I12",
+      "target": "T02"
+    },
+    {
+      "allowed": true,
+      "distance": 47.40196014345857,
+      "edge_id": "IT:I12:T04",
+      "relation": "IT",
+      "reliability": null,
+      "source": "I12",
+      "target": "T04"
+    },
+    {
+      "allowed": true,
+      "distance": 18.129636146915797,
+      "edge_id": "IT:I12:T05",
+      "relation": "IT",
+      "reliability": null,
+      "source": "I12",
+      "target": "T05"
+    },
+    {
+      "allowed": true,
+      "distance": 32.04399838574398,
+      "edge_id": "IT:I12:T07",
+      "relation": "IT",
+      "reliability": null,
+      "source": "I12",
+      "target": "T07"
+    },
+    {
+      "allowed": true,
+      "distance": 40.076168894014884,
+      "edge_id": "IT:I12:T08",
+      "relation": "IT",
+      "reliability": null,
+      "source": "I12",
+      "target": "T08"
+    },
+    {
+      "allowed": true,
+      "distance": 25.721920809252715,
+      "edge_id": "IT:I12:T10",
+      "relation": "IT",
+      "reliability": null,
+      "source": "I12",
+      "target": "T10"
+    },
+    {
+      "allowed": true,
+      "distance": 28.909850401280725,
+      "edge_id": "IT:I15:T01",
+      "relation": "IT",
+      "reliability": null,
+      "source": "I15",
+      "target": "T01"
+    },
+    {
+      "allowed": true,
+      "distance": 29.208315660221956,
+      "edge_id": "IT:I15:T02",
+      "relation": "IT",
+      "reliability": null,
+      "source": "I15",
+      "target": "T02"
+    },
+    {
+      "allowed": true,
+      "distance": 1.0616896837486105,
+      "edge_id": "IT:I15:T05",
+      "relation": "IT",
+      "reliability": null,
+      "source": "I15",
+      "target": "T05"
+    },
+    {
+      "allowed": true,
+      "distance": 19.191555065061557,
+      "edge_id": "IT:I15:T07",
+      "relation": "IT",
+      "reliability": null,
+      "source": "I15",
+      "target": "T07"
+    },
+    {
+      "allowed": true,
+      "distance": 28.29205569643769,
+      "edge_id": "IT:I15:T10",
+      "relation": "IT",
+      "reliability": null,
+      "source": "I15",
+      "target": "T10"
+    },
+    {
+      "allowed": true,
+      "distance": 22.18924836758534,
+      "edge_id": "IT:I16:T02",
+      "relation": "IT",
+      "reliability": null,
+      "source": "I16",
+      "target": "T02"
+    },
+    {
+      "allowed": true,
+      "distance": 34.026830594472706,
+      "edge_id": "IT:I16:T08",
+      "relation": "IT",
+      "reliability": null,
+      "source": "I16",
+      "target": "T08"
+    },
+    {
+      "allowed": true,
+      "distance": 22.820936245801303,
+      "edge_id": "IT:I16:T10",
+      "relation": "IT",
+      "reliability": null,
+      "source": "I16",
+      "target": "T10"
+    },
+    {
+      "allowed": true,
+      "distance": 43.77693488435728,
+      "edge_id": "IT:I17:T02",
+      "relation": "IT",
+      "reliability": null,
+      "source": "I17",
+      "target": "T02"
+    },
+    {
+      "allowed": true,
+      "distance": 30.465016728586008,
+      "edge_id": "IT:I17:T04",
+      "relation": "IT",
+      "reliability": null,
+      "source": "I17",
+      "target": "T04"
+    },
+    {
+      "allowed": true,
+      "distance": 34.887456151239824,
+      "edge_id": "IT:I17:T05",
+      "relation": "IT",
+      "reliability": null,
+      "source": "I17",
+      "target": "T05"
+    },
+    {
+      "allowed": true,
+      "distance": 35.250447977606164,
+      "edge_id": "IT:I17:T08",
+      "relation": "IT",
+      "reliability": null,
+      "source": "I17",
+      "target": "T08"
+    },
+    {
+      "allowed": true,
+      "distance": 37.084065378950626,
+      "edge_id": "IT:I17:T10",
+      "relation": "IT",
+      "reliability": null,
+      "source": "I17",
+      "target": "T10"
+    },
+    {
+      "allowed": true,
+      "distance": 27.97616398923892,
+      "edge_id": "IT:I18:T03",
+      "relation": "IT",
+      "reliability": null,
+      "source": "I18",
+      "target": "T03"
+    },
+    {
+      "allowed": true,
+      "distance": 35.914709068967454,
+      "edge_id": "IT:I18:T06",
+      "relation": "IT",
+      "reliability": null,
+      "source": "I18",
+      "target": "T06"
+    },
+    {
+      "allowed": true,
+      "distance": 30.932981761045863,
+      "edge_id": "SS:S01:S04",
+      "relation": "SS",
+      "reliability": 0.2832451402450781,
+      "source": "S01",
+      "target": "S04"
+    },
+    {
+      "allowed": true,
+      "distance": 38.4879782033316,
+      "edge_id": "SS:S01:S26",
+      "relation": "SS",
+      "reliability": 0.20335320043775276,
+      "source": "S01",
+      "target": "S26"
+    },
+    {
+      "allowed": true,
+      "distance": 10.163661315665093,
+      "edge_id": "SS:S02:S03",
+      "relation": "SS",
+      "reliability": 0.7854286567868198,
+      "source": "S02",
+      "target": "S03"
+    },
+    {
+      "allowed": true,
+      "distance": 10.163661315665093,
+      "edge_id": "SS:S03:S02",
+      "relation": "SS",
+      "reliability": 0.7854286567868198,
+      "source": "S03",
+      "target": "S02"
+    },
+    {
+      "allowed": true,
+      "distance": 30.932981761045863,
+      "edge_id": "SS:S04:S01",
+      "relation": "SS",
+      "reliability": 0.2832451402450781,
+      "source": "S04",
+      "target": "S01"
+    },
+    {
+      "allowed": true,
+      "distance": 31.78259677060521,
+      "edge_id": "SS:S05:S12",
+      "relation": "SS",
+      "reliability": 0.272373633282664,
+      "source": "S05",
+      "target": "S12"
+    },
+    {
+      "allowed": true,
+      "distance": 23.05274314163757,
+      "edge_id": "SS:S05:S15",
+      "relation": "SS",
+      "reliability": 0.4157257446917678,
+      "source": "S05",
+      "target": "S15"
+    },
+    {
+      "allowed": true,
+      "distance": 36.510519348085374,
+      "edge_id": "SS:S05:S18",
+      "relation": "SS",
+      "reliability": 0.22097802165144498,
+      "source": "S05",
+      "target": "S18"
+    },
+    {
+      "allowed": true,
+      "distance": 22.42359122890533,
+      "edge_id": "SS:S05:S21",
+      "relation": "SS",
+      "reliability": 0.42922781476430344,
+      "source": "S05",
+      "target": "S21"
+    },
+    {
+      "allowed": true,
+      "distance": 26.18636165212993,
+      "edge_id": "SS:S05:S27",
+      "relation": "SS",
+      "reliability": 0.3554305675465881,
+      "source": "S05",
+      "target": "S27"
+    },
+    {
+      "allowed": true,
+      "distance": 11.38820362108158,
+      "edge_id": "SS:S07:S25",
+      "relation": "SS",
+      "reliability": 0.7446099860836126,
+      "source": "S07",
+      "target": "S25"
+    },
+    {
+      "allowed": true,
+      "distance": 29.11418725594295,
+      "edge_id": "SS:S08:S12",
+      "relation": "SS",
+      "reliability": 0.308481858192229,
+      "source": "S08",
+      "target": "S12"
+    },
+    {
+      "allowed": true,
+      "distance": 18.282609233338306,
+      "edge_id": "SS:S08:S15",
+      "relation": "SS",
+      "reliability": 0.5307920446240931,
+      "source": "S08",
+      "target": "S15"
+    },
+    {
+      "allowed": true,
+      "distance": 4.33849831730685,
+      "edge_id": "SS:S08:S16",
+      "relation": "SS",
+      "reliability": 0.952581728209744,
+      "source": "S08",
+      "target": "S16"
+    },
+    {
+      "allowed": true,
+      "distance": 18.579136998074368,
+      "edge_id": "SS:S08:S18",
+      "relation": "SS",
+      "reliability": 0.5227708028695182,
+      "source": "S08",
+      "target": "S18"
+    },
+    {
+      "allowed": true,
+      "distance": 35.085752977308786,
+      "edge_id": "SS:S08:S22",
+      "relation": "SS",
+      "reliability": 0.23498648990571044,
+      "source": "S08",
+      "target": "S22"
+    },
+    {
+      "allowed": true,
+      "distance": 36.89130552160593,
+      "edge_id": "SS:S09:S11",
+      "relation": "SS",
+      "reliability": 0.21742650221083828,
+      "source": "S09",
+      "target": "S11"
+    },
+    {
+      "allowed": true,
+      "distance": 29.85371773335357,
+      "edge_id": "SS:S09:S17",
+      "relation": "SS",
+      "reliability": 0.2978841158306036,
+      "source": "S09",
+      "target": "S17"
+    },
+    {
+      "allowed": true,
+      "distance": 30.378857294194365,
+      "edge_id": "SS:S10:S17",
+      "relation": "SS",
+      "reliability": 0.290641820579274,
+      "source": "S10",
+      "target": "S17"
+    },
+    {
+      "allowed": true,
+      "distance": 6.9025903515709635,
+      "edge_id": "SS:S10:S20",
+      "relation": "SS",
+      "reliability": 0.8880952879852816,
+      "source": "S10",
+      "target": "S20"
+    },
+    {
+      "allowed": true,
+      "distance": 36.89130552160593,
+      "edge_id": "SS:S11:S09",
+      "relation": "SS",
+      "reliability": 0.21742650221083828,
+      "source": "S11",
+      "target": "S09"
+    },
+    {
+      "allowed": true,
+      "distance": 24.92048023969007,
+      "edge_id": "SS:S11:S19",
+      "relation": "SS",
+      "reliability": 0.3784446588151465,
+      "source": "S11",
+      "target": "S19"
+    },
+    {
+      "allowed": true,
+      "distance": 31.78259677060521,
+      "edge_id": "SS:S12:S05",
+      "relation": "SS",
+      "reliability": 0.272373633282664,
+      "source": "S12",
+      "target": "S05"
+    },
+    {
+      "allowed": true,
+      "distance": 29.11418725594295,
+      "edge_id": "SS:S12:S08",
+      "relation": "SS",
+      "reliability": 0.308481858192229,
+      "source": "S12",
+      "target": "S08"
+    },
+    {
+      "allowed": true,
+      "distance": 23.867182717774043,
+      "edge_id": "SS:S12:S14",
+      "relation": "SS",
+      "reliability": 0.3989639184232667,
+      "source": "S12",
+      "target": "S14"
+    },
+    {
+      "allowed": true,
+      "distance": 19.350801870958254,
+      "edge_id": "SS:S12:S15",
+      "relation": "SS",
+      "reliability": 0.50243925835623,
+      "source": "S12",
+      "target": "S15"
+    },
+    {
+      "allowed": true,
+      "distance": 32.870276584679154,
+      "edge_id": "SS:S12:S16",
+      "relation": "SS",
+      "reliability": 0.25924185066769023,
+      "source": "S12",
+      "target": "S16"
+    },
+    {
+      "allowed": true,
+      "distance": 11.717446393180223,
+      "edge_id": "SS:S12:S18",
+      "relation": "SS",
+      "reliability": 0.7336199520119617,
+      "source": "S12",
+      "target": "S18"
+    },
+    {
+      "allowed": true,
+      "distance": 37.25232586758587,
+      "edge_id": "SS:S12:S19",
+      "relation": "SS",
+      "reliability": 0.214130696903002,
+      "source": "S12",
+      "target": "S19"
+    },
+    {
+      "allowed": true,
+      "distance": 18.484054651663296,
+      "edge_id": "SS:S12:S21",
+      "relation": "SS",
+      "reliability": 0.5253302789259885,
+      "source": "S12",
+      "target": "S21"
+    },
+    {
+      "allowed": true,
+      "distance": 10.605738535942335,
+      "edge_id": "SS:S12:S22",
+      "relation": "SS",
+      "reliability": 0.7707294005359846,
+      "source": "S12",
+      "target": "S22"
+    },
+    {
+      "allowed": true,
+      "distance": 18.795798004944295,
+      "edge_id": "SS:S12:S27",
+      "relation": "SS",
+      "reliability": 0.5169830043930747,
+      "source": "S12",
+      "target": "S27"
+    },
+    {
+      "allowed": true,
+      "distance": 23.867182717774043,
+      "edge_id": "SS:S14:S12",
+      "relation": "SS",
+      "reliability": 0.3989639184232667,
+      "source": "S14",
+      "target": "S12"
+    },
+    {
+      "allowed": true,
+      "distance": 29.9545587290534,
+      "edge_id": "SS:S14:S18",
+      "relation": "SS",
+      "reliability": 0.2964754786569115,
+      "source": "S14",
+      "target": "S18"
+    },
+    {
+      "allowed": true,
+      "distance": 34.07497271764927,
+      "edge_id": "SS:S14:S19",
+      "relation": "SS",
+      "reliability": 0.24565874054851133,
+      "source": "S14",
+      "target": "S19"
+    },
+    {
+      "allowed": true,
+      "distance": 33.07420136802375,
+      "edge_id": "SS:S14:S21",
+      "relation": "SS",
+      "reliability": 0.2568735461337326,
+      "source": "S14",
+      "target": "S21"
+    },
+    {
+      "allowed": true,
+      "distance": 13.833583888045704,
+      "edge_id": "SS:S14:S22",
+      "relation": "SS",
+      "reliability": 0.6639677244932406,
+      "source": "S14",
+      "target": "S22"
+    },
+    {
+      "allowed": true,
+      "distance": 26.331539028159003,
+      "edge_id": "SS:S14:S24",
+      "relation": "SS",
+      "reliability": 0.3529013915350768,
+      "source": "S14",
+      "target": "S24"
+    },
+    {
+      "allowed": true,
+      "distance": 30.439783559825244,
+      "edge_id": "SS:S14:S27",
+      "relation": "SS",
+      "reliability": 0.28981637792350845,
+      "source": "S14",
+      "target": "S27"
+    },
+    {
+      "allowed": true,
+      "distance": 23.05274314163757,
+      "edge_id": "SS:S15:S05",
+      "relation": "SS",
+      "reliability": 0.4157257446917678,
+      "source": "S15",
+      "target": "S05"
+    },
+    {
+      "allowed": true,
+      "distance": 18.282609233338306,
+      "edge_id": "SS:S15:S08",
+      "relation": "SS",
+      "reliability": 0.5307920446240931,
+      "source": "S15",
+      "target": "S08"
+    },
+    {
+      "allowed": true,
+      "distance": 19.350801870958254,
+      "edge_id": "SS:S15:S12",
+      "relation": "SS",
+      "reliability": 0.50243925835623,
+      "source": "S15",
+      "target": "S12"
+    },
+    {
+      "allowed": true,
+      "distance": 22.581939204201753,
+      "edge_id": "SS:S15:S16",
+      "relation": "SS",
+      "reliability": 0.4257833673651459,
+      "source": "S15",
+      "target": "S16"
+    },
+    {
+      "allowed": true,
+      "distance": 16.545624237449683,
+      "edge_id": "SS:S15:S18",
+      "relation": "SS",
+      "reliability": 0.5800506913052773,
+      "source": "S15",
+      "target": "S18"
+    },
+    {
+      "allowed": true,
+      "distance": 26.717587502435578,
+      "edge_id": "SS:S15:S21",
+      "relation": "SS",
+      "reliability": 0.3462827491899151,
+      "source": "S15",
+      "target": "S21"
+    },
+    {
+      "allowed": true,
+      "distance": 29.256238066885533,
+      "edge_id": "SS:S15:S22",
+      "relation": "SS",
+      "reliability": 0.3064091766526471,
+      "source": "S15",
+      "target": "S22"
+    },
+    {
+      "allowed": true,
+      "distance": 29.54831086736269,
+      "edge_id": "SS:S15:S27",
+      "relation": "SS",
+      "reliability": 0.3022031941272854,
+      "source": "S15",
+      "target": "S27"
+    },
+    {
+      "allowed": true,
+      "distance": 4.33849831730685,
+      "edge_id": "SS:S16:S08",
+      "relation": "SS",
+      "reliability": 0.952581728209744,
+      "source": "S16",
+      "target": "S08"
+    },
+    {
+      "allowed": true,
+      "distance": 32.870276584679154,
+      "edge_id": "SS:S16:S12",
+      "relation": "SS",
+      "reliability": 0.25924185066769023,
+      "source": "S16",
+      "target": "S12"
+    },
+    {
+      "allowed": true,
+      "distance": 22.581939204201753,
+      "edge_id": "SS:S16:S15",
+      "relation": "SS",
+      "reliability": 0.4257833673651459,
+      "source": "S16",
+      "target": "S15"
+    },
+    {
+      "allowed": true,
+      "distance": 21.873884920681512,
+      "edge_id": "SS:S16:S18",
+      "relation": "SS",
+      "reliability": 0.44142960704319395,
+      "source": "S16",
+      "target": "S18"
+    },
+    {
+      "allowed": true,
+      "distance": 38.13232894256924,
+      "edge_id": "SS:S16:S22",
+      "relation": "SS",
+      "reliability": 0.20637763399435297,
+      "source": "S16",
+      "target": "S22"
+    },
+    {
+      "allowed": true,
+      "distance": 29.85371773335357,
+      "edge_id": "SS:S17:S09",
+      "relation": "SS",
+      "reliability": 0.2978841158306036,
+      "source": "S17",
+      "target": "S09"
+    },
+    {
+      "allowed": true,
+      "distance": 30.378857294194365,
+      "edge_id": "SS:S17:S10",
+      "relation": "SS",
+      "reliability": 0.290641820579274,
+      "source": "S17",
+      "target": "S10"
+    },
+    {
+      "allowed": true,
+      "distance": 36.85625109117148,
+      "edge_id": "SS:S17:S20",
+      "relation": "SS",
+      "reliability": 0.2177501898989599,
+      "source": "S17",
+      "target": "S20"
+    },
+    {
+      "allowed": true,
+      "distance": 36.510519348085374,
+      "edge_id": "SS:S18:S05",
+      "relation": "SS",
+      "reliability": 0.22097802165144498,
+      "source": "S18",
+      "target": "S05"
+    },
+    {
+      "allowed": true,
+      "distance": 18.579136998074368,
+      "edge_id": "SS:S18:S08",
+      "relation": "SS",
+      "reliability": 0.5227708028695182,
+      "source": "S18",
+      "target": "S08"
+    },
+    {
+      "allowed": true,
+      "distance": 11.717446393180223,
+      "edge_id": "SS:S18:S12",
+      "relation": "SS",
+      "reliability": 0.7336199520119617,
+      "source": "S18",
+      "target": "S12"
+    },
+    {
+      "allowed": true,
+      "distance": 29.9545587290534,
+      "edge_id": "SS:S18:S14",
+      "relation": "SS",
+      "reliability": 0.2964754786569115,
+      "source": "S18",
+      "target": "S14"
+    },
+    {
+      "allowed": true,
+      "distance": 16.545624237449683,
+      "edge_id": "SS:S18:S15",
+      "relation": "SS",
+      "reliability": 0.5800506913052773,
+      "source": "S18",
+      "target": "S15"
+    },
+    {
+      "allowed": true,
+      "distance": 21.873884920681512,
+      "edge_id": "SS:S18:S16",
+      "relation": "SS",
+      "reliability": 0.44142960704319395,
+      "source": "S18",
+      "target": "S16"
+    },
+    {
+      "allowed": true,
+      "distance": 29.102481207357794,
+      "edge_id": "SS:S18:S21",
+      "relation": "SS",
+      "reliability": 0.30865346047374564,
+      "source": "S18",
+      "target": "S21"
+    },
+    {
+      "allowed": true,
+      "distance": 16.564301902012517,
+      "edge_id": "SS:S18:S22",
+      "relation": "SS",
+      "reliability": 0.5795009409917683,
+      "source": "S18",
+      "target": "S22"
+    },
+    {
+      "allowed": true,
+      "distance": 30.06918415202697,
+      "edge_id": "SS:S18:S27",
+      "relation": "SS",
+      "reliability": 0.2948847003802838,
+      "source": "S18",
+      "target": "S27"
+    },
+    {
+      "allowed": true,
+      "distance": 24.92048023969007,
+      "edge_id": "SS:S19:S11",
+      "relation": "SS",
+      "reliability": 0.3784446588151465,
+      "source": "S19",
+      "target": "S11"
+    },
+    {
+      "allowed": true,
+      "distance": 37.25232586758587,
+      "edge_id": "SS:S19:S12",
+      "relation": "SS",
+      "reliability": 0.214130696903002,
+      "source": "S19",
+      "target": "S12"
+    },
+    {
+      "allowed": true,
+      "distance": 34.07497271764927,
+      "edge_id": "SS:S19:S14",
+      "relation": "SS",
+      "reliability": 0.24565874054851133,
+      "source": "S19",
+      "target": "S14"
+    },
+    {
+      "allowed": true,
+      "distance": 25.54053678068537,
+      "edge_id": "SS:S19:S21",
+      "relation": "SS",
+      "reliability": 0.36695346181953836,
+      "source": "S19",
+      "target": "S21"
+    },
+    {
+      "allowed": true,
+      "distance": 36.47899649145587,
+      "edge_id": "SS:S19:S22",
+      "relation": "SS",
+      "reliability": 0.22127555330381024,
+      "source": "S19",
+      "target": "S22"
+    },
+    {
+      "allowed": true,
+      "distance": 22.16883447682,
+      "edge_id": "SS:S19:S27",
+      "relation": "SS",
+      "reliability": 0.4348352466359762,
+      "source": "S19",
+      "target": "S27"
+    },
+    {
+      "allowed": true,
+      "distance": 6.9025903515709635,
+      "edge_id": "SS:S20:S10",
+      "relation": "SS",
+      "reliability": 0.8880952879852816,
+      "source": "S20",
+      "target": "S10"
+    },
+    {
+      "allowed": true,
+      "distance": 36.85625109117148,
+      "edge_id": "SS:S20:S17",
+      "relation": "SS",
+      "reliability": 0.2177501898989599,
+      "source": "S20",
+      "target": "S17"
+    },
+    {
+      "allowed": true,
+      "distance": 22.42359122890533,
+      "edge_id": "SS:S21:S05",
+      "relation": "SS",
+      "reliability": 0.42922781476430344,
+      "source": "S21",
+      "target": "S05"
+    },
+    {
+      "allowed": true,
+      "distance": 18.484054651663296,
+      "edge_id": "SS:S21:S12",
+      "relation": "SS",
+      "reliability": 0.5253302789259885,
+      "source": "S21",
+      "target": "S12"
+    },
+    {
+      "allowed": true,
+      "distance": 33.07420136802375,
+      "edge_id": "SS:S21:S14",
+      "relation": "SS",
+      "reliability": 0.2568735461337326,
+      "source": "S21",
+      "target": "S14"
+    },
+    {
+      "allowed": true,
+      "distance": 26.717587502435578,
+      "edge_id": "SS:S21:S15",
+      "relation": "SS",
+      "reliability": 0.3462827491899151,
+      "source": "S21",
+      "target": "S15"
+    },
+    {
+      "allowed": true,
+      "distance": 29.102481207357794,
+      "edge_id": "SS:S21:S18",
+      "relation": "SS",
+      "reliability": 0.30865346047374564,
+      "source": "S21",
+      "target": "S18"
+    },
+    {
+      "allowed": true,
+      "distance": 25.54053678068537,
+      "edge_id": "SS:S21:S19",
+      "relation": "SS",
+      "reliability": 0.36695346181953836,
+      "source": "S21",
+      "target": "S19"
+    },
+    {
+      "allowed": true,
+      "distance": 25.039877335637975,
+      "edge_id": "SS:S21:S22",
+      "relation": "SS",
+      "reliability": 0.3761986907864674,
+      "source": "S21",
+      "target": "S22"
+    },
+    {
+      "allowed": true,
+      "distance": 3.8157181481078495,
+      "edge_id": "SS:S21:S27",
+      "relation": "SS",
+      "reliability": 0.9629226583033681,
+      "source": "S21",
+      "target": "S27"
+    },
+    {
+      "allowed": true,
+      "distance": 35.085752977308786,
+      "edge_id": "SS:S22:S08",
+      "relation": "SS",
+      "reliability": 0.23498648990571044,
+      "source": "S22",
+      "target": "S08"
+    },
+    {
+      "allowed": true,
+      "distance": 10.605738535942335,
+      "edge_id": "SS:S22:S12",
+      "relation": "SS",
+      "reliability": 0.7707294005359846,
+      "source": "S22",
+      "target": "S12"
+    },
+    {
+      "allowed": true,
+      "distance": 13.833583888045704,
+      "edge_id": "SS:S22:S14",
+      "relation": "SS",
+      "reliability": 0.6639677244932406,
+      "source": "S22",
+      "target": "S14"
+    },
+    {
+      "allowed": true,
+      "distance": 29.256238066885533,
+      "edge_id": "SS:S22:S15",
+      "relation": "SS",
+      "reliability": 0.3064091766526471,
+      "source": "S22",
+      "target": "S15"
+    },
+    {
+      "allowed": true,
+      "distance": 38.13232894256924,
+      "edge_id": "SS:S22:S16",
+      "relation": "SS",
+      "reliability": 0.20637763399435297,
+      "source": "S22",
+      "target": "S16"
+    },
+    {
+      "allowed": true,
+      "distance": 16.564301902012517,
+      "edge_id": "SS:S22:S18",
+      "relation": "SS",
+      "reliability": 0.5795009409917683,
+      "source": "S22",
+      "target": "S18"
+    },
+    {
+      "allowed": true,
+      "distance": 36.47899649145587,
+      "edge_id": "SS:S22:S19",
+      "relation": "SS",
+      "reliability": 0.22127555330381024,
+      "source": "S22",
+      "target": "S19"
+    },
+    {
+      "allowed": true,
+      "distance": 25.039877335637975,
+      "edge_id": "SS:S22:S21",
+      "relation": "SS",
+      "reliability": 0.3761986907864674,
+      "source": "S22",
+      "target": "S21"
+    },
+    {
+      "allowed": true,
+      "distance": 32.28593306984722,
+      "edge_id": "SS:S22:S24",
+      "relation": "SS",
+      "reliability": 0.2661902686613519,
+      "source": "S22",
+      "target": "S24"
+    },
+    {
+      "allowed": true,
+      "distance": 23.7748403347525,
+      "edge_id": "SS:S22:S27",
+      "relation": "SS",
+      "reliability": 0.40082447867179033,
+      "source": "S22",
+      "target": "S27"
+    },
+    {
+      "allowed": true,
+      "distance": 17.21557075313558,
+      "edge_id": "SS:S23:S24",
+      "relation": "SS",
+      "reliability": 0.5605997164046749,
+      "source": "S23",
+      "target": "S24"
+    },
+    {
+      "allowed": true,
+      "distance": 26.331539028159003,
+      "edge_id": "SS:S24:S14",
+      "relation": "SS",
+      "reliability": 0.3529013915350768,
+      "source": "S24",
+      "target": "S14"
+    },
+    {
+      "allowed": true,
+      "distance": 32.28593306984722,
+      "edge_id": "SS:S24:S22",
+      "relation": "SS",
+      "reliability": 0.2661902686613519,
+      "source": "S24",
+      "target": "S22"
+    },
+    {
+      "allowed": true,
+      "distance": 17.21557075313558,
+      "edge_id": "SS:S24:S23",
+      "relation": "SS",
+      "reliability": 0.5605997164046749,
+      "source": "S24",
+      "target": "S23"
+    },
+    {
+      "allowed": true,
+      "distance": 11.38820362108158,
+      "edge_id": "SS:S25:S07",
+      "relation": "SS",
+      "reliability": 0.7446099860836126,
+      "source": "S25",
+      "target": "S07"
+    },
+    {
+      "allowed": true,
+      "distance": 38.4879782033316,
+      "edge_id": "SS:S26:S01",
+      "relation": "SS",
+      "reliability": 0.20335320043775276,
+      "source": "S26",
+      "target": "S01"
+    },
+    {
+      "allowed": true,
+      "distance": 26.18636165212993,
+      "edge_id": "SS:S27:S05",
+      "relation": "SS",
+      "reliability": 0.3554305675465881,
+      "source": "S27",
+      "target": "S05"
+    },
+    {
+      "allowed": true,
+      "distance": 18.795798004944295,
+      "edge_id": "SS:S27:S12",
+      "relation": "SS",
+      "reliability": 0.5169830043930747,
+      "source": "S27",
+      "target": "S12"
+    },
+    {
+      "allowed": true,
+      "distance": 30.439783559825244,
+      "edge_id": "SS:S27:S14",
+      "relation": "SS",
+      "reliability": 0.28981637792350845,
+      "source": "S27",
+      "target": "S14"
+    },
+    {
+      "allowed": true,
+      "distance": 29.54831086736269,
+      "edge_id": "SS:S27:S15",
+      "relation": "SS",
+      "reliability": 0.3022031941272854,
+      "source": "S27",
+      "target": "S15"
+    },
+    {
+      "allowed": true,
+      "distance": 30.06918415202697,
+      "edge_id": "SS:S27:S18",
+      "relation": "SS",
+      "reliability": 0.2948847003802838,
+      "source": "S27",
+      "target": "S18"
+    },
+    {
+      "allowed": true,
+      "distance": 22.16883447682,
+      "edge_id": "SS:S27:S19",
+      "relation": "SS",
+      "reliability": 0.4348352466359762,
+      "source": "S27",
+      "target": "S19"
+    },
+    {
+      "allowed": true,
+      "distance": 3.8157181481078495,
+      "edge_id": "SS:S27:S21",
+      "relation": "SS",
+      "reliability": 0.9629226583033681,
+      "source": "S27",
+      "target": "S21"
+    },
+    {
+      "allowed": true,
+      "distance": 23.7748403347525,
+      "edge_id": "SS:S27:S22",
+      "relation": "SS",
+      "reliability": 0.40082447867179033,
+      "source": "S27",
+      "target": "S22"
+    },
+    {
+      "allowed": true,
+      "distance": 19.8492324248832,
+      "edge_id": "DD:D01:D04",
+      "relation": "DD",
+      "reliability": 0.4897249851482536,
+      "source": "D01",
+      "target": "D04"
+    },
+    {
+      "allowed": true,
+      "distance": 31.287444925524973,
+      "edge_id": "DD:D02:D03",
+      "relation": "DD",
+      "reliability": 0.27864175451977474,
+      "source": "D02",
+      "target": "D03"
+    },
+    {
+      "allowed": true,
+      "distance": 31.287444925524973,
+      "edge_id": "DD:D03:D02",
+      "relation": "DD",
+      "reliability": 0.27864175451977474,
+      "source": "D03",
+      "target": "D02"
+    },
+    {
+      "allowed": true,
+      "distance": 19.8492324248832,
+      "edge_id": "DD:D04:D01",
+      "relation": "DD",
+      "reliability": 0.4897249851482536,
+      "source": "D04",
+      "target": "D01"
+    },
+    {
+      "allowed": true,
+      "distance": 30.822471909834512,
+      "edge_id": "DD:D05:D07",
+      "relation": "DD",
+      "reliability": 0.2847005715937548,
+      "source": "D05",
+      "target": "D07"
+    },
+    {
+      "allowed": true,
+      "distance": 12.969901432408912,
+      "edge_id": "DD:D05:D11",
+      "relation": "DD",
+      "reliability": 0.6921014133869156,
+      "source": "D05",
+      "target": "D11"
+    },
+    {
+      "allowed": true,
+      "distance": 30.822471909834512,
+      "edge_id": "DD:D07:D05",
+      "relation": "DD",
+      "reliability": 0.2847005715937548,
+      "source": "D07",
+      "target": "D05"
+    },
+    {
+      "allowed": true,
+      "distance": 18.728030834546953,
+      "edge_id": "DD:D07:D11",
+      "relation": "DD",
+      "reliability": 0.5187866706544899,
+      "source": "D07",
+      "target": "D11"
+    },
+    {
+      "allowed": true,
+      "distance": 21.709258712072867,
+      "edge_id": "DD:D07:D12",
+      "relation": "DD",
+      "reliability": 0.4451583125370819,
+      "source": "D07",
+      "target": "D12"
+    },
+    {
+      "allowed": true,
+      "distance": 33.304170434706506,
+      "edge_id": "DD:D07:D13",
+      "relation": "DD",
+      "reliability": 0.2542370998152717,
+      "source": "D07",
+      "target": "D13"
+    },
+    {
+      "allowed": true,
+      "distance": 26.74935715245769,
+      "edge_id": "DD:D08:D09",
+      "relation": "DD",
+      "reliability": 0.34574491418707515,
+      "source": "D08",
+      "target": "D09"
+    },
+    {
+      "allowed": true,
+      "distance": 26.74935715245769,
+      "edge_id": "DD:D09:D08",
+      "relation": "DD",
+      "reliability": 0.34574491418707515,
+      "source": "D09",
+      "target": "D08"
+    },
+    {
+      "allowed": true,
+      "distance": 12.969901432408912,
+      "edge_id": "DD:D11:D05",
+      "relation": "DD",
+      "reliability": 0.6921014133869156,
+      "source": "D11",
+      "target": "D05"
+    },
+    {
+      "allowed": true,
+      "distance": 18.728030834546953,
+      "edge_id": "DD:D11:D07",
+      "relation": "DD",
+      "reliability": 0.5187866706544899,
+      "source": "D11",
+      "target": "D07"
+    },
+    {
+      "allowed": true,
+      "distance": 21.709258712072867,
+      "edge_id": "DD:D12:D07",
+      "relation": "DD",
+      "reliability": 0.4451583125370819,
+      "source": "D12",
+      "target": "D07"
+    },
+    {
+      "allowed": true,
+      "distance": 19.99804576727788,
+      "edge_id": "DD:D12:D13",
+      "relation": "DD",
+      "reliability": 0.485992594826336,
+      "source": "D12",
+      "target": "D13"
+    },
+    {
+      "allowed": true,
+      "distance": 33.304170434706506,
+      "edge_id": "DD:D13:D07",
+      "relation": "DD",
+      "reliability": 0.2542370998152717,
+      "source": "D13",
+      "target": "D07"
+    },
+    {
+      "allowed": true,
+      "distance": 19.99804576727788,
+      "edge_id": "DD:D13:D12",
+      "relation": "DD",
+      "reliability": 0.485992594826336,
+      "source": "D13",
+      "target": "D12"
+    }
+  ],
+  "attempt": 131,
+  "groups": {
+    "D01": "joint_command",
+    "D02": "regional_command",
+    "D03": "regional_command",
+    "D04": "regional_command",
+    "D05": "formation_command",
+    "D06": "formation_command",
+    "D07": "formation_command",
+    "D08": "formation_command",
+    "D09": "formation_command",
+    "D10": "airborne_command",
+    "D11": "airborne_command",
+    "D12": "airborne_command",
+    "D13": "airborne_command",
+    "I01": "interceptor",
+    "I02": "interceptor",
+    "I03": "interceptor",
+    "I04": "interceptor",
+    "I05": "interceptor",
+    "I06": "interceptor",
+    "I07": "interceptor",
+    "I08": "multirole_fighter",
+    "I09": "multirole_fighter",
+    "I10": "multirole_fighter",
+    "I11": "multirole_fighter",
+    "I12": "multirole_fighter",
+    "I13": "multirole_fighter",
+    "I14": "combat_uav",
+    "I15": "combat_uav",
+    "I16": "combat_uav",
+    "I17": "combat_uav",
+    "I18": "combat_uav",
+    "S01": "ground_radar",
+    "S02": "ground_radar",
+    "S03": "ground_radar",
+    "S04": "ground_radar",
+    "S05": "ground_radar",
+    "S06": "ground_radar",
+    "S07": "airborne_early_warning",
+    "S08": "airborne_early_warning",
+    "S09": "airborne_early_warning",
+    "S10": "airborne_early_warning",
+    "S11": "airborne_early_warning",
+    "S12": "fighter_sensor",
+    "S13": "fighter_sensor",
+    "S14": "fighter_sensor",
+    "S15": "fighter_sensor",
+    "S16": "fighter_sensor",
+    "S17": "fighter_sensor",
+    "S18": "fighter_sensor",
+    "S19": "fighter_sensor",
+    "S20": "recon_uav",
+    "S21": "recon_uav",
+    "S22": "recon_uav",
+    "S23": "recon_uav",
+    "S24": "recon_uav",
+    "S25": "passive_sensor",
+    "S26": "passive_sensor",
+    "S27": "passive_sensor",
+    "T01": "high_value_target",
+    "T02": "high_value_target",
+    "T03": "manned_air_target",
+    "T04": "manned_air_target",
+    "T05": "manned_air_target",
+    "T06": "manned_air_target",
+    "T07": "manned_air_target",
+    "T08": "unmanned_air_target",
+    "T09": "unmanned_air_target",
+    "T10": "unmanned_air_target"
+  },
+  "nodes": [
+    {
+      "activation_cost": 2.0,
+      "bind_cost": 1.0,
+      "capability": 0.802445525620975,
+      "capacity": 3,
+      "control_range": null,
+      "effective_range": 63.81622861207992,
+      "node_id": "S01",
+      "node_type": "S",
+      "position": [
+        48.52230852260461,
+        30.658978749296345
+      ],
+      "unbind_cost": 1.5
+    },
+    {
+      "activation_cost": 2.0,
+      "bind_cost": 1.0,
+      "capability": 0.8811207946642474,
+      "capacity": 3,
+      "control_range": null,
+      "effective_range": 58.28780643323348,
+      "node_id": "S02",
+      "node_type": "S",
+      "position": [
+        25.838453047803554,
+        98.86989297444832
+      ],
+      "unbind_cost": 1.5
+    },
+    {
+      "activation_cost": 2.0,
+      "bind_cost": 1.0,
+      "capability": 0.7784355834404049,
+      "capacity": 3,
+      "control_range": null,
+      "effective_range": 58.24023128653144,
+      "node_id": "S03",
+      "node_type": "S",
+      "position": [
+        26.26598229906742,
+        88.71522754033082
+      ],
+      "unbind_cost": 1.5
+    },
+    {
+      "activation_cost": 2.0,
+      "bind_cost": 1.0,
+      "capability": 0.7667829419741206,
+      "capacity": 3,
+      "control_range": null,
+      "effective_range": 64.97830824511334,
+      "node_id": "S04",
+      "node_type": "S",
+      "position": [
+        22.777612694649125,
+        47.807156417936454
+      ],
+      "unbind_cost": 1.5
+    },
+    {
+      "activation_cost": 2.0,
+      "bind_cost": 1.0,
+      "capability": 0.8477272547588386,
+      "capacity": 3,
+      "control_range": null,
+      "effective_range": 70.09131896783744,
+      "node_id": "S05",
+      "node_type": "S",
+      "position": [
+        107.76670219697465,
+        67.7632546760173
+      ],
+      "unbind_cost": 1.5
+    },
+    {
+      "activation_cost": 2.0,
+      "bind_cost": 1.0,
+      "capability": 0.7839823108870962,
+      "capacity": 3,
+      "control_range": null,
+      "effective_range": 60.086415817840894,
+      "node_id": "S06",
+      "node_type": "S",
+      "position": [
+        40.54841789975312,
+        173.13050522285664
+      ],
+      "unbind_cost": 1.5
+    },
+    {
+      "activation_cost": 2.0,
+      "bind_cost": 1.0,
+      "capability": 0.8927057379153427,
+      "capacity": 4,
+      "control_range": null,
+      "effective_range": 68.55794889343782,
+      "node_id": "S07",
+      "node_type": "S",
+      "position": [
+        86.46167124729742,
+        118.56946571445384
+      ],
+      "unbind_cost": 1.5
+    },
+    {
+      "activation_cost": 2.0,
+      "bind_cost": 1.0,
+      "capability": 0.9612088925640394,
+      "capacity": 4,
+      "control_range": null,
+      "effective_range": 77.7473151751621,
+      "node_id": "S08",
+      "node_type": "S",
+      "position": [
+        134.51606500400104,
+        36.91404974610825
+      ],
+      "unbind_cost": 1.5
+    },
+    {
+      "activation_cost": 2.0,
+      "bind_cost": 1.0,
+      "capability": 0.9572967158768587,
+      "capacity": 4,
+      "control_range": null,
+      "effective_range": 74.21038920874787,
+      "node_id": "S09",
+      "node_type": "S",
+      "position": [
+        113.49107264131736,
+        159.82202114582606
+      ],
+      "unbind_cost": 1.5
+    },
+    {
+      "activation_cost": 2.0,
+      "bind_cost": 1.0,
+      "capability": 0.9897496987581267,
+      "capacity": 4,
+      "control_range": null,
+      "effective_range": 74.75754178815374,
+      "node_id": "S10",
+      "node_type": "S",
+      "position": [
+        162.26038709766163,
+        150.92032212991725
+      ],
+      "unbind_cost": 1.5
+    },
+    {
+      "activation_cost": 2.0,
+      "bind_cost": 1.0,
+      "capability": 0.9168369531158425,
+      "capacity": 4,
+      "control_range": null,
+      "effective_range": 69.41278032497173,
+      "node_id": "S11",
+      "node_type": "S",
+      "position": [
+        125.8463666529936,
+        125.0611935812598
+      ],
+      "unbind_cost": 1.5
+    },
+    {
+      "activation_cost": 2.0,
+      "bind_cost": 1.0,
+      "capability": 0.6630888548457694,
+      "capacity": 1,
+      "control_range": null,
+      "effective_range": 39.85595281395822,
+      "node_id": "S12",
+      "node_type": "S",
+      "position": [
+        139.4757758058651,
+        65.60267411772955
+      ],
+      "unbind_cost": 1.5
+    },
+    {
+      "activation_cost": 2.0,
+      "bind_cost": 1.0,
+      "capability": 0.7288587600804082,
+      "capacity": 1,
+      "control_range": null,
+      "effective_range": 43.88675173191322,
+      "node_id": "S13",
+      "node_type": "S",
+      "position": [
+        189.35867440969238,
+        109.95624802150786
+      ],
+      "unbind_cost": 1.5
+    },
+    {
+      "activation_cost": 2.0,
+      "bind_cost": 1.0,
+      "capability": 0.7707929094314607,
+      "capacity": 1,
+      "control_range": null,
+      "effective_range": 51.25102546562316,
+      "node_id": "S14",
+      "node_type": "S",
+      "position": [
+        160.05625616765292,
+        77.68928815813302
+      ],
+      "unbind_cost": 1.5
+    },
+    {
+      "activation_cost": 2.0,
+      "bind_cost": 1.0,
+      "capability": 0.8016722882977093,
+      "capacity": 1,
+      "control_range": null,
+      "effective_range": 40.12807199625025,
+      "node_id": "S15",
+      "node_type": "S",
+      "position": [
+        125.13743859138764,
+        52.607843646614825
+      ],
+      "unbind_cost": 1.5
+    },
+    {
+      "activation_cost": 2.0,
+      "bind_cost": 1.0,
+      "capability": 0.6671549768908581,
+      "capacity": 1,
+      "control_range": null,
+      "effective_range": 48.66298335714504,
+      "node_id": "S16",
+      "node_type": "S",
+      "position": [
+        136.16194055613002,
+        32.899867224575566
+      ],
+      "unbind_cost": 1.5
+    },
+    {
+      "activation_cost": 2.0,
+      "bind_cost": 1.0,
+      "capability": 0.7902495284776746,
+      "capacity": 1,
+      "control_range": null,
+      "effective_range": 47.683521572837684,
+      "node_id": "S17",
+      "node_type": "S",
+      "position": [
+        140.63303853236533,
+        172.25416295936478
+      ],
+      "unbind_cost": 1.5
+    },
+    {
+      "activation_cost": 2.0,
+      "bind_cost": 1.0,
+      "capability": 0.6581744039172388,
+      "capacity": 1,
+      "control_range": null,
+      "effective_range": 48.23341096537986,
+      "node_id": "S18",
+      "node_type": "S",
+      "position": [
+        141.61720997843292,
+        54.08256953219687
+      ],
+      "unbind_cost": 1.5
+    },
+    {
+      "activation_cost": 2.0,
+      "bind_cost": 1.0,
+      "capability": 0.7365195508469199,
+      "capacity": 1,
+      "control_range": null,
+      "effective_range": 43.127231883080746,
+      "node_id": "S19",
+      "node_type": "S",
+      "position": [
+        136.99209070670477,
+        102.77211170929147
+      ],
+      "unbind_cost": 1.5
+    },
+    {
+      "activation_cost": 2.0,
+      "bind_cost": 1.0,
+      "capability": 0.7502675346993433,
+      "capacity": 2,
+      "control_range": null,
+      "effective_range": 52.04303632250302,
+      "node_id": "S20",
+      "node_type": "S",
+      "position": [
+        164.96131725022582,
+        144.56809969422042
+      ],
+      "unbind_cost": 1.5
+    },
+    {
+      "activation_cost": 2.0,
+      "bind_cost": 1.0,
+      "capability": 0.705232895525291,
+      "capacity": 2,
+      "control_range": null,
+      "effective_range": 58.85224156057803,
+      "node_id": "S21",
+      "node_type": "S",
+      "position": [
+        127.01932872430572,
+        79.2590719762421
+      ],
+      "unbind_cost": 1.5
+    },
+    {
+      "activation_cost": 2.0,
+      "bind_cost": 1.0,
+      "capability": 0.7425279619913836,
+      "capacity": 2,
+      "control_range": null,
+      "effective_range": 46.532557359721366,
+      "node_id": "S22",
+      "node_type": "S",
+      "position": [
+        149.65990375504944,
+        68.56328685961506
+      ],
+      "unbind_cost": 1.5
+    },
+    {
+      "activation_cost": 2.0,
+      "bind_cost": 1.0,
+      "capability": 0.7541369011439807,
+      "capacity": 2,
+      "control_range": null,
+      "effective_range": 57.93472290601037,
+      "node_id": "S23",
+      "node_type": "S",
+      "position": [
+        190.5649995363077,
+        47.62001799604037
+      ],
+      "unbind_cost": 1.5
+    },
+    {
+      "activation_cost": 2.0,
+      "bind_cost": 1.0,
+      "capability": 0.5619318288761564,
+      "capacity": 2,
+      "control_range": null,
+      "effective_range": 46.36240188217969,
+      "node_id": "S24",
+      "node_type": "S",
+      "position": [
+        181.29812691336494,
+        62.128668799832255
+      ],
+      "unbind_cost": 1.5
+    },
+    {
+      "activation_cost": 2.0,
+      "bind_cost": 1.0,
+      "capability": 0.705620517355011,
+      "capacity": 2,
+      "control_range": null,
+      "effective_range": 38.91102388911042,
+      "node_id": "S25",
+      "node_type": "S",
+      "position": [
+        78.46013543444963,
+        126.67295918029497
+      ],
+      "unbind_cost": 1.5
+    },
+    {
+      "activation_cost": 2.0,
+      "bind_cost": 1.0,
+      "capability": 0.7772713385960981,
+      "capacity": 2,
+      "control_range": null,
+      "effective_range": 39.967264155842486,
+      "node_id": "S26",
+      "node_type": "S",
+      "position": [
+        87.01028627007295,
+        30.664902473616152
+      ],
+      "unbind_cost": 1.5
+    },
+    {
+      "activation_cost": 2.0,
+      "bind_cost": 1.0,
+      "capability": 0.6723359474455394,
+      "capacity": 2,
+      "control_range": null,
+      "effective_range": 45.309474935265825,
+      "node_id": "S27",
+      "node_type": "S",
+      "position": [
+        129.89140474869762,
+        81.77121932381405
+      ],
+      "unbind_cost": 1.5
+    },
+    {
+      "activation_cost": 4.0,
+      "bind_cost": 2.0,
+      "capability": 0.9386907679640647,
+      "capacity": 6,
+      "control_range": 53.033008588991066,
+      "effective_range": 53.033008588991066,
+      "node_id": "D01",
+      "node_type": "D",
+      "position": [
+        49.55814373254262,
+        124.13763682004891
+      ],
+      "unbind_cost": 3.0
+    },
+    {
+      "activation_cost": 4.0,
+      "bind_cost": 2.0,
+      "capability": 0.9344043155304834,
+      "capacity": 4,
+      "control_range": 53.033008588991066,
+      "effective_range": 53.033008588991066,
+      "node_id": "D02",
+      "node_type": "D",
+      "position": [
+        43.32532348505044,
+        81.27220157828908
+      ],
+      "unbind_cost": 3.0
+    },
+    {
+      "activation_cost": 4.0,
+      "bind_cost": 2.0,
+      "capability": 0.8739208945677822,
+      "capacity": 4,
+      "control_range": 53.033008588991066,
+      "effective_range": 53.033008588991066,
+      "node_id": "D03",
+      "node_type": "D",
+      "position": [
+        35.232669036888524,
+        51.04947579204665
+      ],
+      "unbind_cost": 3.0
+    },
+    {
+      "activation_cost": 4.0,
+      "bind_cost": 2.0,
+      "capability": 0.8847522602217114,
+      "capacity": 4,
+      "control_range": 53.033008588991066,
+      "effective_range": 53.033008588991066,
+      "node_id": "D04",
+      "node_type": "D",
+      "position": [
+        38.38317739680571,
+        140.5422750438008
+      ],
+      "unbind_cost": 3.0
+    },
+    {
+      "activation_cost": 4.0,
+      "bind_cost": 2.0,
+      "capability": 0.764044937394258,
+      "capacity": 3,
+      "control_range": 53.033008588991066,
+      "effective_range": 53.033008588991066,
+      "node_id": "D05",
+      "node_type": "D",
+      "position": [
+        117.3076129269535,
+        133.97949257251247
+      ],
+      "unbind_cost": 3.0
+    },
+    {
+      "activation_cost": 4.0,
+      "bind_cost": 2.0,
+      "capability": 0.8118009733966922,
+      "capacity": 3,
+      "control_range": 53.033008588991066,
+      "effective_range": 53.033008588991066,
+      "node_id": "D06",
+      "node_type": "D",
+      "position": [
+        92.61612496680112,
+        173.92116285339782
+      ],
+      "unbind_cost": 3.0
+    },
+    {
+      "activation_cost": 4.0,
+      "bind_cost": 2.0,
+      "capability": 0.8941797556441372,
+      "capacity": 3,
+      "control_range": 53.033008588991066,
+      "effective_range": 53.033008588991066,
+      "node_id": "D07",
+      "node_type": "D",
+      "position": [
+        147.22919609485112,
+        141.3770350941289
+      ],
+      "unbind_cost": 3.0
+    },
+    {
+      "activation_cost": 4.0,
+      "bind_cost": 2.0,
+      "capability": 0.8542357527521491,
+      "capacity": 3,
+      "control_range": 53.033008588991066,
+      "effective_range": 53.033008588991066,
+      "node_id": "D08",
+      "node_type": "D",
+      "position": [
+        107.16721072377923,
+        61.125933930909525
+      ],
+      "unbind_cost": 3.0
+    },
+    {
+      "activation_cost": 4.0,
+      "bind_cost": 2.0,
+      "capability": 0.710425396327043,
+      "capacity": 3,
+      "control_range": 53.033008588991066,
+      "effective_range": 53.033008588991066,
+      "node_id": "D09",
+      "node_type": "D",
+      "position": [
+        125.53129080804972,
+        41.67628944243006
+      ],
+      "unbind_cost": 3.0
+    },
+    {
+      "activation_cost": 4.0,
+      "bind_cost": 2.0,
+      "capability": 0.754503113449005,
+      "capacity": 2,
+      "control_range": 53.033008588991066,
+      "effective_range": 53.033008588991066,
+      "node_id": "D10",
+      "node_type": "D",
+      "position": [
+        172.68652115801774,
+        70.29715274027598
+      ],
+      "unbind_cost": 3.0
+    },
+    {
+      "activation_cost": 4.0,
+      "bind_cost": 2.0,
+      "capability": 0.7627958685891514,
+      "capacity": 2,
+      "control_range": 53.033008588991066,
+      "effective_range": 53.033008588991066,
+      "node_id": "D11",
+      "node_type": "D",
+      "position": [
+        128.52192691669904,
+        140.49543493765046
+      ],
+      "unbind_cost": 3.0
+    },
+    {
+      "activation_cost": 4.0,
+      "bind_cost": 2.0,
+      "capability": 0.825397627198903,
+      "capacity": 2,
+      "control_range": 53.033008588991066,
+      "effective_range": 53.033008588991066,
+      "node_id": "D12",
+      "node_type": "D",
+      "position": [
+        168.90604239810497,
+        142.56288844628565
+      ],
+      "unbind_cost": 3.0
+    },
+    {
+      "activation_cost": 4.0,
+      "bind_cost": 2.0,
+      "capability": 0.7383510155388152,
+      "capacity": 2,
+      "control_range": 53.033008588991066,
+      "effective_range": 53.033008588991066,
+      "node_id": "D13",
+      "node_type": "D",
+      "position": [
+        175.42889122365807,
+        123.6585429746984
+      ],
+      "unbind_cost": 3.0
+    },
+    {
+      "activation_cost": 3.0,
+      "bind_cost": 1.5,
+      "capability": 0.932839200155539,
+      "capacity": 1,
+      "control_range": null,
+      "effective_range": 59.79145372445681,
+      "node_id": "I01",
+      "node_type": "I",
+      "position": [
+        189.77467559991766,
+        112.45063617983209
+      ],
+      "unbind_cost": 2.25
+    },
+    {
+      "activation_cost": 3.0,
+      "bind_cost": 1.5,
+      "capability": 0.9000500085416063,
+      "capacity": 1,
+      "control_range": null,
+      "effective_range": 50.86919781450311,
+      "node_id": "I02",
+      "node_type": "I",
+      "position": [
+        169.49930784714152,
+        15.027910016328795
+      ],
+      "unbind_cost": 2.25
+    },
+    {
+      "activation_cost": 3.0,
+      "bind_cost": 1.5,
+      "capability": 0.905718619081806,
+      "capacity": 1,
+      "control_range": null,
+      "effective_range": 57.26237615489615,
+      "node_id": "I03",
+      "node_type": "I",
+      "position": [
+        176.94931931820093,
+        106.53090104601579
+      ],
+      "unbind_cost": 2.25
+    },
+    {
+      "activation_cost": 3.0,
+      "bind_cost": 1.5,
+      "capability": 0.8539319297405642,
+      "capacity": 1,
+      "control_range": null,
+      "effective_range": 51.67546291490278,
+      "node_id": "I04",
+      "node_type": "I",
+      "position": [
+        118.78962848056504,
+        16.710925155209253
+      ],
+      "unbind_cost": 2.25
+    },
+    {
+      "activation_cost": 3.0,
+      "bind_cost": 1.5,
+      "capability": 0.8842970368780259,
+      "capacity": 1,
+      "control_range": null,
+      "effective_range": 58.906498529034856,
+      "node_id": "I05",
+      "node_type": "I",
+      "position": [
+        134.66984508468843,
+        185.35795220128014
+      ],
+      "unbind_cost": 2.25
+    },
+    {
+      "activation_cost": 3.0,
+      "bind_cost": 1.5,
+      "capability": 0.917008076789452,
+      "capacity": 1,
+      "control_range": null,
+      "effective_range": 58.417106173601375,
+      "node_id": "I06",
+      "node_type": "I",
+      "position": [
+        176.0832746427821,
+        54.418415806603925
+      ],
+      "unbind_cost": 2.25
+    },
+    {
+      "activation_cost": 3.0,
+      "bind_cost": 1.5,
+      "capability": 0.8838119911833456,
+      "capacity": 1,
+      "control_range": null,
+      "effective_range": 55.24738320182235,
+      "node_id": "I07",
+      "node_type": "I",
+      "position": [
+        174.12567426060954,
+        109.83766037526665
+      ],
+      "unbind_cost": 2.25
+    },
+    {
+      "activation_cost": 3.0,
+      "bind_cost": 1.5,
+      "capability": 0.7346573919627958,
+      "capacity": 1,
+      "control_range": null,
+      "effective_range": 49.9600916920663,
+      "node_id": "I08",
+      "node_type": "I",
+      "position": [
+        133.53194745748473,
+        133.62956313943863
+      ],
+      "unbind_cost": 2.25
+    },
+    {
+      "activation_cost": 3.0,
+      "bind_cost": 1.5,
+      "capability": 0.8997320532796917,
+      "capacity": 1,
+      "control_range": null,
+      "effective_range": 53.27508033679956,
+      "node_id": "I09",
+      "node_type": "I",
+      "position": [
+        129.27080188618427,
+        102.97630713028798
+      ],
+      "unbind_cost": 2.25
+    },
+    {
+      "activation_cost": 3.0,
+      "bind_cost": 1.5,
+      "capability": 0.8344525918653287,
+      "capacity": 1,
+      "control_range": null,
+      "effective_range": 42.464040472441866,
+      "node_id": "I10",
+      "node_type": "I",
+      "position": [
+        148.99052259999246,
+        61.67343669431088
+      ],
+      "unbind_cost": 2.25
+    },
+    {
+      "activation_cost": 3.0,
+      "bind_cost": 1.5,
+      "capability": 0.7349672787916469,
+      "capacity": 1,
+      "control_range": null,
+      "effective_range": 53.35865640916877,
+      "node_id": "I11",
+      "node_type": "I",
+      "position": [
+        118.34793806826413,
+        169.14920075488183
+      ],
+      "unbind_cost": 2.25
+    },
+    {
+      "activation_cost": 3.0,
+      "bind_cost": 1.5,
+      "capability": 0.7161116321339368,
+      "capacity": 1,
+      "control_range": null,
+      "effective_range": 48.932560232613504,
+      "node_id": "I12",
+      "node_type": "I",
+      "position": [
+        191.73688587326123,
+        126.29487580840812
+      ],
+      "unbind_cost": 2.25
+    },
+    {
+      "activation_cost": 3.0,
+      "bind_cost": 1.5,
+      "capability": 0.8120652820478342,
+      "capacity": 1,
+      "control_range": null,
+      "effective_range": 39.75331362730211,
+      "node_id": "I13",
+      "node_type": "I",
+      "position": [
+        107.98860559984088,
+        100.73790532966305
+      ],
+      "unbind_cost": 2.25
+    },
+    {
+      "activation_cost": 3.0,
+      "bind_cost": 1.5,
+      "capability": 0.7961464111006347,
+      "capacity": 1,
+      "control_range": null,
+      "effective_range": 40.44454746818576,
+      "node_id": "I14",
+      "node_type": "I",
+      "position": [
+        117.37897775527084,
+        155.37111045423535
+      ],
+      "unbind_cost": 2.25
+    },
+    {
+      "activation_cost": 3.0,
+      "bind_cost": 1.5,
+      "capability": 0.6503716068126486,
+      "capacity": 1,
+      "control_range": null,
+      "effective_range": 37.39244835088975,
+      "node_id": "I15",
+      "node_type": "I",
+      "position": [
+        192.5192784929359,
+        107.97563127310968
+      ],
+      "unbind_cost": 2.25
+    },
+    {
+      "activation_cost": 3.0,
+      "bind_cost": 1.5,
+      "capability": 0.7463854244510698,
+      "capacity": 1,
+      "control_range": null,
+      "effective_range": 40.10998810794075,
+      "node_id": "I16",
+      "node_type": "I",
+      "position": [
+        144.39098762821115,
+        123.96381215529283
+      ],
+      "unbind_cost": 2.25
+    },
+    {
+      "activation_cost": 3.0,
+      "bind_cost": 1.5,
+      "capability": 0.6351591018499558,
+      "capacity": 1,
+      "control_range": null,
+      "effective_range": 44.340753013051255,
+      "node_id": "I17",
+      "node_type": "I",
+      "position": [
+        195.74417990928563,
+        143.07344440562485
+      ],
+      "unbind_cost": 2.25
+    },
+    {
+      "activation_cost": 3.0,
+      "bind_cost": 1.5,
+      "capability": 0.7250400369315384,
+      "capacity": 1,
+      "control_range": null,
+      "effective_range": 43.283137266738656,
+      "node_id": "I18",
+      "node_type": "I",
+      "position": [
+        199.34543955261805,
+        47.03511887476891
+      ],
+      "unbind_cost": 2.25
+    },
+    {
+      "node_id": "T01",
+      "node_type": "T",
+      "position": [
+        171.59735058720244,
+        88.02438111349005
+      ],
+      "task_weight": 1.0
+    },
+    {
+      "node_id": "T02",
+      "node_type": "T",
+      "position": [
+        163.77585762386195,
+        113.16614766846486
+      ],
+      "task_weight": 1.0
+    },
+    {
+      "node_id": "T03",
+      "node_type": "T",
+      "position": [
+        180.02708625388425,
+        26.79982847956851
+      ],
+      "task_weight": 1.0
+    },
+    {
+      "node_id": "T04",
+      "node_type": "T",
+      "position": [
+        195.61200680202816,
+        173.53817441497736
+      ],
+      "task_weight": 1.0
+    },
+    {
+      "node_id": "T05",
+      "node_type": "T",
+      "position": [
+        193.5434243361201,
+        108.25547100664797
+      ],
+      "task_weight": 1.0
+    },
+    {
+      "node_id": "T06",
+      "node_type": "T",
+      "position": [
+        164.67211826185672,
+        37.67418312153299
+      ],
+      "task_weight": 1.0
+    },
+    {
+      "node_id": "T07",
+      "node_type": "T",
+      "position": [
+        175.84887698862804,
+        98.46702993009085
+      ],
+      "task_weight": 1.0
+    },
+    {
+      "node_id": "T08",
+      "node_type": "T",
+      "position": [
+        161.95234733400807,
+        153.10868898791225
+      ],
+      "task_weight": 1.0
+    },
+    {
+      "node_id": "T09",
+      "node_type": "T",
+      "position": [
+        181.71718398810748,
+        194.7228692823241
+      ],
+      "task_weight": 1.0
+    },
+    {
+      "node_id": "T10",
+      "node_type": "T",
+      "position": [
+        166.83699198873472,
+        119.8441010753402
+      ],
+      "task_weight": 1.0
+    }
+  ],
+  "seed": 1001
+}

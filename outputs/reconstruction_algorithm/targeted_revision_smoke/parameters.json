@@ -1,0 +1,45 @@
+{
+  "algorithm_seed_rule": "network_seed*1000000 + scenario_seed*100 + repeat",
+  "code_commit": "9afe14150d65b6657278a06b5ef0f1e983b79fed",
+  "context": {
+    "candidate_limit": 16,
+    "generations": 1,
+    "horizon": 120,
+    "implementation_sha256": "89a088bf1b1915dba8d9169f53f38ac9932c2f649f38235a33f658a044fb6ebb",
+    "max_distance": 106.06601717798213,
+    "network_seed": 1001,
+    "nodes": 68,
+    "population": 6,
+    "scenario_seed": 901,
+    "similarity_threshold": 0.75
+  },
+  "python_version": "3.11.18 | packaged by Anaconda, Inc. | (main, Oct 26 2026, 18:13:29) [MSC v.1942 64 bit (AMD64)]",
+  "task_priorities": {
+    "T02": 1.0,
+    "T04": 1.0,
+    "T05": 1.0
+  },
+  "variants": [
+    [
+      "G",
+      2,
+      false,
+      false,
+      "global"
+    ],
+    [
+      "P",
+      2,
+      false,
+      false,
+      "local"
+    ],
+    [
+      "TM",
+      2,
+      true,
+      true,
+      "local"
+    ]
+  ]
+}

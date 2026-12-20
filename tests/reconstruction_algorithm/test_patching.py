@@ -15,6 +15,7 @@ from ssw.experiments.reconstruction_algorithm.patching import (PatchConfig, buil
                                       _guidance_score)
 
 from test_chapter2_dynamic_costs import _repair_case
+from repair_order_fixture import capacity_conflict_case
 
 
 def _patch_case():
@@ -49,6 +50,25 @@ def test_patch_zone_intersects_hops_function_and_distance():
     no_distance = build_patch_zone(network, initial, damaged, ("T",),
                                    PatchConfig(radius=1, max_distance=10))
     assert "S_new" not in no_distance.replacement_nodes
+
+
+def test_patching_repair_order_and_task_priorities_are_independent_of_p_weights():
+    network, state, catalog, new1, new2 = capacity_conflict_case()
+    proposed = {"T1": new1, "T2": new2}
+    first = PatchingProblem(network, state, ("T1", "T2"), catalog)
+    assert first.repair(proposed) == {"T1": new1, "T2": None}
+    assert first.task_priorities == {"T1": 1.0, "T2": 1.0}
+    assert first.value({"T1": None, "T2": new2}) > first.value(
+        {"T1": new1, "T2": None})
+    second = PatchingProblem(network, state, ("T2", "T1"), catalog)
+    assert second.repair(proposed) == {"T2": new2, "T1": None}
+    edges = {edge.edge_id: edge for edge in network.allowed_edges}
+    assert first.patch_objectives({"T1": new1, "T2": None}, PatchConfig(),
+                                  edges)[0] == 1.0
+    weighted = PatchingProblem(network, state, ("T1", "T2"), catalog,
+                               {"T1": 2.5, "T2": 1.0})
+    assert weighted.patch_objectives({"T1": new1, "T2": None}, PatchConfig(),
+                                     edges)[0] == 2.5
 
 
 def test_patching_returns_reproducible_legal_pareto_plans_and_executor_accepts_them():
@@ -119,7 +139,7 @@ def test_guidance_matches_resource_types_across_cl_template_changes():
     assert _guidance_score(old, expanded, zone, damaged) > 2
 
 
-def test_none_releases_broken_loop_bindings_without_cleanup_charge():
+def test_none_releases_old_bindings_with_core_unbind_costs():
     network, initial, old, _, _, params = _patch_case()
     fault = FaultEvent("F", "NODE_FAILURE", old.resources[0], 1)
     damaged = apply_fault(network, initial, fault)
@@ -137,8 +157,12 @@ def test_none_releases_broken_loop_bindings_without_cleanup_charge():
     unbinds = [event for event in run.trace.operations
                if event.operation_type == "TASK_UNBIND"]
     assert len(unbinds) == len(old.resources)
+    resource_map = {node.node_id: node for node in network.nodes
+                    if isinstance(node, ResourceNode)}
+    assert all(event.duration == params.assignment_duration for event in unbinds)
     assert {event.resource_id: event.cost for event in unbinds} == {
-        old.resources[0]: 0.0, old.resources[1]: 0.0, old.resources[2]: 0.0}
+        rid: (0.0 if rid not in damaged.available_nodes
+              else resource_map[rid].unbind_cost) for rid in old.resources}
 
 
 def test_all_affected_old_bindings_are_released_before_capacity_assignment():

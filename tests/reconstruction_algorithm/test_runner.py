@@ -1,6 +1,9 @@
 import csv
 import json
 
+import pytest
+
+from ssw.experiments.reconstruction_algorithm import runner as patch_runner
 from ssw.experiments.reconstruction_algorithm.runner import run_patching_experiments
 from ssw.experiments.reconstruction_algorithm.verification import verify_patching
 
@@ -26,3 +29,33 @@ def test_runner_reuses_signed_runs_and_exports_recheckable_metrics(tmp_path):
                        .read_text(encoding="utf-8"))
     assert "chapter3_metrics" not in trace
     assert "event_cost" in trace and "operation_time" in trace
+
+
+@pytest.mark.parametrize("runs", (1, 2))
+def test_atd_amortizes_one_preparation_across_repeats(tmp_path, monkeypatch, runs):
+    actual_search = patch_runner.search_patching
+    allocated = []
+
+    def observe_search(*args, **kwargs):
+        allocated.append(kwargs["preparation_cpu_seconds"])
+        return actual_search(*args, **kwargs)
+
+    monkeypatch.setattr(patch_runner, "search_patching", observe_search)
+    run_patching_experiments(tmp_path, experiment="compare", nodes=68,
+                             network_seed=1001, scenario_seed=901, runs=runs,
+                             population=6, generations=1, candidate_limit=16)
+    saved = json.loads((tmp_path / "pareto_fronts.json").read_text(encoding="utf-8"))
+    with (tmp_path / "run_summary.csv").open(encoding="utf-8-sig") as stream:
+        summaries = {row["run_id"]: row for row in csv.DictReader(stream)}
+    assert len(allocated) == len(saved) == 3 * runs
+    for index, label in enumerate(("G", "P", "TM")):
+        records = sorted((row for row in saved.values()
+                          if row["algorithm"] == label),
+                         key=lambda row: row["repeat"])
+        assert len(records) == runs
+        for repeat, record in enumerate(records):
+            share = allocated[index * runs + repeat]
+            assert share == pytest.approx(record["preparation_cpu_seconds"] / runs)
+            assert record["cpu_seconds"] >= share
+            summary = summaries[record["run_id"]]
+            assert float(summary["ATD"]) == pytest.approx(record["cpu_seconds"])

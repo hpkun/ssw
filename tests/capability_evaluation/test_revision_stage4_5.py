@@ -5,10 +5,13 @@ from dataclasses import dataclass
 from random import Random
 
 from ssw.experiments.capability_evaluation.algorithms import search
+from ssw.experiments.capability_evaluation.problem import CapabilityEvaluationProblem
 from ssw.experiments.common.candidate_catalog import build_catalog
 from ssw.experiments.common.case_study import _initial_assignment_case, generate_case
 from ssw.experiments.capability_evaluation.runner import METRIC_FIELDS, _aggregate, run_experiments
 import pytest
+
+from repair_order_fixture import capacity_conflict_case
 
 
 def test_initial_assignment_status_and_budget_are_explicit():
@@ -18,6 +21,16 @@ def test_initial_assignment_status_and_budget_are_explicit():
     assert result.status == "SUCCESS"
     assert result.assignments is not None
     assert result.examined <= case.bundle.parameters.initial_search_budget
+
+
+def test_capacity_repair_uses_affected_order_despite_old_weight():
+    network, state, catalog, new1, new2 = capacity_conflict_case()
+    proposed = {"T1": new1, "T2": new2}
+    first = CapabilityEvaluationProblem(network, state, ("T1", "T2"), catalog)
+    assert first.weights["T2"] > first.weights["T1"]
+    assert first.repair(proposed) == {"T1": new1, "T2": None}
+    second = CapabilityEvaluationProblem(network, state, ("T2", "T1"), catalog)
+    assert second.repair(proposed) == {"T2": new2, "T1": None}
 
 
 def test_catalog_only_enumerates_requested_targets_and_repeats_exactly():

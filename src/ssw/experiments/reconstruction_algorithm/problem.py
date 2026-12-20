@@ -21,8 +21,7 @@ class PatchingProblem(AssignmentContext):
         super().__init__(network, damaged, affected)
         self.weights = {node.node_id: node.task_weight for node in network.nodes
                         if node.node_type == "T"}
-        # Preserve the pre-migration default; callers may supply separate priorities.
-        self.task_priorities = {tid: self.weights[tid] for tid in affected}
+        self.task_priorities = {tid: 1.0 for tid in affected}
         if task_priorities is not None:
             if set(task_priorities) != set(affected) or any(
                     not isinstance(value, (int, float)) or not isfinite(value)
@@ -37,10 +36,6 @@ class PatchingProblem(AssignmentContext):
         self.old_resources = {tid: (damaged.assigned_loop(tid).resources
                                     if damaged.assigned_loop(tid) else ())
                               for tid in affected}
-        self.repair_order = tuple(sorted(affected, key=lambda tid: (
-            -self.weights[tid] * (_loop_value(damaged.assigned_loop(tid),
-                                             self.resources, reliabilities)
-                                  if damaged.assigned_loop(tid) else 0.0), tid)))
         self.base_value = sum(
             self.weights[tid] * _loop_value(loop, self.resources, reliabilities)
             for tid, loop in self.fixed.items() if loop is not None) / self.denominator
@@ -64,7 +59,7 @@ class PatchingProblem(AssignmentContext):
                ) -> dict[str, CombatLoop | None]:
         used = self.available_usage()
         result: dict[str, CombatLoop | None] = {}
-        for tid in self.repair_order:
+        for tid in self.affected:
             loop = proposed.get(tid)
             if (loop is not None and loop.loop_id in self.option_ids[tid]
                     and self.feasible(loop, used)):

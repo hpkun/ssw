@@ -42,7 +42,7 @@ def test_new_binding_still_consumes_one_step_before_atomic_switch():
     assert trace.state_at(5).assigned_loop("T") == new
 
 
-def test_recovery_executor_cleans_broken_loop_without_healthy_unbind_charge():
+def test_recovery_executor_uses_core_cost_for_healthy_old_bindings():
     from ssw.disturbances import FaultEvent, apply_fault
     from ssw.effectiveness import evaluate_network
     from ssw.experiments.capability_evaluation.recovery_evaluator import execute_recovery
@@ -60,5 +60,9 @@ def test_recovery_executor_cleans_broken_loop_without_healthy_unbind_charge():
     unbinds = [event for event in run.trace.operations
                if event.operation_type == "TASK_UNBIND"]
     assert len(unbinds) == 3
-    assert all(event.duration == params.assignment_duration and event.cost == 0
-               for event in unbinds)
+    resources = {node.node_id: node for node in network.nodes
+                 if node.node_type != "T"}
+    assert all(event.duration == params.assignment_duration for event in unbinds)
+    assert {event.resource_id: event.cost for event in unbinds} == {
+        rid: (0.0 if rid not in damaged.available_nodes
+              else resources[rid].unbind_cost) for rid in old.resources}

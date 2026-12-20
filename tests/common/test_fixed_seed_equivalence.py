@@ -1,4 +1,4 @@
-"""Fixed-seed A/B outputs recorded before the directory migration."""
+"""Fixed-seed A/B structure, with the revised execution-cost baseline."""
 
 import hashlib
 import json
@@ -24,12 +24,12 @@ def digest(value):
 
 EXPECTED = {
     "a_catalog": "51cb7800b7fb00fab558c959b377d761034d1c7b414b7c4c36ebba8346487f8f",
-    "a_execution": "d9ed87ff555ac80f8e97e276ce7b3c9c98b1fb0c93179e6a075759593d8e0fc4",
+    "a_execution": "557bd2034a567f0956bf078f08da987c4f20e0a3636bfdb671e0716fd10f874e",
     "a_scenario": "c1084232e012803503acd0dd2ca583f2b288f409e25b834cec3cdfa2e8893a69",
     "a_search": "1fd6fa30689521cfe867b1f90131b7bd27ea0ed059aa32c53143e50a730f8491",
     "b_catalog": "b4d0822f6adcff1f5c694c136fb944c1826dd2507422633c29a0c403db235b8d",
     "b_scenario": "a3c2deadcd26e99df1684837cf716d1fa92ce818bebe3bf5f2ab58a273bd72c1",
-    "b_search": "a8dd701232ac6d2795e3b6ec4fe851368d23abc60d2a8d686e1c2186f971068f",
+    "b_search": "49696c730847cc8da38409b7da34f8beb8cc5ef118d96d61d0dc389f5c23b756",
     "b_zone": "82003316e279114f9f24c6051f995b9aa00ec523783135a592d87fd64e05e37c",
     "case": "3c7595bf516af8cbdffc878d2f06bd0e2c172541a9b814a0f8eb872dbc55f356",
 }
@@ -91,8 +91,9 @@ def test_fixed_seed_equivalence():
                                        for k, v in b_catalog.loops.items()}}),
         "b_search": digest({"front": [{"plan": {k: v.loop_id if v else None
                                                  for k, v in s.plan.items()},
-                                       "objectives": s.objectives,
-                                       "p": s.network_effectiveness}
+                                   "objectives": tuple(round(value, 10)
+                                                       for value in s.objectives),
+                                   "p": round(s.network_effectiveness, 10)}
                                       for s in b_result.solutions],
                             "evaluations": b_result.evaluations,
                             "front_sizes": b_result.generation_front_sizes}),

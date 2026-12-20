@@ -239,7 +239,7 @@ def run_patching_experiments(output: Path, *, experiment: str = "all",
                     bundle.network, bundle.initial_state,
                     scenario.damaged_state, affected,
                     seed=algorithm_seed, config=config, prepared=prepared,
-                    preparation_cpu_seconds=shared_preparation)
+                    preparation_cpu_seconds=shared_preparation / runs)
                 saved[run_id] = {
                     "signature": signature, "run_id": run_id,
                     "algorithm": label, "radius": radius,

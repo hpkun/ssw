@@ -94,9 +94,6 @@ def execute_plan(bundle: GeneratedNetwork, faults: tuple[FaultEvent, ...],
     nonmonotone = []
     for index, request in enumerate(_requests(bundle, damaged_state, affected, plan), 1):
         event = prepare_operation(network, state, request, params, f"OP{index:05d}")
-        if (request.operation_type == "TASK_UNBIND"
-                and request.object_id in affected):
-            event = replace(event, cost=0.0)
         if event.effective_time > damaged_state.time + horizon:
             stopped = True
             break
