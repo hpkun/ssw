@@ -10,6 +10,13 @@ from ssw.models import (INFO_RELATIONS, CombatLoop, DirectedEdge,
 
 from ..common.assignment_constraints import AssignmentContext
 from ..common.candidate_catalog import CandidateCatalog, _loop_value
+from ..common.environment import loop_path_delay
+
+
+def path_delay(loop: CombatLoop, config,
+               edges: Mapping[str, DirectedEdge]) -> float:
+    return loop_path_delay(loop, edges, fixed=config.link_fixed_delay,
+                           distance=config.link_distance_delay)
 
 
 class PatchingProblem(AssignmentContext):
@@ -82,9 +89,8 @@ class PatchingProblem(AssignmentContext):
         cost = sum(self.resources[rid].activation_cost for rid in used_nodes)
         cost += sum(config.link_fixed_cost + config.link_distance_cost
                     * log1p(edges[eid].distance) for eid in used_edges)
-        delay = sum(config.link_fixed_delay + config.link_distance_delay
-                    * edges[eid].distance
-                    for loop in plan.values() if loop for eid in loop.edge_ids)
+        delay = sum(path_delay(loop, config, edges)
+                    for loop in plan.values() if loop)
         recovery = sum(self.task_priorities[tid] for tid, loop in plan.items() if loop)
         return recovery, cost, delay
 

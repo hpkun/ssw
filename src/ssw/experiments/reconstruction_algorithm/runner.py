@@ -24,6 +24,7 @@ from .metrics import (common_scale, empirical_front, quality,
                                representative, representative_three, summary,
                                trr)
 from .scenarios import make_di_scenario
+from .problem import path_delay
 
 
 def _json(path: Path, value: Any) -> None:
@@ -105,7 +106,9 @@ def _code_commit() -> str | None:
 def _implementation_hash() -> str:
     digest = hashlib.sha256()
     root = Path(__file__).parent.parent
-    for name in ("common/candidate_catalog.py", "common/assignment_constraints.py",
+    for name in ("common/environment.py", "common/case_study.py",
+                 "common/scenario_support.py",
+                 "common/candidate_catalog.py", "common/assignment_constraints.py",
                  "common/plan_executor.py", "reconstruction_algorithm/problem.py",
                  "reconstruction_algorithm/patching.py",
                  "reconstruction_algorithm/nsga3.py",
@@ -115,6 +118,16 @@ def _implementation_hash() -> str:
         digest.update(name.encode("ascii"))
         digest.update((root / name).read_bytes())
     return digest.hexdigest()
+
+
+def _percentile(values: list[float], fraction: float) -> float | None:
+    if not values:
+        return None
+    ordered = sorted(values)
+    index = fraction * (len(ordered) - 1)
+    low = int(index)
+    return ordered[low] + (ordered[min(low + 1, len(ordered) - 1)]
+                           - ordered[low]) * (index - low)
 
 
 def run_patching_experiments(output: Path, *, experiment: str = "all",
@@ -131,26 +144,45 @@ def run_patching_experiments(output: Path, *, experiment: str = "all",
         raise ValueError("candidate_limit must be positive or None")
     output = Path(output)
     output.mkdir(parents=True, exist_ok=True)
+    case = generate_case(network_seed, nodes)
+    bundle = case.bundle
+    environment = asdict(case.environment_profile)
+    environment_hash = hashlib.sha256(json.dumps(
+        environment, sort_keys=True).encode("utf-8")).hexdigest()
     distance = max_distance or 150 * sqrt(nodes / 136)
     context = dict(nodes=nodes, network_seed=network_seed,
                    scenario_seed=scenario_seed, population=population,
                    generations=generations, candidate_limit=candidate_limit,
                    horizon=horizon, similarity_threshold=similarity_threshold,
                    max_distance=distance,
+                   environment_id=case.environment_profile.profile_id,
+                   environment_version=case.environment_profile.profile_version,
+                   environment_sha256=environment_hash,
                    implementation_sha256=_implementation_hash())
     existing_parameters = output / "parameters.json"
     if existing_parameters.exists():
         previous = json.loads(existing_parameters.read_text(encoding="utf-8"))
         if previous["context"] != context:
             raise ValueError("output directory contains a different experiment context")
-    case = generate_case(network_seed, nodes)
-    bundle = case.bundle
     scenario = make_di_scenario(bundle.network, bundle.initial_state,
                                 seed=scenario_seed)
     affected = scenario.affected
+    priorities = {tid: case.target_profiles[tid].recovery_priority for tid in affected}
+    deadlines = {tid: case.target_profiles[tid].max_task_delay for tid in affected}
     _json(existing_parameters, {"context": context, "code_commit": _code_commit(),
                                 "python_version": sys.version,
-                                "task_priorities": {tid: 1.0 for tid in affected},
+                                "environment_profile": environment,
+                                "target_profiles": {tid: asdict(item)
+                                                    for tid, item in case.target_profiles.items()},
+                                "task_priorities": priorities,
+                                "priority_mode": "equal",
+                                "deadline_mode": "target_group",
+                                "patch_objective_parameters": {
+                                    "link_fixed_cost": PatchConfig().link_fixed_cost,
+                                    "link_distance_cost": PatchConfig().link_distance_cost,
+                                    "link_fixed_delay": PatchConfig().link_fixed_delay,
+                                    "link_distance_delay": PatchConfig().link_distance_delay,
+                                    "path_delay_unit": case.environment_profile.path_delay_unit},
                                 "variants": _variants(experiment),
                                 "algorithm_seed_rule":
                                 "network_seed*1000000 + scenario_seed*100 + repeat"})
@@ -158,6 +190,9 @@ def run_patching_experiments(output: Path, *, experiment: str = "all",
         "seed": bundle.seed, "attempt": bundle.attempt,
         "nodes": [asdict(node) for node in bundle.network.nodes],
         "groups": dict(case.groups),
+        "environment_profile": environment,
+        "target_profiles": {tid: asdict(item)
+                            for tid, item in case.target_profiles.items()},
         "allowed_edges": [asdict(edge) for edge in bundle.network.allowed_edges],
         "E0": sorted(bundle.network.initial_edge_ids),
         "X0": {tid: _loop_dict(loop) for tid, loop in bundle.initial_state.assignments}})
@@ -166,6 +201,8 @@ def run_patching_experiments(output: Path, *, experiment: str = "all",
         "failed_edges": scenario.failed_edges,
         "participation": scenario.participation,
         "selection_rule": scenario.selection_rule,
+        "failure_mode": {scenario.failed_nodes[0]: "hard_damage",
+                         scenario.failed_nodes[1]: "functional_suppression"},
         "target_losses": scenario.target_losses,
         "affected": affected, "P0": scenario.p0, "Pd": scenario.pd,
         "faults": [asdict(fault) for fault in scenario.faults]})
@@ -205,20 +242,39 @@ def run_patching_experiments(output: Path, *, experiment: str = "all",
             prep_start = perf_counter()
             prepared = prepare_patching(bundle.network, bundle.initial_state,
                                         scenario.damaged_state, affected,
-                                        config, zone=zone, catalog=catalog)
+                                        config, zone=zone, catalog=catalog,
+                                        task_priorities=priorities,
+                                        target_deadlines=deadlines)
             shared_preparation = (local_build_seconds +
                                   (global_build_seconds if domain == "global" else 0.0)
                                   + perf_counter() - prep_start)
+            edge_map = {edge.edge_id: edge for edge in bundle.network.allowed_edges}
             for tid in affected:
                 for kind in ("CL1", "CL2", "CL3", "CL4", "CL5", "CL6", "CL7"):
+                    delays = [path_delay(loop, config, edge_map)
+                              for loop in catalog.loops[tid]
+                              if loop.loop_type == kind
+                              and prepared.problem.candidate_is_available(loop)]
+                    deadline = deadlines[tid]
+                    exceeded = sum(value > deadline for value in delays) if deadline is not None else 0
                     candidate_rows.append(dict(algorithm=label, radius=radius,
                                                target_id=tid, loop_type=kind,
+                                               target_class=case.target_profiles[tid].group_name,
+                                               deadline=deadline,
+                                               delay_p50=_percentile(delays, .5),
+                                               delay_p90=_percentile(delays, .9),
+                                               delay_p95=_percentile(delays, .95),
+                                               delay_max=max(delays) if delays else None,
+                                               deadline_exceeded=exceeded,
+                                               deadline_constraint_active=exceeded > 0,
+                                               deadline_retained=len(delays) - exceeded,
                                                candidate_count=catalog.counts[tid, kind],
                                                retained_count=sum(loop.loop_type == kind
                                                                   for loop in catalog.loops[tid]),
                                                sampled=catalog.sampled,
                                                catalog_seed=scenario_seed,
                                                local_resources=len(zone.local_resources),
+                                               replacement_resources=len(zone.replacement_nodes),
                                                patch_nodes=len(zone.local_resources |
                                                                zone.anchors[tid] | {tid}),
                                                patch_edges=len(zone.patch_edges[tid])))
@@ -263,8 +319,11 @@ def run_patching_experiments(output: Path, *, experiment: str = "all",
                    row["loop_type"]] = row
         candidate_rows = [by_key[key] for key in sorted(by_key)]
     _csv(stats_path, candidate_rows,
-         ("algorithm", "radius", "target_id", "loop_type", "candidate_count",
+         ("algorithm", "radius", "target_id", "loop_type", "target_class",
+          "deadline", "delay_p50", "delay_p90", "delay_p95", "delay_max",
+          "deadline_exceeded", "deadline_constraint_active", "deadline_retained", "candidate_count",
           "retained_count", "sampled", "catalog_seed", "local_resources",
+          "replacement_resources",
           "patch_nodes", "patch_edges"))
     _derive_outputs(output, saved, bundle, scenario, horizon)
     return {"runs": len(saved), "new_variants": len(variants),

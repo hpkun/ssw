@@ -4,9 +4,11 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
-from ssw.disturbances import FaultEvent, apply_fault
+from ssw.disturbances import FaultEvent
 from ssw.effectiveness import evaluate_network
 from ssw.models import INFO_RELATIONS, NetworkDefinition, NetworkState
+
+from ..common.scenario_support import apply_fault_sequence, target_losses, affected_targets
 
 @dataclass(frozen=True)
 class PatchingScenario:
@@ -66,13 +68,10 @@ def make_di_scenario(network: NetworkDefinition, initial: NetworkState,
          for index, eid in enumerate(failed_edges, 1)]
         + [FaultEvent(f"PATCH:NODE:{kind}", "NODE_FAILURE", nid, time)
            for kind, nid in zip(("D", "I"), failed_nodes)])
-    damaged = initial
-    for fault in faults:
-        damaged = apply_fault(network, damaged, fault)
+    damaged = apply_fault_sequence(network, initial, faults)
     after = evaluate_network(network, damaged)
-    losses = {tid: before.target_effectiveness[tid] - after.target_effectiveness[tid]
-              for tid in before.target_effectiveness}
-    affected = tuple(sorted(tid for tid, value in losses.items() if value > 1e-12))
+    losses = target_losses(network, initial, damaged)
+    affected = affected_targets(losses)
     if not affected or before.network_effectiveness <= after.network_effectiveness:
         raise RuntimeError("D/I damage did not reduce network effectiveness")
     return PatchingScenario("PATCH_DI", faults, damaged, affected,

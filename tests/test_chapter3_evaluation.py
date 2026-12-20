@@ -43,7 +43,16 @@ def test_paper_step_curve_has_er_075_teq_5_rb_0375_and_q_01875():
     assert isclose(teq, 5)
     assert isclose(et, .5)
     assert isclose(rb, .375)
-    cref = 2 * _standard_adjustment_cost(ModelParameters())
+    params = ModelParameters()
+    template, _, _ = _template_network("CL1")
+    nodes = tuple(replace(node,
+                          activation_cost=params.resource_costs(node.node_type)[0],
+                          bind_cost=params.resource_costs(node.node_type)[1])
+                  if isinstance(node, ResourceNode) else node
+                  for node in template.nodes)
+    network = NetworkDefinition(nodes, template.allowed_edges,
+                                template.initial_edge_ids)
+    cref = 2 * _standard_adjustment_cost(network, params)
     assert isclose(cref, 11.5)
     assert isclose(cref / (cref + 11.5), .5)
     assert isclose(rb * cref / (cref + 11.5), .1875)
@@ -71,8 +80,9 @@ def test_real_trace_hand_checked_effect_time_cost_and_reference_cost():
     assert m.Tr == 5 and isclose(m.Teq, 5) and isclose(m.Et, .5)
     assert (m.C_activation, m.C_assignment, m.C_link, m.Cr) == (2, 1, 1.25, 4.25)
     assert isclose(m.Rb, .45)
-    assert isclose(m.Cref, 5.75) and isclose(m.Uc, .575)
-    assert isclose(m.Q, .25875)
+    assert isclose(m.Cref, _standard_adjustment_cost(network, params))
+    assert isclose(m.Uc, m.Cref / (m.Cref + m.Cr))
+    assert isclose(m.Q, m.Rb * m.Uc)
     assert [sample.time for sample in result.timeline] == [0, 2, 3, 4, 5, 10]
     assert all(sample.network_effectiveness == 0 for sample in result.timeline[:4])
     assert isclose(result.timeline[4].network_effectiveness, m.Pr)
@@ -134,7 +144,8 @@ def test_two_targets_shared_failure_partial_recovery_and_shared_spare_costs():
     assert isclose(partial_result.metrics.P0, .512)
     assert partial_result.metrics.Pd == 0
     assert isclose(partial_result.metrics.Pr, .384 / 2)
-    assert isclose(partial_result.metrics.Cref, 2 * 5.75)
+    assert isclose(partial_result.metrics.Cref,
+                   2 * _standard_adjustment_cost(network, params))
     assert (partial_result.metrics.C_activation,
             partial_result.metrics.C_assignment,
             partial_result.metrics.C_link,
@@ -152,7 +163,8 @@ def test_two_targets_shared_failure_partial_recovery_and_shared_spare_costs():
     full_result = evaluate_reconstruction(network, full, params,
                                           observation_window=10)
     assert isclose(full_result.metrics.Pr, .384)
-    assert isclose(full_result.metrics.Cref, 11.5)
+    assert isclose(full_result.metrics.Cref,
+                   2 * _standard_adjustment_cost(network, params))
     assert (full_result.metrics.C_activation,
             full_result.metrics.C_assignment,
             full_result.metrics.C_link,

@@ -22,6 +22,8 @@ from ssw.topology import relation_counts
 
 from ..common.candidate_catalog import CandidateCatalog, build_catalog
 from ..common.case_study import GROUPS, CaseStudyNetwork, case_parameters, generate_case
+from ..common.environment import (DEFAULT_PATH_DELAY_DISTANCE, DEFAULT_PATH_DELAY_FIXED,
+                                  case_environment, loop_path_delay)
 from .algorithms import search
 from .problem import CapabilityEvaluationProblem
 from .recovery_evaluator import execute_recovery
@@ -85,12 +87,32 @@ def _network_record(case: CaseStudyNetwork, *, phase: str) -> dict:
     capacities = {node.node_id: node.capacity for node in network.nodes
                   if isinstance(node, ResourceNode)}
     from ssw.effectiveness import evaluate_network
+    node_groups = dict(case.groups)
+    by_group = {}
+    for node in network.nodes:
+        if isinstance(node, ResourceNode):
+            group = node_groups[node.node_id]
+            by_group.setdefault(group, []).append(node)
+    group_statistics = {name: dict(count=len(items),
+                                   mean_capability=sum(item.capability for item in items) / len(items),
+                                   mean_capacity=sum(item.capacity for item in items) / len(items),
+                                   mean_activation_cost=sum(item.activation_cost for item in items) / len(items),
+                                   capacity_usage=sum(usage.get(item.node_id, 0) for item in items)
+                                   / sum(item.capacity for item in items))
+                        for name, items in by_group.items()}
     return dict(phase=phase, seed=bundle.seed, attempt=bundle.attempt,
+                environment_id=(case.environment_profile.profile_id
+                                if case.environment_profile else None),
+                environment_version=(case.environment_profile.profile_version
+                                     if case.environment_profile else None),
+                group_statistics=json.dumps(group_statistics, sort_keys=True),
                 initial_budget_exhaustions=sum("search budget" in reason
                                                for _, reason in case.generation_failures),
                 initial_examined=sum(item.examined for item in case.generation_attempts),
                 nodes=len(network.nodes), allowed_edges=len(network.allowed_edges),
                 initial_edges=len(network.initial_edge_ids),
+                initial_task_coverage=sum(loop is not None
+                                          for _, loop in bundle.initial_state.assignments),
                 P0=evaluate_network(network, bundle.initial_state).network_effectiveness,
                 resource_usage=sum(usage.values()) / sum(capacities.values()),
                 used_resources=sum(map(len, groups.values())),
@@ -104,6 +126,10 @@ def _snapshot(case: CaseStudyNetwork) -> dict:
     return {
         "seed": bundle.seed, "attempt": bundle.attempt,
         "parameters": asdict(bundle.parameters),
+        "environment_profile": (asdict(case.environment_profile)
+                                if case.environment_profile else None),
+        "target_profiles": {tid: asdict(item)
+                            for tid, item in (case.target_profiles or {}).items()},
         "generation_failures": list(case.generation_failures),
         "generation_attempts": [asdict(item) for item in case.generation_attempts],
         "nodes": [asdict(node) for node in bundle.network.nodes],
@@ -135,8 +161,29 @@ def _state_hash(state: NetworkState) -> str:
     return hashlib.sha256(payload).hexdigest()
 
 
-def _scenario_record(phase: str, seed: int, scenario: CaseScenario) -> dict:
+def _scenario_record(phase: str, seed: int, scenario: CaseScenario,
+                     case: CaseStudyNetwork | None = None) -> dict:
+    group_map = dict(case.groups) if case is not None else {}
+    target_profiles = case.target_profiles if case is not None else {}
+    relations = ({edge.edge_id: edge.relation
+                  for edge in case.bundle.network.allowed_edges}
+                 if case is not None else {})
     return dict(phase=phase, seed=seed, scenario=scenario.name,
+                environment_id=(case.environment_profile.profile_id
+                                if case is not None and case.environment_profile else None),
+                scenario_version=(case.environment_profile.scenario_version
+                                  if case is not None and case.environment_profile else None),
+                failure_mode="|".join("hard_damage" if event.fault_type == "NODE_FAILURE"
+                                      else "link_failure" for event in scenario.faults),
+                failed_node_groups="|".join(group_map.get(event.object_id, "")
+                                            for event in scenario.faults
+                                            if event.fault_type == "NODE_FAILURE"),
+                failed_edge_relations="|".join(relations.get(event.object_id, "")
+                                               for event in scenario.faults
+                                               if event.fault_type == "LINK_FAILURE"),
+                affected_target_classes="|".join(
+                    target_profiles[tid].group_name for tid in scenario.affected)
+                if target_profiles else "",
                 fault_seed=scenario.fault_seed,
                 fault_objects="|".join(event.object_id for event in scenario.faults),
                 fault_count=len(scenario.faults), affected_count=len(scenario.affected),
@@ -149,7 +196,8 @@ def _run_one(bundle: GeneratedNetwork, scenario: CaseScenario,
              repeat: int, budget: int, horizon: float,
              summary: list[dict], events: list[dict], timeline: list[dict],
              convergence: list[dict], snapshots: dict,
-             target_effectiveness: list[dict] | None = None) -> None:
+             target_effectiveness: list[dict] | None = None,
+             case: CaseStudyNetwork | None = None) -> None:
     run_id = f"{phase}:{bundle.seed}:{scenario.name}:{algorithm}:{repeat}"
     if algorithm == "M0":
         plan, result, healthy_count = {}, None, None
@@ -228,11 +276,27 @@ def _run_one(bundle: GeneratedNetwork, scenario: CaseScenario,
                 eid for loop in planned_loops for eid in loop.edge_ids if eid in info_edges))
         planned_effect = evaluate_network(bundle.network, hypothetical)
         final_effect = evaluate_network(bundle.network, recovered.trace.final_state)
+        final_loops = recovered.trace.final_state.assignment_map()
+        edge_map = {edge.edge_id: edge for edge in bundle.network.allowed_edges}
         for tid in pre.target_effectiveness:
+            profile = (case.target_profiles.get(tid)
+                       if case is not None and case.target_profiles else None)
+            loop = final_loops.get(tid)
+            delay = loop_path_delay(loop, edge_map) if loop is not None else None
             target_effectiveness.append(dict(
                 run_id=run_id, phase=phase, seed=bundle.seed,
                 scenario=scenario.name, algorithm=algorithm, repeat=repeat,
                 target_id=tid, E0=pre.target_effectiveness[tid],
+                target_class=profile.group_name if profile else None,
+                threat_level=profile.threat_level if profile else None,
+                task_weight=profile.task_weight if profile else None,
+                recovery_priority=profile.recovery_priority if profile else None,
+                priority_mode="equal" if profile else None,
+                max_task_delay=profile.max_task_delay if profile else None,
+                path_delay=delay,
+                deadline_met=(delay <= profile.max_task_delay
+                              if profile and profile.max_task_delay is not None
+                              and delay is not None else None),
                 Ed=damaged_effect.target_effectiveness[tid],
                 Eplan=planned_effect.target_effectiveness[tid],
                 EH=final_effect.target_effectiveness[tid]))
@@ -453,7 +517,11 @@ def run_experiments(output: Path, *, seeds: Iterable[int] = range(1001, 1031),
                             or case_parameters().initial_search_budget != 100_000
                             or case_parameters().max_attempts != 200):
         raise ValueError("formal approval requires the complete strict protocol")
+    environment_profiles = {
+        str(n): asdict(case_environment(GROUPS, case_parameters(n), n))
+        for n in (68, 136, 204)}
     protocol = dict(network_seeds=seeds, budget=budget, horizon=horizon,
+                    environment_profiles=environment_profiles,
                     phases=phases, candidate_per_type_limit=per_type_limit,
                     exploratory_budget_resample=exploratory_budget_resample,
                     initial_search_budget=case_parameters().initial_search_budget,
@@ -480,6 +548,10 @@ def run_experiments(output: Path, *, seeds: Iterable[int] = range(1001, 1031),
                     generator_failed_attempts_are_recorded=True,
                     python_version=sys.version,
                     model_parameters=asdict(case_parameters(136)),
+                    path_delay_diagnostic=dict(fixed=DEFAULT_PATH_DELAY_FIXED,
+                                               distance=DEFAULT_PATH_DELAY_DISTANCE,
+                                               unit="relative_delay"),
+                    environment_profiles_by_scale=environment_profiles,
                     case_parameters_by_scale={str(n): asdict(case_parameters(n))
                                               for n in (68, 136, 204)},
                     role_groups=[asdict(group) for group in GROUPS],
@@ -600,7 +672,7 @@ def run_experiments(output: Path, *, seeds: Iterable[int] = range(1001, 1031),
             if "2" in phases or "3" in phases or "5" in phases:
                 for scenario in scenarios.values():
                     records["scenario_summary"].append(
-                        _scenario_record("main", seed, scenario))
+                        _scenario_record("main", seed, scenario, case))
                 if "3" in phases:
                     assert catalog is not None
                     for name in MEDIUM:
@@ -616,7 +688,8 @@ def run_experiments(output: Path, *, seeds: Iterable[int] = range(1001, 1031),
                                          timeline=records["recovery_timeline"],
                                          convergence=records["convergence"],
                                          snapshots=snapshots,
-                                         target_effectiveness=records["target_effectiveness"])
+                                         target_effectiveness=records["target_effectiveness"],
+                                         case=case)
                     print(f"seed={seed} algorithm comparison complete", flush=True)
                 if "5" in phases and seed in seeds[:10]:
                     assert catalog is not None
@@ -631,7 +704,7 @@ def run_experiments(output: Path, *, seeds: Iterable[int] = range(1001, 1031),
                             damaged = apply_fault(current.bundle.network, damaged, fault)
                         capacity_scenario = replace(scenario, damaged_state=damaged)
                         records["scenario_summary"].append(_scenario_record(
-                            f"capacity_{label}", seed, capacity_scenario))
+                            f"capacity_{label}", seed, capacity_scenario, current))
                         for algorithm in ("M0", *ALGORITHMS):
                             repeats = 3 if algorithm in ("RA", "GA", "ACO") else 1
                             for repeat in range(repeats):
@@ -644,7 +717,8 @@ def run_experiments(output: Path, *, seeds: Iterable[int] = range(1001, 1031),
                                          timeline=records["recovery_timeline"],
                                          convergence=records["convergence"],
                                          snapshots=snapshots,
-                                         target_effectiveness=records["target_effectiveness"])
+                                         target_effectiveness=records["target_effectiveness"],
+                                         case=current)
                     print(f"seed={seed} capacity comparison complete", flush=True)
         if "4" in phases and seed in seeds[:10]:
             for scale in (68, 136, 204):
@@ -659,7 +733,7 @@ def run_experiments(output: Path, *, seeds: Iterable[int] = range(1001, 1031),
                 scenario = make_scenario(b.network, b.initial_state, "D",
                                          seed=_fault_seed(seed, "D"))
                 records["scenario_summary"].append(
-                    _scenario_record(f"scale_{scale}", seed, scenario))
+                    _scenario_record(f"scale_{scale}", seed, scenario, scaled))
                 scaled_catalog = (catalog if scale == 136 else build_catalog(
                     b.network, seed=seed, per_type_limit=per_type_limit,
                     targets=scenario.affected))
@@ -685,7 +759,8 @@ def run_experiments(output: Path, *, seeds: Iterable[int] = range(1001, 1031),
                                  timeline=records["recovery_timeline"],
                                  convergence=records["convergence"],
                                  snapshots=snapshots,
-                                 target_effectiveness=records["target_effectiveness"])
+                                 target_effectiveness=records["target_effectiveness"],
+                                 case=scaled)
                 print(f"seed={seed} scale={scale} complete", flush=True)
         seed_payload = {
             "records": {name: rows[start_counts[name]:]

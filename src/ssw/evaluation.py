@@ -7,7 +7,7 @@ from dataclasses import dataclass, replace
 from math import isfinite
 
 from .effectiveness import NetworkEffectiveness, evaluate_network
-from .models import INFO_RELATIONS, NetworkDefinition
+from .models import INFO_RELATIONS, NetworkDefinition, ResourceNode
 from .operations import summarize_costs
 from .parameters import ModelParameters
 from .simulation import SimulationTrace
@@ -43,10 +43,18 @@ class ReconstructionEvaluation:
     status: str = "VALID"
 
 
-def _standard_adjustment_cost(params: ModelParameters) -> float:
+def _standard_adjustment_cost(network: NetworkDefinition,
+                              params: ModelParameters) -> float:
     """一次平均资源启用、任务绑定与半程信息建链的参考成本。"""
-    mean_activation = sum(params.activation_costs) / len(params.activation_costs)
-    mean_binding = sum(params.bind_costs) / len(params.bind_costs)
+    by_type = {kind: [node for node in network.nodes
+                      if isinstance(node, ResourceNode) and node.node_type == kind]
+               for kind in ("S", "D", "I")}
+    if any(not nodes for nodes in by_type.values()):
+        raise ValueError("reference cost requires S, D and I resources")
+    mean_activation = sum(sum(node.activation_cost for node in by_type[kind])
+                          / len(by_type[kind]) for kind in by_type) / 3
+    mean_binding = sum(sum(node.bind_cost for node in by_type[kind])
+                       / len(by_type[kind]) for kind in by_type) / 3
     mean_link_base = (sum(params.relation(kind).base_link_cost
                           for kind in sorted(INFO_RELATIONS)) / len(INFO_RELATIONS))
     return (mean_activation + mean_binding
@@ -126,7 +134,7 @@ def evaluate_reconstruction(network: NetworkDefinition, trace: SimulationTrace,
     affected = sum(damaged_effect.target_effectiveness[tid]
                    < initial_effect.target_effectiveness[tid]
                    for tid in initial_effect.target_effectiveness)
-    cref = affected * _standard_adjustment_cost(params)
+    cref = affected * _standard_adjustment_cost(network, params)
     uc = cref / (cref + costs.total)
     metrics = ReconstructionMetrics(
         p0, pd, pr, er, tf - t0 if plan_completed and pr > pd + tolerance else None,

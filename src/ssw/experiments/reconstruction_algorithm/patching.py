@@ -9,7 +9,7 @@ from __future__ import annotations
 
 from collections import deque
 from dataclasses import dataclass
-from math import dist
+from math import dist, isfinite
 from random import Random
 from time import perf_counter
 from typing import Mapping
@@ -19,7 +19,7 @@ from ssw.models import CombatLoop, NetworkDefinition, NetworkState, ResourceNode
 
 from ..common.candidate_catalog import CandidateCatalog
 from .nsga3 import FrontSnapshot, evolve
-from .problem import PatchingProblem
+from .problem import PatchingProblem, path_delay
 
 
 @dataclass(frozen=True)
@@ -193,6 +193,7 @@ class PatchPrepared:
     options: Mapping[str, tuple[CombatLoop, ...]]
     guided: Mapping[str, CombatLoop | None]
     directed: Mapping[str, tuple[CombatLoop, ...]]
+    target_deadlines: Mapping[str, float | None]
 
 
 def _guidance_score(old: CombatLoop, loop: CombatLoop, zone: PatchZone,
@@ -223,20 +224,27 @@ def prepare_patching(network: NetworkDefinition, initial: NetworkState,
                      config: PatchConfig = PatchConfig(), *,
                      zone: PatchZone | None = None,
                      catalog: CandidateCatalog | None = None,
-                     task_priorities: Mapping[str, float] | None = None) -> PatchPrepared:
+                     task_priorities: Mapping[str, float] | None = None,
+                     target_deadlines: Mapping[str, float | None] | None = None
+                     ) -> PatchPrepared:
     zone = zone or build_patch_zone(network, initial, damaged, affected, config)
     catalog = catalog or build_patch_catalog(network, damaged, affected, zone)
     problem = PatchingProblem(network, damaged, affected, catalog, task_priorities)
     edges = {edge.edge_id: edge for edge in network.allowed_edges}
+    deadlines = ({tid: config.max_task_delay for tid in affected}
+                 if target_deadlines is None else dict(target_deadlines))
+    if set(deadlines) != set(affected) or any(
+            limit is not None and (not isinstance(limit, (int, float))
+                                   or not isfinite(limit) or limit <= 0)
+            for limit in deadlines.values()):
+        raise ValueError("target deadlines must cover affected targets")
     options = {}
     guided = {}
     directed = {}
     for tid in affected:
         choices = tuple(loop for loop in problem.options[tid]
-                        if config.max_task_delay is None or
-                        sum(config.link_fixed_delay + config.link_distance_delay
-                            * edges[eid].distance for eid in loop.edge_ids)
-                        <= config.max_task_delay)
+                        if deadlines[tid] is None or
+                        path_delay(loop, config, edges) <= deadlines[tid])
         options[tid] = choices
         old = initial.assigned_loop(tid)
         if old is None or not (config.guided_initialization or config.directed_mutation):
@@ -258,7 +266,8 @@ def prepare_patching(network: NetworkDefinition, initial: NetworkState,
         guided[tid] = best
         directed_candidates.sort(key=lambda item: item[:3])
         directed[tid] = tuple(item[3] for item in directed_candidates[:8])
-    return PatchPrepared(zone, catalog, problem, options, guided, directed)
+    return PatchPrepared(zone, catalog, problem, options, guided, directed,
+                         deadlines)
 
 
 def search_patching(network: NetworkDefinition, initial: NetworkState,
@@ -267,13 +276,15 @@ def search_patching(network: NetworkDefinition, initial: NetworkState,
                     catalog: CandidateCatalog | None = None,
                     zone: PatchZone | None = None,
                     task_priorities: Mapping[str, float] | None = None,
+                    target_deadlines: Mapping[str, float | None] | None = None,
                     prepared: PatchPrepared | None = None,
                     preparation_cpu_seconds: float = 0.0) -> PatchSearchResult:
     """Return the approximate Pareto front for recovery, cost and path delay."""
     start = perf_counter()
     prepared = prepared or prepare_patching(network, initial, damaged, affected,
                                              config, zone=zone, catalog=catalog,
-                                             task_priorities=task_priorities)
+                                             task_priorities=task_priorities,
+                                             target_deadlines=target_deadlines)
     zone, catalog, problem = prepared.zone, prepared.catalog, prepared.problem
     edges = {edge.edge_id: edge for edge in network.allowed_edges}
     resources = problem.resources

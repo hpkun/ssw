@@ -11,8 +11,9 @@ from ssw.experiments.common.candidate_catalog import CandidateCatalog
 from ssw.experiments.common.plan_executor import execute_plan
 from ssw.experiments.reconstruction_algorithm.problem import PatchingProblem
 from ssw.experiments.reconstruction_algorithm.patching import (PatchConfig, build_patch_catalog,
-                                      build_patch_zone, search_patching,
+                                      build_patch_zone, prepare_patching, search_patching,
                                       _guidance_score)
+from ssw.experiments.reconstruction_algorithm.problem import path_delay
 
 from test_chapter2_dynamic_costs import _repair_case
 from repair_order_fixture import capacity_conflict_case
@@ -125,6 +126,29 @@ def test_patch_handles_link_failure_and_explicit_task_delay_limit():
                                                 max_task_delay=1))
     assert len(result.solutions) == 1
     assert result.solutions[0].task_recovery == 0
+
+
+def test_target_deadline_filters_with_same_delay_as_pareto_objective():
+    network, initial, old, _, _, _ = _patch_case()
+    damaged = apply_fault(network, initial,
+                          FaultEvent("F", "NODE_FAILURE", old.resources[0], 1))
+    config = PatchConfig(radius=1, max_distance=100)
+    unlimited = prepare_patching(network, initial, damaged, ("T",), config,
+                                 target_deadlines={"T": None})
+    assert unlimited.options["T"]
+    edges = {edge.edge_id: edge for edge in network.allowed_edges}
+    threshold = min(path_delay(loop, config, edges) for loop in unlimited.options["T"])
+    limited = prepare_patching(network, initial, damaged, ("T",), config,
+                               target_deadlines={"T": threshold})
+    assert limited.options["T"]
+    assert all(path_delay(loop, config, edges) <= threshold
+               for loop in limited.options["T"])
+    rejected = prepare_patching(network, initial, damaged, ("T",), config,
+                                target_deadlines={"T": threshold / 2})
+    assert not rejected.options["T"]
+    with pytest.raises(ValueError):
+        prepare_patching(network, initial, damaged, ("T",), config,
+                         target_deadlines={"T": float("nan")})
 
 
 def test_guidance_matches_resource_types_across_cl_template_changes():

@@ -36,9 +36,17 @@ def _parameters(data: dict) -> ModelParameters:
     return ModelParameters(**values)
 
 
-def _reference_cost(params: ModelParameters, affected: int) -> float:
-    activation = sum(params.activation_costs) / len(params.activation_costs)
-    binding = sum(params.bind_costs) / len(params.bind_costs)
+def _reference_cost(network: NetworkDefinition, params: ModelParameters,
+                    affected: int) -> float:
+    by_type = {kind: [node for node in network.nodes
+                      if isinstance(node, ResourceNode) and node.node_type == kind]
+               for kind in ("S", "D", "I")}
+    if any(not nodes for nodes in by_type.values()):
+        raise ValueError("reference cost requires S, D and I resources")
+    activation = sum(sum(node.activation_cost for node in nodes) / len(nodes)
+                     for nodes in by_type.values()) / 3
+    binding = sum(sum(node.bind_cost for node in nodes) / len(nodes)
+                  for nodes in by_type.values()) / 3
     link = sum(params.relation(kind).base_link_cost
                for kind in sorted(INFO_RELATIONS)) / len(INFO_RELATIONS)
     return affected * (activation + binding
@@ -266,7 +274,7 @@ def verify_exports(directory: Path) -> dict[str, int]:
             affected = sum(damaged_effect.target_effectiveness[tid]
                            < initial_effect.target_effectiveness[tid]
                            for tid in initial_effect.target_effectiveness)
-            cref = _reference_cost(params, affected)
+            cref = _reference_cost(network, params, affected)
             replay_costs = summarize_costs(tuple(applied_events))
             for field, value in (("C_activation", replay_costs.resource_activation),
                                  ("C_assignment", replay_costs.task_assignment),

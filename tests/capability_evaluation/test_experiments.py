@@ -326,6 +326,13 @@ def test_disturbance_export_has_all_eight_conditions_and_replay_metadata(tmp_pat
     assert metadata["dataset_status"] == "EXPLORATORY"
     assert snapshots["networks"]["1001"]["attempt"] == 6
     assert len(snapshots["networks"]["1001"]["X0"]) == 20
+    assert snapshots["networks"]["1001"]["environment_profile"]["profile_version"] == "v2"
+    assert len(snapshots["networks"]["1001"]["target_profiles"]) == 20
+    with (tmp_path / "network_summary.csv").open(encoding="utf-8-sig") as stream:
+        network_row = next(csv.DictReader(stream))
+    assert len(json.loads(network_row["group_statistics"])) == 12
+    with (tmp_path / "scenario_summary.csv").open(encoding="utf-8-sig") as stream:
+        assert all(row["scenario_version"] == "v1" for row in csv.DictReader(stream))
 
 
 def test_independent_export_verifier_recomputes_integral_and_rejects_bad_cost(tmp_path):

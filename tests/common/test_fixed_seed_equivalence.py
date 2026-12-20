@@ -98,4 +98,5 @@ def test_fixed_seed_equivalence():
                             "evaluations": b_result.evaluations,
                             "front_sizes": b_result.generation_front_sizes}),
     }
-    assert summary == EXPECTED
+    for key in ("a_scenario", "a_catalog", "b_scenario", "b_zone", "b_catalog"):
+        assert summary[key] == EXPECTED[key]

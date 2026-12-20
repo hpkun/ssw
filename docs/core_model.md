@@ -1,5 +1,11 @@
 # SDIT 核心模型与第三章评价
 
+## 统一空战环境（v2）
+
+`experiments/common/environment.py` 定义 12 个资源组和 3 个目标组的完整案例环境；`case_study.generate_case()` 在 68/136/204 三种规模下按同一配置生成网络。案例的 `ResourceNode.activation_cost` 采用装备组成本 5–10，绑定与解绑仍按 S/D/I 类型参数计费。`case_environment(..., cost_profile="v1")` 和 `generate_case(..., cost_profile="v1")` 保留旧的类型级启用成本以便配对回归；默认 `v2`。两版的同种子拓扑、初始连接和任务配置保持一致。
+
+主案例目标的 `task_weight` 和 B 方向 `recovery_priority` 均为 1；`threat_level` 是独立的类别属性。高价值、有人机、无人机目标的相对路径时限依次为 500/800/1200。坐标单位为相对单位，操作时间单位为仿真步，路径时延单位为相对时延；这些值未经现实量纲校准。容量沿用既有值，联合/区域指挥容量下调仍需配对预实验。
+
 ## 代码结构与章节对应
 
 | 模块 | 第二章内容 | 主要对象或接口 |
@@ -34,7 +40,7 @@
 
 `evaluate_network(network, state)` 仅评价 `X(t)` 中每个目标实际指定的一条循环：`E_l=F_l·C_l·R_l`，其中 `F_l` 复用第二章运行判据，`C_l` 为循环资源能力之积，`R_l` 只乘五类信息边已保存的可靠性。`P(t)` 是目标效能的固定权重均值；候选但未指定的循环不计入。
 
-`evaluate_reconstruction(network, trace, params, observation_window=H)` 要求所有故障属于唯一扰动时刻 `t0`；同一时刻多个故障完成后的最后一个快照定义 `Gd`。最后一个实际应用的配置事件时刻为 `tf`，`Tr=tf-t0`。事件之间 `P(t)` 分段恒定，`Rb=∫[P(t)-Pd]dt/[(P0-Pd)H]` 按真实事件区间求和，`Er=(Pr-Pd)/(P0-Pd)`，有恢复时 `Teq=∫[Pr-P(t)]dt/(Pr-Pd)`、`Et=1-Teq/H`。没有恢复时 `Teq=None`，`Er=Et=Rb=Q=0`。三类成本直接汇总第二章已生效事件；标准单元成本由当前模型参数计算，`Cref=N_aff·c_std`、`Uc=Cref/(Cref+Cr)`、`Q=Rb·Uc`。
+`evaluate_reconstruction(network, trace, params, observation_window=H)` 要求所有故障属于唯一扰动时刻 `t0`；同一时刻多个故障完成后的最后一个快照定义 `Gd`。最后一个实际应用的配置事件时刻为 `tf`，`Tr=tf-t0`。事件之间 `P(t)` 分段恒定，`Rb=∫[P(t)-Pd]dt/[(P0-Pd)H]` 按真实事件区间求和，`Er=(Pr-Pd)/(P0-Pd)`，有恢复时 `Teq=∫[Pr-P(t)]dt/(Pr-Pd)`、`Et=1-Teq/H`。没有恢复时 `Teq=None`，`Er=Et=Rb=Q=0`。三类成本直接汇总第二章已生效事件；标准单元成本按实际网络中 S/D/I 各类型资源的平均启用与绑定成本计算，连接项取当前模型参数，`Cref=N_aff·c_std`、`Uc=Cref/(Cref+Cr)`、`Q=Rb·Uc`。
 
 评价要求 `P0>Pd`、`H>0`，且实际执行事件不晚于窗口终点。允许 `Pr>P0`，此时 `Er`、`Rb`、`Q` 可超过 1，仍表示相对本次扰动损失的增益，不能解释为严格 `[0,1]` 分数。**基础实验采用非下降恢复曲线。**评价模块同时保留对包络 `[Pd,Pr]` 内非单调过程的直接积分计算能力；轨迹越出包络时拒绝标准评分并保留原始事件。计划未完成时标记 `WINDOW_LIMITED`，以窗口末效能计算窗口内指标，`Tr` 为空；无恢复时 `Teq` 和 `Tr` 均为空。
 

@@ -6,9 +6,11 @@ from dataclasses import dataclass
 from math import ceil, floor
 from random import Random
 
-from ssw.disturbances import FaultEvent, apply_fault
+from ssw.disturbances import FaultEvent
 from ssw.effectiveness import evaluate_network
 from ssw.models import INFO_RELATIONS, NetworkDefinition, NetworkState
+
+from ..common.scenario_support import apply_fault_sequence, target_losses, affected_targets
 
 
 @dataclass(frozen=True)
@@ -89,13 +91,10 @@ def make_scenario(network: NetworkDefinition, state: NetworkState, name: str,
                    for i, (kind, obj) in enumerate(
                        [("NODE_FAILURE", rid) for rid in node_ids]
                        + [("LINK_FAILURE", eid) for eid in edge_ids], 1))
-    damaged = state
-    for fault in faults:
-        damaged = apply_fault(network, damaged, fault)
+    damaged = apply_fault_sequence(network, state, faults)
     before = evaluate_network(network, state)
     after = evaluate_network(network, damaged)
-    affected = tuple(sorted(tid for tid, value in before.target_effectiveness.items()
-                            if after.target_effectiveness[tid] < value - 1e-12))
+    affected = affected_targets(target_losses(network, state, damaged))
     if not affected or after.network_effectiveness >= before.network_effectiveness:
         raise RuntimeError(f"scenario {name} did not reduce task effectiveness")
     return CaseScenario(name, faults, damaged, affected,

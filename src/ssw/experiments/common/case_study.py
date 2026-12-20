@@ -5,7 +5,7 @@ from __future__ import annotations
 from dataclasses import dataclass, replace
 from math import sqrt
 from random import Random
-from typing import Literal
+from typing import Literal, Mapping
 
 from ssw.generator import _attempt_rng
 from ssw.loops import iter_loops
@@ -14,6 +14,8 @@ from ssw.models import (INFO_RELATIONS, CombatLoop, GeneratedNetwork, NetworkDef
 from ssw.parameters import ModelParameters
 from ssw.topology import candidate_edges, sample_initial_edges
 from ssw.validation import validate_configuration
+from .environment import (CaseEnvironmentProfile, TargetGroupProfile,
+                          case_environment)
 
 
 @dataclass(frozen=True)
@@ -53,6 +55,8 @@ class CaseStudyNetwork:
     groups: tuple[tuple[str, str], ...]
     generation_failures: tuple[tuple[int, str], ...] = ()
     generation_attempts: tuple[GenerationAttempt, ...] = ()
+    target_profiles: Mapping[str, TargetGroupProfile] | None = None
+    environment_profile: CaseEnvironmentProfile | None = None
 
 
 @dataclass(frozen=True)
@@ -250,7 +254,8 @@ def case_parameters(num_nodes: int = 136) -> ModelParameters:
                    max_attempts=200)
 
 
-def _nodes(params: ModelParameters, rng: Random, num_nodes: int
+def _nodes(params: ModelParameters, rng: Random, num_nodes: int,
+           environment: CaseEnvironmentProfile
            ) -> tuple[tuple[ResourceNode | TargetNode, ...], tuple[tuple[str, str], ...]]:
     factor = num_nodes / 136
     distance_scale = sqrt(factor)
@@ -258,20 +263,24 @@ def _nodes(params: ModelParameters, rng: Random, num_nodes: int
     groups: list[tuple[str, str]] = []
     indices = {kind: 0 for kind in ("S", "D", "I", "T")}
     for group in GROUPS:
-        for _ in range(int(group.base_count * factor)):
+        profile = (environment.target(group.name) if group.kind == "T"
+                   else environment.equipment(group.name))
+        for _ in range(int(profile.base_count * factor)):
             indices[group.kind] += 1
             nid = f"{group.kind}{indices[group.kind]:02d}"
-            position = (rng.uniform(*group.x_bounds) * distance_scale,
-                        rng.uniform(*group.y_bounds) * distance_scale)
+            position = (rng.uniform(*profile.x_bounds) * distance_scale,
+                        rng.uniform(*profile.y_bounds) * distance_scale)
             if group.kind == "T":
-                nodes.append(TargetNode(nid, position))
+                nodes.append(TargetNode(nid, position,
+                                        environment.target(group.name).task_weight))
             else:
-                activation, bind, unbind = params.resource_costs(group.kind)
-                assert group.capability is not None and group.range_bounds is not None
-                effective_range = rng.uniform(*group.range_bounds) * distance_scale
+                _, bind, unbind = params.resource_costs(group.kind)
+                group_profile = environment.equipment(group.name)
+                effective_range = rng.uniform(*group_profile.effective_range_bounds) * distance_scale
                 nodes.append(ResourceNode(
-                    nid, group.kind, position, rng.uniform(*group.capability),
-                    effective_range, group.capacity, activation, bind, unbind,
+                    nid, group.kind, position, rng.uniform(*group_profile.capability_range),
+                    effective_range, group_profile.capacity,
+                    group_profile.activation_cost, bind, unbind,
                     params.d_range if group.kind == "D" else None))
             groups.append((nid, group.name))
     return tuple(nodes), tuple(groups)
@@ -279,16 +288,23 @@ def _nodes(params: ModelParameters, rng: Random, num_nodes: int
 
 def generate_case(seed: int, num_nodes: int = 136,
                   params: ModelParameters | None = None,
-                  *, exploratory_budget_resample: bool = False) -> CaseStudyNetwork:
+                  *, exploratory_budget_resample: bool = False,
+                  cost_profile: str = "v2",
+                  environment_profile: CaseEnvironmentProfile | None = None
+                  ) -> CaseStudyNetwork:
     params = params or case_parameters(num_nodes)
     if sum(params.counts) != num_nodes:
         raise ValueError("node counts do not match requested case scale")
+    environment = environment_profile or case_environment(
+        GROUPS, params, num_nodes, cost_profile=cost_profile)
+    if environment.scale != num_nodes or environment.model_parameters != params:
+        raise ValueError("environment does not match case scale or model parameters")
     last_reason = "no attempts made"
     failures: list[tuple[int, str]] = []
     attempt_log: list[GenerationAttempt] = []
     for attempt in range(params.max_attempts):
         rng = _attempt_rng(seed, attempt)
-        nodes, groups = _nodes(params, rng, num_nodes)
+        nodes, groups = _nodes(params, rng, num_nodes, environment)
         allowed = candidate_edges(nodes, params)
         initial = sample_initial_edges(allowed, params, rng)
         network = NetworkDefinition(nodes, allowed, initial)
@@ -310,8 +326,11 @@ def generate_case(seed: int, num_nodes: int = 136,
         if check.is_legal and check.all_targets_operational:
             attempt_log.append(GenerationAttempt(attempt, result.status,
                                                  result.reason, result.examined))
+            target_profiles = {nid: environment.target(name)
+                               for nid, name in groups if nid.startswith("T")}
             return CaseStudyNetwork(GeneratedNetwork(network, state, seed, attempt, params),
-                                    groups, tuple(failures), tuple(attempt_log))
+                                    groups, tuple(failures), tuple(attempt_log),
+                                    target_profiles, environment)
         reason = "initial configuration failed unified validation"
         attempt_log.append(GenerationAttempt(attempt, "VALIDATION_FAILED",
                                              reason, result.examined))
