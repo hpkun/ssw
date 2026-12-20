@@ -33,24 +33,25 @@ def _requests(bundle: GeneratedNetwork, scenario: CaseScenario,
               plan: Mapping[str, CombatLoop | None]) -> tuple[OperationRequest, ...]:
     network = bundle.network
     initial = bundle.initial_state.assignment_map()
-    nodes = {node.node_id: node for node in network.nodes}
     edges = {edge.edge_id: edge for edge in network.allowed_edges}
     before = evaluate_network(network, bundle.initial_state)
     after = evaluate_network(network, scenario.damaged_state)
     order = sorted(scenario.affected,
                    key=lambda tid: (-(before.target_effectiveness[tid]
                                       - after.target_effectiveness[tid]), tid))
-    selected = {tid: plan.get(tid) for tid in order if plan.get(tid) is not None}
+    if plan and set(plan) != set(scenario.affected):
+        raise ValueError("recovery plan must cover every affected target")
+    selected = {tid: plan[tid] for tid in order if tid in plan}
     requests: list[OperationRequest] = []
     # 所有受损旧绑定先释放，防止跨目标顺序导致暂时超额占用。
     for tid in order:
-        new = selected.get(tid)
-        if new is None:
+        if tid not in selected:
             continue
+        new = selected[tid]
         old = initial[tid]
         assert old is not None
         for rid in old.resources:
-            if rid not in new.resources:
+            if new is None or rid not in new.resources:
                 requests.append(OperationRequest("TASK_UNBIND", tid, resource_id=rid))
     activated: set[str] = set()
     enabled: set[str] = set()
@@ -95,10 +96,6 @@ def execute_recovery(bundle: GeneratedNetwork, scenario: CaseScenario,
     nonmonotone = []
     for index, request in enumerate(_requests(bundle, scenario, plan), 1):
         event = prepare_operation(network, state, request, params, f"OP{index:05d}")
-        if (request.operation_type == "TASK_UNBIND"
-                and request.object_id in scenario.affected):
-            # 旧循环已由外部扰动失效；清理残余绑定不收健康解绑成本。
-            event = replace(event, cost=0.0)
         if event.effective_time > scenario.damaged_state.time + horizon:
             stopped = True
             break

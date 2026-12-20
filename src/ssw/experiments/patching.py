@@ -7,9 +7,9 @@
 
 from __future__ import annotations
 
-from collections import Counter, deque
+from collections import deque
 from dataclasses import dataclass
-from math import dist, log1p, sqrt
+from math import dist, log1p
 from random import Random
 from time import perf_counter
 from typing import Mapping
@@ -18,6 +18,7 @@ from ssw.loops import iter_loops
 from ssw.models import CombatLoop, NetworkDefinition, NetworkState, ResourceNode
 
 from .algorithms import CandidateCatalog, SearchProblem
+from .patching_nsga3 import FrontSnapshot, evolve
 
 
 @dataclass(frozen=True)
@@ -30,6 +31,8 @@ class PatchConfig:
     crossover_probability: float = .7
     mutation_probability: float = .1
     directed_mutation_probability: float = .5
+    guided_initialization: bool = True
+    directed_mutation: bool = True
     reference_points: int = 40
     link_fixed_cost: float = 1.0
     link_distance_cost: float = .02
@@ -58,10 +61,12 @@ class PatchConfig:
 @dataclass(frozen=True)
 class PatchZone:
     centers: frozenset[str]
+    local_resources: frozenset[str]
     replacement_nodes: frozenset[str]
     # Healthy old-path nodes are inherited and do not become new search decisions.
     anchors: Mapping[str, frozenset[str]]
     transformation: Mapping[str, Mapping[str, float]]
+    patch_edges: Mapping[str, frozenset[str]]
 
 
 def build_patch_zone(network: NetworkDefinition, initial: NetworkState,
@@ -95,6 +100,12 @@ def build_patch_zone(network: NetworkDefinition, initial: NetworkState,
     # Link-only failures use their endpoints as functional centers. They can retain
     # the same healthy resources while choosing a different allowed information edge.
     functional_centers = {nid for nid in centers if isinstance(nodes[nid], ResourceNode)}
+    local_resources = frozenset(
+        nid for nid, node in nodes.items()
+        if isinstance(node, ResourceNode) and nid in hops
+        and nid in damaged.available_nodes
+        and any(dist(node.position, nodes[center].position) <= config.max_distance
+                for center in centers))
     replacement: set[str] = set()
     transformation: dict[str, dict[str, float]] = {}
     for old_id in sorted(functional_centers):
@@ -122,24 +133,24 @@ def build_patch_zone(network: NetworkDefinition, initial: NetworkState,
         old_loop = initial.assigned_loop(tid)
         anchors[tid] = frozenset(rid for rid in old_loop.resources
                                  if rid in damaged.available_nodes) if old_loop else frozenset()
-    return PatchZone(frozenset(centers), frozenset(replacement), anchors,
-                     transformation)
+    patch_edges = {}
+    for tid in affected:
+        permitted = local_resources | anchors[tid] | {tid}
+        patch_edges[tid] = frozenset(
+            eid for eid, edge in edges.items() if eid in damaged.available_edges
+            and edge.source in permitted and edge.target in permitted)
+    return PatchZone(frozenset(centers), local_resources,
+                     frozenset(replacement), anchors, transformation, patch_edges)
 
 
 def build_patch_catalog(network: NetworkDefinition, damaged: NetworkState,
                         affected: tuple[str, ...], zone: PatchZone) -> CandidateCatalog:
     """Enumerate all locally allowed loops, retaining exact counts and no silent cap."""
-    edges = {edge.edge_id: edge for edge in network.allowed_edges}
     loops: dict[str, tuple[CombatLoop, ...]] = {}
     counts: dict[tuple[str, str], int] = {}
     for tid in affected:
-        permitted_nodes = zone.replacement_nodes | zone.anchors[tid] | {tid}
-        permitted_edges = frozenset(eid for eid, edge in edges.items()
-                                    if eid in damaged.available_edges
-                                    and edge.source in permitted_nodes
-                                    and edge.target in permitted_nodes)
         found = tuple(loop for loop in iter_loops(network, tid,
-                                                  edge_ids=permitted_edges)
+                                                  edge_ids=zone.patch_edges[tid])
                       if all(rid in damaged.available_nodes for rid in loop.resources))
         loops[tid] = found
         counts.update({(tid, kind): sum(loop.loop_type == kind for loop in found)
@@ -168,110 +179,34 @@ class PatchSearchResult:
     cpu_seconds: float
     generation_front_sizes: tuple[int, ...]
     seed: int
+    snapshots: tuple[FrontSnapshot, ...] = ()
+    candidate_counts: Mapping[tuple[str, str], int] | None = None
+    candidate_sampled: bool = False
 
 
-def _dominates(a: PatchSolution, b: PatchSolution) -> bool:
-    return (all(x <= y + 1e-12 for x, y in zip(a.objectives, b.objectives))
-            and any(x < y - 1e-12 for x, y in zip(a.objectives, b.objectives)))
+@dataclass(frozen=True)
+class PatchPrepared:
+    zone: PatchZone
+    catalog: CandidateCatalog
+    problem: SearchProblem
+    options: Mapping[str, tuple[CombatLoop, ...]]
+    guided: Mapping[str, CombatLoop | None]
+    directed: Mapping[str, tuple[CombatLoop, ...]]
 
 
-def _fronts(items: list[PatchSolution]) -> list[list[int]]:
-    dominated = [[] for _ in items]
-    remaining = [0] * len(items)
-    first = []
-    for i, left in enumerate(items):
-        for j in range(i + 1, len(items)):
-            right = items[j]
-            if _dominates(left, right):
-                dominated[i].append(j)
-                remaining[j] += 1
-            elif _dominates(right, left):
-                dominated[j].append(i)
-                remaining[i] += 1
-    first = [i for i, count in enumerate(remaining) if count == 0]
-    fronts = []
-    while first:
-        fronts.append(first)
-        following = []
-        for i in first:
-            for j in dominated[i]:
-                remaining[j] -= 1
-                if remaining[j] == 0:
-                    following.append(j)
-        first = following
-    return fronts
-
-
-def _reference_directions(count: int) -> tuple[tuple[float, float, float], ...]:
-    divisions = 1
-    while (divisions + 1) * (divisions + 2) // 2 < count:
-        divisions += 1
-    lattice = [(a / divisions, b / divisions, (divisions - a - b) / divisions)
-               for a in range(divisions + 1) for b in range(divisions - a + 1)]
-    if count == 1:
-        return ((1 / 3, 1 / 3, 1 / 3),)
-    chosen = [point for point in ((1.0, 0.0, 0.0), (0.0, 1.0, 0.0),
-                                  (0.0, 0.0, 1.0))[:count]]
-    while len(chosen) < count:
-        remaining = (point for point in lattice if point not in chosen)
-        selected = max(remaining, key=lambda point: (
-            min(sum((a - b) ** 2 for a, b in zip(point, other))
-                for other in chosen), point))
-        chosen.append(selected)
-    return tuple(chosen)
-
-
-def _association(items: list[PatchSolution], directions: tuple[tuple[float, ...], ...]
-                 ) -> list[tuple[int, float]]:
-    values = [item.objectives for item in items]
-    ideal = [min(row[k] for row in values) for k in range(3)]
-    span = [max(row[k] for row in values) - ideal[k] for k in range(3)]
-    associated = []
-    for row in values:
-        point = tuple((row[k] - ideal[k]) / (span[k] or 1.0) for k in range(3))
-        choices = []
-        for direction in directions:
-            norm = sum(x * x for x in direction)
-            projection = sum(x * y for x, y in zip(point, direction)) / norm
-            distance = sqrt(sum((x - projection * y) ** 2
-                                for x, y in zip(point, direction)))
-            choices.append(distance)
-        index = min(range(len(choices)), key=lambda i: (choices[i], i))
-        associated.append((index, choices[index]))
-    return associated
-
-
-def _environmental_select(items: list[PatchSolution], size: int,
-                          directions: tuple[tuple[float, ...], ...],
-                          rng: Random) -> list[PatchSolution]:
-    fronts = _fronts(items)
-    chosen: list[int] = []
-    for front in fronts:
-        if len(chosen) + len(front) <= size:
-            chosen.extend(front)
-            continue
-        association = _association(items, directions)
-        occupancy = Counter(association[i][0] for i in chosen)
-        pools: dict[int, list[int]] = {}
-        for i in front:
-            pools.setdefault(association[i][0], []).append(i)
-        while len(chosen) < size and pools:
-            least = min(occupancy.get(direction, 0) for direction in pools)
-            directions_here = sorted(direction for direction in pools
-                                     if occupancy.get(direction, 0) == least)
-            direction = rng.choice(directions_here)
-            pool = pools[direction]
-            if least == 0:
-                selected = min(pool, key=lambda i: (association[i][1], i))
-            else:
-                selected = rng.choice(pool)
-            chosen.append(selected)
-            occupancy[direction] += 1
-            pool.remove(selected)
-            if not pool:
-                del pools[direction]
-        break
-    return [items[i] for i in chosen]
+def _guidance_score(old: CombatLoop, loop: CombatLoop, zone: PatchZone,
+                    damaged: NetworkState) -> float:
+    """Order-preserving match; inserted CL stages are not false replacements."""
+    previous = [0.0] * (len(loop.resources) + 1)
+    for old_id in old.resources:
+        current = [0.0] * (len(loop.resources) + 1)
+        for index, new_id in enumerate(loop.resources, 1):
+            reward = (1.0 if old_id == new_id and old_id in damaged.available_nodes
+                      else zone.transformation.get(old_id, {}).get(new_id, 0.0))
+            current[index] = max(previous[index], current[index - 1],
+                                 previous[index - 1] + reward)
+        previous = current
+    return previous[-1] - .05 * max(0, len(loop.resources) - len(old.resources))
 
 
 def _solution(problem: SearchProblem, proposed: Mapping[str, CombatLoop | None],
@@ -286,128 +221,104 @@ def _solution(problem: SearchProblem, proposed: Mapping[str, CombatLoop | None],
     delay = sum(config.link_fixed_delay + config.link_distance_delay
                 * edges[eid].distance
                 for loop in plan.values() if loop for eid in loop.edge_ids)
-    recovery = sum(problem.weights[tid] for tid, loop in plan.items() if loop)
+    recovery = sum(problem.task_priorities[tid] for tid, loop in plan.items() if loop)
     return PatchSolution(plan, recovery, cost, delay, problem.value(plan))
+
+
+def prepare_patching(network: NetworkDefinition, initial: NetworkState,
+                     damaged: NetworkState, affected: tuple[str, ...],
+                     config: PatchConfig = PatchConfig(), *,
+                     zone: PatchZone | None = None,
+                     catalog: CandidateCatalog | None = None,
+                     task_priorities: Mapping[str, float] | None = None) -> PatchPrepared:
+    zone = zone or build_patch_zone(network, initial, damaged, affected, config)
+    catalog = catalog or build_patch_catalog(network, damaged, affected, zone)
+    problem = SearchProblem(network, damaged, affected, catalog, task_priorities)
+    edges = {edge.edge_id: edge for edge in network.allowed_edges}
+    options = {}
+    guided = {}
+    directed = {}
+    for tid in affected:
+        choices = tuple(loop for loop in problem.options[tid]
+                        if config.max_task_delay is None or
+                        sum(config.link_fixed_delay + config.link_distance_delay
+                            * edges[eid].distance for eid in loop.edge_ids)
+                        <= config.max_task_delay)
+        options[tid] = choices
+        old = initial.assigned_loop(tid)
+        if old is None or not (config.guided_initialization or config.directed_mutation):
+            guided[tid], directed[tid] = None, ()
+            continue
+        best = None
+        best_key = None
+        directed_candidates = []
+        failed = [rid for rid in old.resources if rid not in damaged.available_nodes]
+        for loop in choices:
+            score = _guidance_score(old, loop, zone, damaged)
+            key = (-score, loop.loop_id)
+            if best_key is None or key < best_key:
+                best, best_key = loop, key
+            confidence = max((zone.transformation.get(rid, {}).get(new_id, 0.0)
+                              for rid in failed for new_id in loop.resources), default=0.0)
+            if confidence > 0:
+                directed_candidates.append((-confidence, -score, loop.loop_id, loop))
+        guided[tid] = best
+        directed_candidates.sort(key=lambda item: item[:3])
+        directed[tid] = tuple(item[3] for item in directed_candidates[:8])
+    return PatchPrepared(zone, catalog, problem, options, guided, directed)
 
 
 def search_patching(network: NetworkDefinition, initial: NetworkState,
                     damaged: NetworkState, affected: tuple[str, ...], *, seed: int,
-                    config: PatchConfig = PatchConfig()) -> PatchSearchResult:
+                    config: PatchConfig = PatchConfig(),
+                    catalog: CandidateCatalog | None = None,
+                    zone: PatchZone | None = None,
+                    task_priorities: Mapping[str, float] | None = None,
+                    prepared: PatchPrepared | None = None,
+                    preparation_cpu_seconds: float = 0.0) -> PatchSearchResult:
     """Return the approximate Pareto front for recovery, cost and path delay."""
     start = perf_counter()
-    zone = build_patch_zone(network, initial, damaged, affected, config)
-    catalog = build_patch_catalog(network, damaged, affected, zone)
-    problem = SearchProblem(network, damaged, affected, catalog)
+    prepared = prepared or prepare_patching(network, initial, damaged, affected,
+                                             config, zone=zone, catalog=catalog,
+                                             task_priorities=task_priorities)
+    zone, catalog, problem = prepared.zone, prepared.catalog, prepared.problem
     edges = {edge.edge_id: edge for edge in network.allowed_edges}
     resources = problem.resources
-    rng = Random(seed)
-    options = {}
-    option_paths = {}
-    for tid in affected:
-        options[tid] = tuple(loop for loop in problem.options[tid]
-                             if config.max_task_delay is None or
-                             sum(config.link_fixed_delay + config.link_distance_delay
-                                 * edges[eid].distance for eid in loop.edge_ids)
-                             <= config.max_task_delay)
-        option_paths[tid] = {(loop.node_ids, loop.edge_ids): loop
-                             for loop in options[tid]}
-
-    def cross_path(tid: str, left: CombatLoop | None,
-                   right: CombatLoop | None) -> CombatLoop | None:
-        if left is None or right is None:
-            return left
-        pairs = [(i, j) for i, nid in enumerate(left.node_ids)
-                 for j, other in enumerate(right.node_ids) if nid == other]
-        spans = [(a, b) for a in pairs for b in pairs
-                 if a[0] < b[0] and a[1] < b[1]]
-        rng.shuffle(spans)
-        for (li, ri), (lj, rj) in spans:
-            node_ids = (left.node_ids[:li] + right.node_ids[ri:rj]
-                        + left.node_ids[lj:])
-            edge_ids = (left.edge_ids[:li] + right.edge_ids[ri:rj]
-                        + left.edge_ids[lj:])
-            candidate = option_paths[tid].get((node_ids, edge_ids))
-            if candidate is not None:
-                return candidate
-        return left
+    options = prepared.options
 
     def guided(tid: str) -> CombatLoop | None:
-        old = initial.assigned_loop(tid)
-        if old is None or not options[tid]:
-            return None
-        def score(loop: CombatLoop) -> tuple[float, str]:
-            kept = sum(a == b for a, b in zip(old.resources, loop.resources))
-            replacement = sum(zone.transformation.get(a, {}).get(b, 0.0)
-                              for a, b in zip(old.resources, loop.resources) if a != b)
-            return (kept + replacement - abs(len(loop.resources) - len(old.resources)),
-                    loop.loop_id)
-        return max(options[tid], key=score)
+        return prepared.guided[tid]
 
-    def random_gene(tid: str) -> CombatLoop | None:
+    def directed(tid: str, current: CombatLoop | None,
+                 rng: Random) -> CombatLoop | None:
+        for loop in prepared.directed[tid]:
+            if loop != current:
+                return loop
         choices = options[tid]
-        if not choices:
-            return None
-        index = rng.randrange(len(choices) + 1)
-        return choices[index] if index < len(choices) else None
+        for _ in range(8):
+            if choices:
+                candidate = choices[rng.randrange(len(choices))]
+                if candidate != current:
+                    return candidate
+        return next((loop for loop in choices if loop != current), current)
 
     def evaluate(proposed: Mapping[str, CombatLoop | None]) -> PatchSolution:
         return _solution(problem, proposed, config, edges, resources)
 
-    core = {tid: guided(tid) for tid in affected}
-    population = [evaluate(core), evaluate({tid: None for tid in affected})]
-    while len(population) < config.population_size:
-        if len(population) < config.population_size // 2:
-            trial = dict(core)
-            for tid in affected:
-                if rng.random() < .2:
-                    trial[tid] = random_gene(tid)
-        else:
-            trial = {tid: random_gene(tid) for tid in affected}
-        population.append(evaluate(trial))
-    evaluations = len(population)
-    directions = _reference_directions(config.reference_points)
-    front_sizes = [len(_fronts(population)[0])]
-    for _ in range(config.generations):
-        ranks = {i: rank for rank, front in enumerate(_fronts(population)) for i in front}
-        def parent() -> PatchSolution:
-            a, b = rng.sample(range(len(population)), 2)
-            winner = min((a, b), key=lambda i: (ranks[i],
-                                                population[i].resource_cost,
-                                                population[i].task_delay, i))
-            return population[winner]
-        children = []
-        while len(children) < config.population_size:
-            a, b = parent(), parent()
-            child = dict(a.plan)
-            if rng.random() < config.crossover_probability:
-                if len(affected) >= 2:
-                    left = rng.randrange(len(affected))
-                    right = rng.randrange(left + 1, len(affected) + 1)
-                    for tid in affected[left:right]:
-                        child[tid] = b.plan[tid]
-                for tid in affected:
-                    child[tid] = cross_path(tid, child[tid], b.plan[tid])
-            for tid in affected:
-                if rng.random() < config.mutation_probability:
-                    if rng.random() < config.directed_mutation_probability:
-                        child[tid] = guided(tid)
-                    else:
-                        child[tid] = random_gene(tid)
-            children.append(evaluate(child))
-        evaluations += len(children)
-        population = _environmental_select(population + children,
-                                           config.population_size, directions, rng)
-        front_sizes.append(len(_fronts(population)[0]))
-    unique = {}
-    for item in population:
-        key = tuple((tid, item.plan[tid].loop_id if item.plan[tid] else None)
-                    for tid in affected)
-        unique[key] = item
-    candidates = list(unique.values())
-    front = tuple(sorted((candidates[i] for i in _fronts(candidates)[0]),
-                         key=lambda item: (-item.task_recovery,
-                                           item.resource_cost, item.task_delay)))
+    evolved = evolve(affected=affected, options=options, evaluate=evaluate,
+                     guided=guided, directed=directed,
+                     population_size=config.population_size,
+                     generations=config.generations,
+                     crossover_probability=config.crossover_probability,
+                     mutation_probability=config.mutation_probability,
+                     directed_mutation_probability=config.directed_mutation_probability,
+                     guided_initialization=config.guided_initialization,
+                     directed_mutation=config.directed_mutation,
+                     reference_points=config.reference_points, seed=seed)
+    front = evolved.front
     if any(not problem.check(item.plan) for item in front):
         raise AssertionError("patching returned an illegal configuration")
-    return PatchSearchResult(zone, front, evaluations, perf_counter() - start,
-                             tuple(front_sizes), seed)
+    return PatchSearchResult(zone, front, evolved.evaluations,
+                             perf_counter() - start + preparation_cpu_seconds,
+                             evolved.front_sizes, seed,
+                             evolved.snapshots, catalog.counts, catalog.sampled)

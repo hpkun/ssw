@@ -1,0 +1,21 @@
+{
+  "algorithm_seed_rule": "network_seed*1000000 + scenario_seed*100 + repeat",
+  "code_commit": "d11f1381bb7c6ec78dd03052e705039c0b7cf370",
+  "context": {
+    "candidate_limit": 32,
+    "generations": 3,
+    "horizon": 120,
+    "max_distance": 150.0,
+    "network_seed": 1001,
+    "nodes": 136,
+    "population": 12,
+    "scenario_seed": 901,
+    "similarity_threshold": 0.75
+  },
+  "python_version": "3.11.18 | packaged by Anaconda, Inc. | (main, Oct 26 2026, 18:13:29) [MSC v.1942 64 bit (AMD64)]",
+  "task_priorities": {
+    "T01": 1.0,
+    "T13": 1.0,
+    "T16": 1.0
+  }
+}

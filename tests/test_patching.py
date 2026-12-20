@@ -4,11 +4,13 @@ from math import log1p
 import pytest
 
 from ssw.disturbances import FaultEvent, apply_fault, link_failure
-from ssw.models import DirectedEdge, GeneratedNetwork, NetworkDefinition
+from ssw.models import (CombatLoop, DirectedEdge, GeneratedNetwork,
+                        NetworkDefinition, NetworkState, ResourceNode, TargetNode)
 from ssw.topology import edge_id
 from ssw.experiments.algorithms import SearchProblem
 from ssw.experiments.patching import (PatchConfig, build_patch_catalog,
-                                      build_patch_zone, search_patching)
+                                      build_patch_zone, search_patching,
+                                      _guidance_score)
 from ssw.experiments.recovery_executor import execute_recovery
 from ssw.experiments.scenarios import CaseScenario
 
@@ -103,3 +105,93 @@ def test_patch_handles_link_failure_and_explicit_task_delay_limit():
                                                 max_task_delay=1))
     assert len(result.solutions) == 1
     assert result.solutions[0].task_recovery == 0
+
+
+def test_guidance_matches_resource_types_across_cl_template_changes():
+    network, initial, old, _, _, _ = _patch_case()
+    damaged = apply_fault(network, initial,
+                          FaultEvent("F", "NODE_FAILURE", old.resources[0], 1))
+    zone = build_patch_zone(network, initial, damaged, ("T",),
+                            PatchConfig(radius=1, max_distance=100))
+    expanded = CombatLoop("expanded", "T", "CL2",
+                          ("T", "S_new", "S_extra", old.resources[1],
+                           old.resources[2], "T"), ("e1", "e2", "e3", "e4", "e5"))
+    assert _guidance_score(old, expanded, zone, damaged) > 2
+
+
+def test_none_releases_old_bindings_and_charges_only_healthy_unbinds():
+    network, initial, old, _, _, params = _patch_case()
+    fault = FaultEvent("F", "NODE_FAILURE", old.resources[0], 1)
+    damaged = apply_fault(network, initial, fault)
+    zone = build_patch_zone(network, initial, damaged, ("T",),
+                            PatchConfig(radius=1, max_distance=100))
+    problem = SearchProblem(network, damaged, ("T",),
+                            build_patch_catalog(network, damaged, ("T",), zone))
+    assert problem.available_usage() == {}
+    assert problem.repair({"T": None}) == {"T": None}
+    assert problem.check({"T": None})
+    bundle = GeneratedNetwork(network, initial, 7, 0, params)
+    scenario = CaseScenario("B", (fault,), damaged, ("T",), 1.0, 0.0, 7)
+    run = execute_recovery(bundle, scenario, {"T": None}, horizon=30)
+    assert run.trace.final_state.assigned_loop("T") is None
+    unbinds = [event for event in run.trace.operations
+               if event.operation_type == "TASK_UNBIND"]
+    assert len(unbinds) == len(old.resources)
+    assert {event.resource_id: event.cost for event in unbinds} == {
+        old.resources[0]: 0.0, old.resources[1]: 1.5, old.resources[2]: 1.5}
+
+
+def test_all_affected_old_bindings_are_released_before_capacity_assignment():
+    nodes = (TargetNode("T1", (0, 0)), TargetNode("T2", (0, 0)),
+             ResourceNode("S1", "S", (0, 0), .8, 100, 1, 2, 1, 1.5),
+             ResourceNode("S2", "S", (0, 0), .8, 100, 1, 2, 1, 1.5),
+             ResourceNode("D1", "D", (0, 0), .8, 100, 2, 4, 2, 3, 100),
+             ResourceNode("D2", "D", (0, 0), .8, 100, 2, 4, 2, 3, 100),
+             ResourceNode("I1", "I", (0, 0), .8, 100, 1, 3, 1.5, 2.25),
+             ResourceNode("I2", "I", (0, 0), .8, 100, 1, 3, 1.5, 2.25))
+    paths = (("T1", "S1", "D1", "I1", "T1"),
+             ("T2", "S2", "D1", "I2", "T2"),
+             ("T1", "S2", "D2", "I1", "T1"))
+    edges = {}
+    for path in paths:
+        for relation, source, target in zip(("TS", "SD", "DI", "IT"),
+                                            path, path[1:]):
+            eid = edge_id(relation, source, target)
+            edges[eid] = DirectedEdge(eid, source, target, relation, 0,
+                                      None if relation in ("TS", "IT") else 1.0)
+    loops = []
+    for path in paths:
+        edge_ids = tuple(edge_id(relation, source, target)
+                         for relation, source, target in zip(
+                             ("TS", "SD", "DI", "IT"), path, path[1:]))
+        loops.append(CombatLoop("CL1:" + ":".join(path), path[0],
+                                "CL1", path, edge_ids))
+    old1, old2, new1 = loops
+    initial_edge_ids = frozenset((*old1.edge_ids, *old2.edge_ids))
+    network = NetworkDefinition(nodes, tuple(edges.values()), initial_edge_ids)
+    initial = NetworkState(0, frozenset(node.node_id for node in nodes),
+                           frozenset((*old1.resources, *old2.resources)),
+                           frozenset(eid for eid in initial_edge_ids
+                                     if edges[eid].relation not in ("TS", "IT")),
+                           frozenset(edges), (("T1", old1), ("T2", old2)))
+    fault = FaultEvent("F", "NODE_FAILURE", "D1", 1)
+    damaged = apply_fault(network, initial, fault)
+    from ssw.experiments.algorithms import CandidateCatalog
+    catalog = CandidateCatalog({"T1": (new1,), "T2": ()}, {}, False, None)
+    problem = SearchProblem(network, damaged, ("T1", "T2"), catalog)
+    assert problem.available_usage() == {}
+    plan = problem.repair({"T1": new1, "T2": None})
+    assert plan == {"T1": new1, "T2": None}
+    assert problem.check(plan)
+    from ssw.effectiveness import evaluate_network
+    p0 = evaluate_network(network, initial).network_effectiveness
+    pd = evaluate_network(network, damaged).network_effectiveness
+    scenario = CaseScenario("B", (fault,), damaged, ("T1", "T2"), p0, pd, 1)
+    from ssw.parameters import ModelParameters
+    run = execute_recovery(GeneratedNetwork(network, initial, 1, 0,
+                                            ModelParameters()), scenario, plan,
+                           horizon=30)
+    assert run.trace.final_state.assigned_loop("T1") == new1
+    assert run.trace.final_state.assigned_loop("T2") is None
+    assert run.trace.final_state.active_bindings() == frozenset(
+        ("T1", rid) for rid in new1.resources)

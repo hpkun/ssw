@@ -79,7 +79,7 @@ conda run --no-capture-output -n ssw python examples/chapter4_verify.py outputs/
 
 ## 丁伟等（2026）补网算法的独立复现
 
-`src/ssw/experiments/patching.py` 实现论文的三个核心机制：以故障节点或故障边端点为中心，在原始初始拓扑上按跳数、功能相似度与空间距离三条件求交得到修复区；用失效资源到候选资源的转换矩阵，引导原路径继承、初始种群及定向变异；在修复区内用 NSGA-III 的非支配排序、参考方向关联和小生境保留搜索任务恢复、资源成本、路径时延的 Pareto 方案。候选 CL1–CL7 循环完整枚举，不使用第四章基准实验的候选采样。健康原路径资源可以作为固定锚点保留，新资源只能取自修复区。最终方案仍交给公共顺序执行器计算第二、三章的实际成本、`P(t)` 和评价指标。
+`src/ssw/experiments/patching.py` 实现论文的三个核心机制：以故障节点或故障边端点为中心，在原始初始拓扑上按跳数、功能相似度与空间距离筛选修复区；用失效资源到同类型候选资源的转换矩阵，引导原路径继承、初始种群及定向变异；在修复区内用 NSGA-III 的非支配排序、极端点与截距归一化、参考方向关联和小生境保留搜索任务恢复、资源成本、路径时延的 Pareto 方案。局部候选 CL1–CL7 循环完整枚举。健康原路径资源作为锚点保留；修复区内健康资源还能填充 CL2–CL7 的新增阶段。最终方案交给公共顺序执行器计算实际成本、`P(t)` 和第三章评价。
 
 ```powershell
 conda run --no-capture-output -n ssw python examples/paper_patching.py --nodes 136 --seed 1001 --scenario B --population 100 --generations 300 --output outputs/paper_patching_seed1001.json
@@ -87,4 +87,17 @@ conda run --no-capture-output -n ssw python examples/paper_patching.py --nodes 1
 
 默认论文参数为修复半径 `R=2`、相似度阈值 `0.75`、136 节点抽象场景距离阈值 `150`、种群 `100`、进化 `300` 代、交叉概率 `0.7`、变异概率 `0.1`、参考方向 `40`。当前案例目标等权，统一使用论文高优先级档的路径时延上限 `500`；如有具体目标优先级，可据此调整 `max_task_delay`。`--nodes` 为 68/136/204 时距离阈值按案例空间比例缩放。示例的最终执行方案从 Pareto 集中按恢复任务权重最多、资源成本最低、路径时延最低的顺序选取；JSON 也保留完整前沿、修复区、参数、随机种子和算法用时。
 
-这是论文方法在本项目 **SDIT 单功能节点与 CL1–CL7 循环模型** 上的适配，不是论文 32 装备实体、多功能 F2T2EA 案例的数值复刻。论文未给出 `sim` 的特征数据、替代置信度 `αij` 的权重与原始网络数据；实现用同类型能力比代表功能相似度，用能力比与距离接近度各占一半定义 `αij`。论文的 `RC` 使用节点成本和 `1+0.02 ln(1+d)` 链路成本，`TD` 使用每跳 `5+0.02d`；两者是优化目标，和公共执行器的事件成本、重构时间 `Tr` 分开记录。当前目标权重沿用 SDIT `task_weight`，没有论文的目标威胁度输入。现有第四章 RA/Greedy/GA/ACO 对照仍按其实施方案运行；它们与本模块的三目标 NSGA-III 使用不同目标定义，不能直接将两组最优值等同。论文表中的 HV、IGD、ARC、ATD 数值需要原始场景、参考前沿及独立运行协议才能核对。
+这是论文方法在本项目 **SDIT 单功能节点与 CL1–CL7 循环模型** 上的适配，不是论文 32 装备实体、多功能 F2T2EA 案例的数值复刻。论文未给出 `sim` 的特征数据、替代置信度 `αij` 的权重与原始网络数据；实现用同类型能力比代表功能相似度，用能力比与距离接近度各占一半定义 `αij`。论文的 `RC` 使用节点成本和 `1+0.02 ln(1+d)` 链路成本，`TD` 使用每跳 `5+0.02d`；两者是优化目标，和公共执行器的事件成本、重构时间 `Tr` 分开记录。优化用 `task_priorities` 与第三章 `TargetNode.task_weight` 分开，当前未获得可信威胁等级，全部设为 1。现有第四章 RA/Greedy/GA/ACO 对照仍按其实施方案运行；它们与本模块的三目标 NSGA-III 使用不同目标定义，不能直接将两组最优值等同。论文表中的 HV、IGD、ARC、ATD 数值需要原始场景、参考前沿及独立运行协议才能核对。
+
+### 论文相似实验
+
+`examples/paper_patching_experiments.py` 为独立实验入口。136 节点案例固定一个初始实际使用的 D 节点和一个 I 节点同时失效；相关的已配置边先失效，两个节点随后失效，全部事件处于同一时刻。D/I 对按受影响目标数、效能下降和参与度的固定次序选择。`G` 使用全网络资源域，`P` 与 `TM` 使用相同的局部目录；三者固定受影响目标、三目标函数、容量约束、随机种子与预算。G 的全局目录遍历并记录完整候选数，默认每目标每类型保留 256 个高效能及蓄水池样本，再并入全部局部候选，因此 G 必须解释为**全局候选样本上的近似基准**。`A1=P`、`A4=TM`，只新增 `A2`（仅引导初始化）和 `A3`（仅定向变异）；`R=2` 复用 TM，再新增 `R=1/3/4`。完整协议共 160 次优化运行。
+
+```powershell
+conda run --no-capture-output -n ssw python examples/paper_patching_experiments.py --experiment compare --nodes 68 --runs 2 --population 12 --generations 3 --candidate-limit 32 --output outputs/paper_patching_smoke
+conda run --no-capture-output -n ssw python examples/paper_patching_candidate_sensitivity.py --nodes 136 --limits 128 256 512 --output outputs/paper_patching_candidate_sensitivity.csv
+conda run --no-capture-output -n ssw python examples/paper_patching_experiments.py --experiment all --nodes 136 --network-seed 1001 --scenario-seed 901 --runs 20 --population 100 --generations 300 --candidate-limit 256 --output outputs/paper_patching_experiments
+conda run --no-capture-output -n ssw python examples/paper_patching_experiments.py --plots-only --output outputs/paper_patching_experiments
+```
+
+同一输出目录会按网络、场景、算法开关、半径、种子和代码哈希校验运行签名；重复执行复用已完成的运行，不混合不同参数。输出包括 `case.json`、`scenario.json`、`parameters.json`、`candidate_stats.csv`、`pareto_fronts.json`、`reference_front.json`、`run_summary.csv`、`convergence.csv`、`metrics_summary.csv`、`radius_summary.csv`、`representative_solutions.json`、`execution_traces/` 和 `figures/`。HV/IGD 使用全部最终前沿形成的共同**经验**参考前沿及固定归一化尺度；它不是真实 Pareto 前沿。TRR、ARC 使用预先固定的“先最大恢复效益、再最低成本、最后最短路径时延”代表解规则。ATD 记录搜索 CPU 时间并计入一次完整候选准备时间，与路径延时 TD、事件执行时间 Tr 分开。图表可从落盘文件独立重绘，运行完成时入口还会调用独立 verifier 重算目标值、HV/IGD 与场景一致性。第三章返回 `OUT_OF_BASELINE` 时仍保存原始轨迹和原因，不把该状态当作 NSGA-III 的失败。

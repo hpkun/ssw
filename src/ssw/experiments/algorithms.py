@@ -6,7 +6,7 @@ from collections import Counter
 from dataclasses import dataclass
 from bisect import bisect_left
 from heapq import heappush, heapreplace
-from math import prod
+from math import isfinite, prod
 from random import Random
 from time import perf_counter
 from typing import Mapping
@@ -35,7 +35,8 @@ def _loop_value(loop: CombatLoop, resources: Mapping[str, ResourceNode],
 
 
 def build_catalog(network: NetworkDefinition, *, seed: int,
-                  per_type_limit: int | None = None) -> CandidateCatalog:
+                  per_type_limit: int | None = None,
+                  targets: tuple[str, ...] | None = None) -> CandidateCatalog:
     """穷举统计所有候选；有限采样时显式报告，不把样本冒充完整集合。"""
     resources = {node.node_id: node for node in network.nodes
                  if isinstance(node, ResourceNode)}
@@ -50,7 +51,9 @@ def build_catalog(network: NetworkDefinition, *, seed: int,
         adjacency.setdefault(edge.source, []).append(edge)
     for outgoing in adjacency.values():
         outgoing.sort(key=lambda edge: (edge.target, edge.edge_id))
-    for target in (node.node_id for node in network.nodes if node.node_type == "T"):
+    target_ids = (tuple(node.node_id for node in network.nodes
+                        if node.node_type == "T") if targets is None else targets)
+    for target in target_ids:
         kept: list[CombatLoop] = []
         for loop_type in LOOP_TYPES:
             if per_type_limit is None:
@@ -142,7 +145,8 @@ class SearchProblem:
     """固定未受扰任务；局部效能和统一容量限制对应同一个合法配置。"""
 
     def __init__(self, network: NetworkDefinition, damaged: NetworkState,
-                 affected: tuple[str, ...], catalog: CandidateCatalog):
+                 affected: tuple[str, ...], catalog: CandidateCatalog,
+                 task_priorities: Mapping[str, float] | None = None):
         self.network = network
         self.damaged = damaged
         self.affected = affected
@@ -150,6 +154,14 @@ class SearchProblem:
                           if isinstance(node, ResourceNode)}
         self.weights = {node.node_id: node.task_weight for node in network.nodes
                         if node.node_type == "T"}
+        self.task_priorities = {tid: 1.0 for tid in affected}
+        if task_priorities is not None:
+            if set(task_priorities) != set(affected) or any(
+                    not isinstance(value, (int, float)) or not isfinite(value)
+                    or value <= 0
+                    for value in task_priorities.values()):
+                raise ValueError("task priorities must cover affected targets with positive weights")
+            self.task_priorities.update(task_priorities)
         self.denominator = sum(self.weights.values())
         reliabilities = {edge.edge_id: edge.reliability for edge in network.allowed_edges
                          if edge.relation in INFO_RELATIONS}
@@ -158,7 +170,8 @@ class SearchProblem:
         self.old_resources = {tid: (damaged.assigned_loop(tid).resources
                                     if damaged.assigned_loop(tid) else ())
                               for tid in affected}
-        self.used_base = Counter(rid for _, rid in damaged.active_bindings())
+        self.used_base = Counter(rid for tid, rid in damaged.active_bindings()
+                                 if tid not in affected)
         self.base_value = sum(
             self.weights[tid] * _loop_value(loop, self.resources, reliabilities)
             for tid, loop in self.fixed.items() if loop is not None) / self.denominator
@@ -170,8 +183,7 @@ class SearchProblem:
             for loop in catalog.loops[tid]:
                 if (all(rid in damaged.available_nodes for rid in loop.resources)
                         and all(eid in damaged.available_edges for eid in loop.edge_ids)
-                        and all(self.used_base[rid] - (rid in self.old_resources[tid])
-                                < self.resources[rid].capacity
+                        and all(self.used_base[rid] < self.resources[rid].capacity
                                 for rid in loop.resources)):
                     healthy.append(loop)
                     self.values[loop.loop_id] = (
@@ -183,17 +195,19 @@ class SearchProblem:
             self.option_ids[tid] = frozenset(loop.loop_id for loop in self.options[tid])
 
     def feasible(self, loop: CombatLoop, used: Counter[str]) -> bool:
-        old = self.old_resources[loop.target_id]
-        return all(used[rid] - (rid in old) < self.resources[rid].capacity
+        return all(used[rid] < self.resources[rid].capacity
                    for rid in loop.resources)
 
     def take(self, loop: CombatLoop, used: Counter[str]) -> None:
-        used.subtract(self.old_resources[loop.target_id])
         used.update(loop.resources)
+
+    def available_usage(self) -> Counter[str]:
+        """Occupancy from unaffected tasks after releasing every affected old binding."""
+        return self.used_base.copy()
 
     def repair(self, proposed: Mapping[str, CombatLoop | None]
                ) -> dict[str, CombatLoop | None]:
-        used = self.used_base.copy()
+        used = self.available_usage()
         result: dict[str, CombatLoop | None] = {}
         for tid in self.affected:
             loop = proposed.get(tid)
@@ -212,7 +226,9 @@ class SearchProblem:
     def check(self, plan: Mapping[str, CombatLoop | None]) -> bool:
         from dataclasses import replace
         assignments = self.damaged.assignment_map()
-        assignments.update({tid: loop for tid, loop in plan.items() if loop is not None})
+        if set(plan) != set(self.affected):
+            return False
+        assignments.update(plan)
         loops = [loop for loop in assignments.values() if loop is not None]
         prepared = self.damaged.prepared_resources | frozenset(
             rid for loop in loops for rid in loop.resources)

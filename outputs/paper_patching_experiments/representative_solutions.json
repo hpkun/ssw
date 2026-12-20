@@ -1,0 +1,228 @@
+{
+  "compromise": {
+    "P": 0.07249882266207601,
+    "RC": 13.286791718197264,
+    "TD": 23.464665992906944,
+    "TR": 1.0,
+    "TRR": 0.3333333333333333,
+    "new_information_edges": [
+      "DI:D14:I23"
+    ],
+    "objectives": [
+      -1.0,
+      13.286791718197264,
+      23.464665992906944
+    ],
+    "plan": {
+      "T01": null,
+      "T13": {
+        "edge_ids": [
+          "TS:T13:S43",
+          "SD:S43:D14",
+          "DI:D14:I23",
+          "IT:I23:T13"
+        ],
+        "loop_id": "CL1:T13:S43:D14:I23:T13",
+        "loop_type": "CL1",
+        "node_ids": [
+          "T13",
+          "S43",
+          "D14",
+          "I23",
+          "T13"
+        ],
+        "target_id": "T13"
+      },
+      "T16": null
+    },
+    "replacement_nodes": [
+      "D14",
+      "I23",
+      "S43"
+    ],
+    "retained_anchors": [],
+    "used_edges": [
+      "DI:D14:I23",
+      "IT:I23:T13",
+      "SD:S43:D14",
+      "TS:T13:S43"
+    ],
+    "used_nodes": [
+      "D14",
+      "I23",
+      "S43"
+    ]
+  },
+  "lowest_cost": {
+    "P": 0.07492781743622702,
+    "RC": 26.599168579728058,
+    "TD": 47.54749952835718,
+    "TR": 2.0,
+    "TRR": 0.6666666666666666,
+    "new_information_edges": [
+      "DI:D14:I23",
+      "DI:D24:I18"
+    ],
+    "objectives": [
+      -2.0,
+      26.599168579728058,
+      47.54749952835718
+    ],
+    "plan": {
+      "T01": null,
+      "T13": {
+        "edge_ids": [
+          "TS:T13:S43",
+          "SD:S43:D14",
+          "DI:D14:I23",
+          "IT:I23:T13"
+        ],
+        "loop_id": "CL1:T13:S43:D14:I23:T13",
+        "loop_type": "CL1",
+        "node_ids": [
+          "T13",
+          "S43",
+          "D14",
+          "I23",
+          "T13"
+        ],
+        "target_id": "T13"
+      },
+      "T16": {
+        "edge_ids": [
+          "TS:T16:S44",
+          "SD:S44:D24",
+          "DI:D24:I18",
+          "IT:I18:T16"
+        ],
+        "loop_id": "CL1:T16:S44:D24:I18:T16",
+        "loop_type": "CL1",
+        "node_ids": [
+          "T16",
+          "S44",
+          "D24",
+          "I18",
+          "T16"
+        ],
+        "target_id": "T16"
+      }
+    },
+    "replacement_nodes": [
+      "D14",
+      "D24",
+      "I18",
+      "I23",
+      "S43",
+      "S44"
+    ],
+    "retained_anchors": [
+      "D24",
+      "I18",
+      "S44"
+    ],
+    "used_edges": [
+      "DI:D14:I23",
+      "DI:D24:I18",
+      "IT:I18:T16",
+      "IT:I23:T13",
+      "SD:S43:D14",
+      "SD:S44:D24",
+      "TS:T13:S43",
+      "TS:T16:S44"
+    ],
+    "used_nodes": [
+      "D14",
+      "D24",
+      "I18",
+      "I23",
+      "S43",
+      "S44"
+    ]
+  },
+  "lowest_delay": {
+    "P": 0.07492781743622702,
+    "RC": 26.599168579728058,
+    "TD": 47.54749952835718,
+    "TR": 2.0,
+    "TRR": 0.6666666666666666,
+    "new_information_edges": [
+      "DI:D14:I23",
+      "DI:D24:I18"
+    ],
+    "objectives": [
+      -2.0,
+      26.599168579728058,
+      47.54749952835718
+    ],
+    "plan": {
+      "T01": null,
+      "T13": {
+        "edge_ids": [
+          "TS:T13:S43",
+          "SD:S43:D14",
+          "DI:D14:I23",
+          "IT:I23:T13"
+        ],
+        "loop_id": "CL1:T13:S43:D14:I23:T13",
+        "loop_type": "CL1",
+        "node_ids": [
+          "T13",
+          "S43",
+          "D14",
+          "I23",
+          "T13"
+        ],
+        "target_id": "T13"
+      },
+      "T16": {
+        "edge_ids": [
+          "TS:T16:S44",
+          "SD:S44:D24",
+          "DI:D24:I18",
+          "IT:I18:T16"
+        ],
+        "loop_id": "CL1:T16:S44:D24:I18:T16",
+        "loop_type": "CL1",
+        "node_ids": [
+          "T16",
+          "S44",
+          "D24",
+          "I18",
+          "T16"
+        ],
+        "target_id": "T16"
+      }
+    },
+    "replacement_nodes": [
+      "D14",
+      "D24",
+      "I18",
+      "I23",
+      "S43",
+      "S44"
+    ],
+    "retained_anchors": [
+      "D24",
+      "I18",
+      "S44"
+    ],
+    "used_edges": [
+      "DI:D14:I23",
+      "DI:D24:I18",
+      "IT:I18:T16",
+      "IT:I23:T13",
+      "SD:S43:D14",
+      "SD:S44:D24",
+      "TS:T13:S43",
+      "TS:T16:S44"
+    ],
+    "used_nodes": [
+      "D14",
+      "D24",
+      "I18",
+      "I23",
+      "S43",
+      "S44"
+    ]
+  }
+}
