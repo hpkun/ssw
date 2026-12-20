@@ -1,0 +1,2 @@
+﻿phase,seed,attempt,initial_budget_exhaustions,nodes,allowed_edges,initial_edges,P0,resource_usage,used_resources,used_info_edges,E0_TS,E0_SD,E0_DS,E0_DI,E0_IT,E0_SS,E0_DD
+main,1001,6,0,136,1783,781,0.09487633619994187,0.24793388429752067,49,38,143,186,100,114,91,120,27

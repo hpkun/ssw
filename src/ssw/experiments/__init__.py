@@ -1,1 +1,1 @@
-"""第四章空战案例、对照算法与可复现实验。"""
+"""Shared SDIT experiments and independent evaluation and algorithm studies."""

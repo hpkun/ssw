@@ -1,0 +1,483 @@
+{
+  "created_utc": "2026-12-20T07:00:12.498895+00:00",
+  "network_seeds": [
+    1001
+  ],
+  "budget": 10,
+  "candidate_per_type_limit": 16,
+  "candidate_pool_is_sampled": true,
+  "exploratory_budget_resample": false,
+  "dataset_status": "EXPLORATORY",
+  "horizon": 150,
+  "phases": [
+    "3"
+  ],
+  "generator_failed_attempts_are_recorded": true,
+  "python_version": "3.11.18 | packaged by Anaconda, Inc. | (main, Oct 26 2026, 18:13:29) [MSC v.1942 64 bit (AMD64)]",
+  "model_parameters": {
+    "counts": [
+      54,
+      26,
+      36,
+      20
+    ],
+    "plane_size": [
+      300.0,
+      300.0
+    ],
+    "capability_levels": [
+      0.65,
+      0.75,
+      0.85,
+      0.95
+    ],
+    "s_range": 110.0,
+    "d_range": 75.0,
+    "i_range": 85.0,
+    "resource_capacity": [
+      3,
+      3,
+      3
+    ],
+    "activation_costs": [
+      2.0,
+      4.0,
+      3.0
+    ],
+    "bind_costs": [
+      1.0,
+      2.0,
+      1.5
+    ],
+    "unbind_multiplier": 1.5,
+    "link_distance_beta": 0.5,
+    "link_disable_gamma": 1.2,
+    "activation_duration": 2.0,
+    "assignment_duration": 1.0,
+    "link_duration": 1.0,
+    "relations": [
+      {
+        "relation": "TS",
+        "probability": 0.5,
+        "max_distance": null,
+        "characteristic_distance": null,
+        "eta": 2.0,
+        "base_link_cost": 1.0
+      },
+      {
+        "relation": "SD",
+        "probability": 0.6,
+        "max_distance": 70.0,
+        "characteristic_distance": 35.0,
+        "eta": 2.0,
+        "base_link_cost": 1.0
+      },
+      {
+        "relation": "DS",
+        "probability": 0.3,
+        "max_distance": 70.0,
+        "characteristic_distance": 35.0,
+        "eta": 2.0,
+        "base_link_cost": 1.0
+      },
+      {
+        "relation": "DI",
+        "probability": 0.5,
+        "max_distance": 75.0,
+        "characteristic_distance": 37.5,
+        "eta": 2.0,
+        "base_link_cost": 1.0
+      },
+      {
+        "relation": "IT",
+        "probability": 0.5,
+        "max_distance": null,
+        "characteristic_distance": null,
+        "eta": 2.0,
+        "base_link_cost": 1.0
+      },
+      {
+        "relation": "SS",
+        "probability": 0.3,
+        "max_distance": 55.0,
+        "characteristic_distance": 27.5,
+        "eta": 2.0,
+        "base_link_cost": 1.0
+      },
+      {
+        "relation": "DD",
+        "probability": 0.3,
+        "max_distance": 55.0,
+        "characteristic_distance": 27.5,
+        "eta": 2.0,
+        "base_link_cost": 1.0
+      }
+    ],
+    "max_attempts": 200,
+    "initial_search_budget": 100000
+  },
+  "role_groups": [
+    {
+      "kind": "S",
+      "name": "ground_radar",
+      "base_count": 12,
+      "x_bounds": [
+        20,
+        160
+      ],
+      "y_bounds": [
+        20,
+        280
+      ],
+      "capability": [
+        0.75,
+        0.9
+      ],
+      "capacity": 3,
+      "range_bounds": [
+        80,
+        100
+      ]
+    },
+    {
+      "kind": "S",
+      "name": "airborne_early_warning",
+      "base_count": 10,
+      "x_bounds": [
+        100,
+        250
+      ],
+      "y_bounds": [
+        20,
+        280
+      ],
+      "capability": [
+        0.85,
+        1
+      ],
+      "capacity": 4,
+      "range_bounds": [
+        90,
+        110
+      ]
+    },
+    {
+      "kind": "S",
+      "name": "fighter_sensor",
+      "base_count": 16,
+      "x_bounds": [
+        160,
+        290
+      ],
+      "y_bounds": [
+        20,
+        280
+      ],
+      "capability": [
+        0.65,
+        0.85
+      ],
+      "capacity": 1,
+      "range_bounds": [
+        55,
+        75
+      ]
+    },
+    {
+      "kind": "S",
+      "name": "recon_uav",
+      "base_count": 10,
+      "x_bounds": [
+        140,
+        290
+      ],
+      "y_bounds": [
+        20,
+        280
+      ],
+      "capability": [
+        0.55,
+        0.8
+      ],
+      "capacity": 2,
+      "range_bounds": [
+        60,
+        85
+      ]
+    },
+    {
+      "kind": "S",
+      "name": "passive_sensor",
+      "base_count": 6,
+      "x_bounds": [
+        80,
+        230
+      ],
+      "y_bounds": [
+        20,
+        280
+      ],
+      "capability": [
+        0.6,
+        0.85
+      ],
+      "capacity": 2,
+      "range_bounds": [
+        50,
+        70
+      ]
+    },
+    {
+      "kind": "D",
+      "name": "joint_command",
+      "base_count": 2,
+      "x_bounds": [
+        20,
+        100
+      ],
+      "y_bounds": [
+        80,
+        220
+      ],
+      "capability": [
+        0.9,
+        1
+      ],
+      "capacity": 6,
+      "range_bounds": [
+        75,
+        75
+      ]
+    },
+    {
+      "kind": "D",
+      "name": "regional_command",
+      "base_count": 6,
+      "x_bounds": [
+        40,
+        150
+      ],
+      "y_bounds": [
+        30,
+        270
+      ],
+      "capability": [
+        0.8,
+        0.95
+      ],
+      "capacity": 4,
+      "range_bounds": [
+        75,
+        75
+      ]
+    },
+    {
+      "kind": "D",
+      "name": "formation_command",
+      "base_count": 10,
+      "x_bounds": [
+        90,
+        210
+      ],
+      "y_bounds": [
+        20,
+        280
+      ],
+      "capability": [
+        0.7,
+        0.9
+      ],
+      "capacity": 3,
+      "range_bounds": [
+        75,
+        75
+      ]
+    },
+    {
+      "kind": "D",
+      "name": "airborne_command",
+      "base_count": 8,
+      "x_bounds": [
+        130,
+        250
+      ],
+      "y_bounds": [
+        30,
+        270
+      ],
+      "capability": [
+        0.65,
+        0.85
+      ],
+      "capacity": 2,
+      "range_bounds": [
+        75,
+        75
+      ]
+    },
+    {
+      "kind": "I",
+      "name": "interceptor",
+      "base_count": 14,
+      "x_bounds": [
+        150,
+        280
+      ],
+      "y_bounds": [
+        20,
+        280
+      ],
+      "capability": [
+        0.8,
+        0.95
+      ],
+      "capacity": 1,
+      "range_bounds": [
+        65,
+        85
+      ]
+    },
+    {
+      "kind": "I",
+      "name": "multirole_fighter",
+      "base_count": 12,
+      "x_bounds": [
+        130,
+        280
+      ],
+      "y_bounds": [
+        20,
+        280
+      ],
+      "capability": [
+        0.7,
+        0.9
+      ],
+      "capacity": 1,
+      "range_bounds": [
+        55,
+        80
+      ]
+    },
+    {
+      "kind": "I",
+      "name": "combat_uav",
+      "base_count": 10,
+      "x_bounds": [
+        160,
+        290
+      ],
+      "y_bounds": [
+        20,
+        280
+      ],
+      "capability": [
+        0.6,
+        0.85
+      ],
+      "capacity": 1,
+      "range_bounds": [
+        45,
+        65
+      ]
+    },
+    {
+      "kind": "T",
+      "name": "high_value_target",
+      "base_count": 4,
+      "x_bounds": [
+        220,
+        300
+      ],
+      "y_bounds": [
+        20,
+        280
+      ],
+      "capability": null,
+      "capacity": 0,
+      "range_bounds": null
+    },
+    {
+      "kind": "T",
+      "name": "manned_air_target",
+      "base_count": 10,
+      "x_bounds": [
+        220,
+        300
+      ],
+      "y_bounds": [
+        20,
+        280
+      ],
+      "capability": null,
+      "capacity": 0,
+      "range_bounds": null
+    },
+    {
+      "kind": "T",
+      "name": "unmanned_air_target",
+      "base_count": 6,
+      "x_bounds": [
+        220,
+        300
+      ],
+      "y_bounds": [
+        20,
+        280
+      ],
+      "capability": null,
+      "capacity": 0,
+      "range_bounds": null
+    }
+  ],
+  "algorithm_parameters": {
+    "RA": "random feasible assignment, one objective evaluation per trial",
+    "Greedy": "maximum positive marginal P gain",
+    "GA": {
+      "population": 50,
+      "generations": 100,
+      "crossover_probability": 0.8,
+      "mutation_probability": 0.1,
+      "elite": 1
+    },
+    "ACO": {
+      "ants": 50,
+      "iterations": 100,
+      "alpha": 1,
+      "beta": 2,
+      "evaporation": 0.2,
+      "initial_pheromone": 1
+    }
+  },
+  "source_sha256": {
+    "src/ssw/__init__.py": "846073155fc49c4705cefb36b5740aade0cb1bb68aa1f760168d1a7ea16f1ef5",
+    "src/ssw/cli.py": "d2c4d545e885996bd5ef34ac5eae326b4631c1795e88f8ba5eeed491c16b4574",
+    "src/ssw/disturbances.py": "d89a7436499e264a3b75a0be40df0a635a58cc065595db5228d39e12936df7f5",
+    "src/ssw/effectiveness.py": "1b71e555eaee92c9ceb15a439cb72367a5466654ca60032de2677e47c36f43ae",
+    "src/ssw/evaluation.py": "9f767f94ee5f56c4166903103cf03fa2e459518e0544e1c715af296004ff6707",
+    "src/ssw/experiments/__init__.py": "a866bda5b9ea8004308dfbee7f9cabe8dc0a8c6947968a6019580249717fbc05",
+    "src/ssw/experiments/algorithms.py": "236c16892b4e7b7c04f9ea5e09bd240d96ff2d3932ac73fde91a9b894b9fcf23",
+    "src/ssw/experiments/case_study.py": "58700799b6af264c93a3b7c0d7b62bc87302827e51ae8a9f755597cc23953824",
+    "src/ssw/experiments/patching.py": "f23746171cbdc8b41524e4ae1edc34d9e32431e36dc994988c1e9fc1bd20004f",
+    "src/ssw/experiments/patching_metrics.py": "d2dbbc37a670cbc76d300d7be7cdf33e8f9dbbb814285c3e6e81fc9bf0d577cb",
+    "src/ssw/experiments/patching_nsga3.py": "a1508a0ff2271185f62243e25e2b58e6c0626c6a60042656ed2e1adff493615e",
+    "src/ssw/experiments/patching_plotting.py": "a32e7e0a428a8ca75a3c885b8b4abd9c5c0845d42a4130d73adc3e25d139c3c5",
+    "src/ssw/experiments/patching_runner.py": "cf04f5346541f9ef4830a37955f6759abb54472f088d51812cd97c060245b8f6",
+    "src/ssw/experiments/patching_scenarios.py": "9c4057ba2393872a0051b9bb86d112ba5da4b3f5590f2ad00efabe327c6a4bf6",
+    "src/ssw/experiments/patching_verification.py": "85d70a88ff452affc3cbae39444a9fe0fa4e4de52c1abef9945a5fd940b12eef",
+    "src/ssw/experiments/plotting.py": "22b319c63be33a91c96c3d6d0970687e3ef7b357b07e3f0d11e702b882f16d29",
+    "src/ssw/experiments/recovery_executor.py": "f1817df8d7186970aba36f5ccf5fb89758d602b257001c63da0fc95ea1387c32",
+    "src/ssw/experiments/runner.py": "fdc239576638da269730141dd343a140794a8a9d2172fcd902b705dd80753db1",
+    "src/ssw/experiments/scenarios.py": "70f9637fa0122c7a78412654ad0711781c8024d5b4ba91d1480384a8d7ff5215",
+    "src/ssw/experiments/verification.py": "fdd3bf7d7d8d261d838c59eea6f5194ea5a26d038f6ad016e61b11036d73ac82",
+    "src/ssw/generator.py": "03a9ab03d873d73f09d39e881e3e6cefc72dbb0838c11f7c211f0976b23ca8e3",
+    "src/ssw/loops.py": "282495795b9f505ba01fef37a8392bad80336386704ef3550dc269010dd88adf",
+    "src/ssw/models.py": "b9a69786f4a6e9359dc0617645a3ee4c41390533750430b429bbc94875b750d9",
+    "src/ssw/operations.py": "8feed806dbc190e1a9a75d0eb36581942c1178cdd8b84faae7806a85fde92e65",
+    "src/ssw/parameters.py": "6b5075a481d7c63f35c79ce77536d6e84f7ed6b33173db28f7a47e0b17e1aa7c",
+    "src/ssw/persistence.py": "f9075934413fa5165c6044a0c3369c82d665a3573217109d8d1ca9b57cd03113",
+    "src/ssw/simulation.py": "a783eceba689be43f5c99c100703de957246c26b031c2cd74dd983c21679eb19",
+    "src/ssw/topology.py": "376597b46288622ee9a77879aecc2971b4ed53efd4bafb1b7e3ab9f967f1faab",
+    "src/ssw/validation.py": "7d149c5d7207c4e98c3504ead901ad8c5b6d8a2a02bf6cd0024b82a14d0e8f65"
+  }
+}

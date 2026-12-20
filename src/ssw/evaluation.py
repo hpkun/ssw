@@ -18,7 +18,7 @@ class ReconstructionMetrics:
     Pd: float
     Pr: float
     Er: float
-    Tr: float
+    Tr: float | None
     Teq: float | None
     Et: float
     C_activation: float
@@ -35,6 +35,7 @@ class ReconstructionMetrics:
 class ReconstructionEvaluation:
     metrics: ReconstructionMetrics
     timeline: tuple[NetworkEffectiveness, ...]
+    status: str = "VALID"
 
 
 def _standard_adjustment_cost(params: ModelParameters) -> float:
@@ -68,9 +69,10 @@ def _recovery_measures(timeline: tuple[NetworkEffectiveness, ...],
 
 
 def evaluate_reconstruction(network: NetworkDefinition, trace: SimulationTrace,
-                            params: ModelParameters, *, observation_window: float
+                            params: ModelParameters, *, observation_window: float,
+                            plan_completed: bool = True
                             ) -> ReconstructionEvaluation:
-    """评价一次故障阶段及其后的顺序重构；时间从最后一次故障算起。"""
+    """评价同刻扰动后的分段轨迹；未完成计划仅报告窗口内指标。"""
     if (network != trace.network or params != trace.parameters
             or not trace.snapshots or trace.snapshots[0].state != trace.initial_state):
         raise ValueError("network, parameters, and trace must describe the same run")
@@ -105,14 +107,13 @@ def evaluate_reconstruction(network: NetworkDefinition, trace: SimulationTrace,
                     if snapshot.cause == "OPERATION" and t0 <= snapshot.time <= horizon)
     timeline.append(evaluate_network(network,
                     replace(trace.state_at(horizon), time=horizon)))
-    # 本章的基础评价域要求损失得到部分或全部弥补，且过程效能不超过
-    # 最终恢复水平；允许中间小幅回落，但不把超初始效能算作普通恢复。
+    # 更优的候选循环可使 Pr>P0；只要求过程留在受损值与期末值的包络内。
     tolerance = 1e-12
-    if (pr < pd - tolerance or pr > p0 + tolerance
+    if (pr < pd - tolerance
             or any(point.network_effectiveness < pd - tolerance
                    or point.network_effectiveness > pr + tolerance
                    for point in timeline)):
-        raise ValueError("recovery curve lies outside the Chapter 3 baseline range")
+        raise ValueError("recovery curve lies outside the damaged-to-final envelope")
     er, teq, et, rb = _recovery_measures(tuple(timeline), p0, pd, pr,
                                         observation_window)
 
@@ -123,8 +124,10 @@ def evaluate_reconstruction(network: NetworkDefinition, trace: SimulationTrace,
     cref = affected * _standard_adjustment_cost(params)
     uc = cref / (cref + costs.total)
     metrics = ReconstructionMetrics(
-        p0, pd, pr, er, tf - t0, teq, et,
+        p0, pd, pr, er, tf - t0 if plan_completed and pr > pd + tolerance else None,
+        teq, et,
         costs.resource_activation, costs.task_assignment,
         costs.communication_links, costs.total, rb, cref, uc, rb * uc,
     )
-    return ReconstructionEvaluation(metrics, tuple(timeline))
+    return ReconstructionEvaluation(metrics, tuple(timeline),
+                                    "VALID" if plan_completed else "WINDOW_LIMITED")

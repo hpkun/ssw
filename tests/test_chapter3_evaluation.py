@@ -168,7 +168,7 @@ def test_no_recovery_has_zero_gain_and_no_equivalent_time():
                      (FaultEvent("f", "NODE_FAILURE", old.resources[0], 1),),
                      params=params)
     m = evaluate_reconstruction(network, trace, params, observation_window=10).metrics
-    assert (m.Er, m.Tr, m.Teq, m.Et, m.Cr, m.Rb, m.Q) == (0, 0, None, 0, 0, 0, 0)
+    assert (m.Er, m.Tr, m.Teq, m.Et, m.Cr, m.Rb, m.Q) == (0, None, None, 0, 0, 0, 0)
     assert m.Uc == 1
 
 
@@ -179,7 +179,7 @@ def test_simultaneous_multiple_faults_form_one_disturbance_at_their_shared_time(
     trace = simulate(network, state, faults, params=params)
     result = evaluate_reconstruction(network, trace, params, observation_window=10)
     assert result.timeline[0].time == 1
-    assert result.metrics.Tr == 0 and result.metrics.Pd == 0
+    assert result.metrics.Tr is None and result.metrics.Pd == 0
     assert trace.state_at(1).assigned_loop("T") == old
 
 
@@ -209,7 +209,7 @@ def test_evaluation_rejects_unmatched_parameters_short_window_and_no_loss():
         evaluate_reconstruction(network, unaffected, params, observation_window=10)
 
 
-def test_baseline_evaluation_rejects_over_recovery_instead_of_reporting_er_above_one():
+def test_super_recovery_is_reported_without_clipping_er_or_q():
     network, state, old, new, sd, params = _repair_case()
     stronger_edges = tuple(replace(edge, reliability=1.0)
                            if edge.edge_id == sd.edge_id else edge
@@ -221,8 +221,11 @@ def test_baseline_evaluation_rejects_over_recovery_instead_of_reporting_er_above
                OperationRequest("TASK_UNBIND", "T", resource_id=old.resources[0]),
                OperationRequest("TASK_BIND", "T", new, resource_id="S_new"))
     trace = simulate(network, state, (fault,), actions, params)
-    with pytest.raises(ValueError, match="baseline range"):
-        evaluate_reconstruction(network, trace, params, observation_window=10)
+    result = evaluate_reconstruction(network, trace, params, observation_window=10)
+    assert result.metrics.Pr > result.metrics.P0
+    assert result.metrics.Er > 1
+    assert result.metrics.Rb > 0
+    assert isclose(result.metrics.Q, result.metrics.Rb * result.metrics.Uc)
 
 
 def test_same_input_repeats_all_non_time_cost_outputs_exactly():

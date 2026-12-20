@@ -1,0 +1,311 @@
+{
+  "compromise": {
+    "P": 0.09616252295104019,
+    "RC": 26.555782021892988,
+    "TD": 45.32064536552007,
+    "TR": 2.0,
+    "TRR": 0.6666666666666666,
+    "new_information_edges": [
+      "DI:D11:I09",
+      "SD:S10:D07"
+    ],
+    "objectives": [
+      -2.0,
+      26.555782021892988,
+      45.32064536552007
+    ],
+    "plan": {
+      "T02": {
+        "edge_ids": [
+          "TS:T02:S11",
+          "SD:S11:D11",
+          "DI:D11:I09",
+          "IT:I09:T02"
+        ],
+        "loop_id": "CL1:T02:S11:D11:I09:T02",
+        "loop_type": "CL1",
+        "node_ids": [
+          "T02",
+          "S11",
+          "D11",
+          "I09",
+          "T02"
+        ],
+        "target_id": "T02"
+      },
+      "T04": {
+        "edge_ids": [
+          "TS:T04:S10",
+          "SD:S10:D07",
+          "DI:D07:I17",
+          "IT:I17:T04"
+        ],
+        "loop_id": "CL1:T04:S10:D07:I17:T04",
+        "loop_type": "CL1",
+        "node_ids": [
+          "T04",
+          "S10",
+          "D07",
+          "I17",
+          "T04"
+        ],
+        "target_id": "T04"
+      },
+      "T05": null
+    },
+    "replacement_nodes": [
+      "D07",
+      "D11",
+      "I09",
+      "I17",
+      "S10",
+      "S11"
+    ],
+    "retained_anchors": [
+      "D11",
+      "I17",
+      "S10",
+      "S11"
+    ],
+    "used_edges": [
+      "DI:D07:I17",
+      "DI:D11:I09",
+      "IT:I09:T02",
+      "IT:I17:T04",
+      "SD:S10:D07",
+      "SD:S11:D11",
+      "TS:T02:S11",
+      "TS:T04:S10"
+    ],
+    "used_nodes": [
+      "D07",
+      "D11",
+      "I09",
+      "I17",
+      "S10",
+      "S11"
+    ]
+  },
+  "lowest_cost": {
+    "P": 0.11113003390262602,
+    "RC": 32.77088426594973,
+    "TD": 67.95349162341873,
+    "TR": 3.0,
+    "TRR": 1.0,
+    "new_information_edges": [
+      "DI:D07:I07",
+      "DI:D11:I09",
+      "SD:S10:D07"
+    ],
+    "objectives": [
+      -3.0,
+      32.77088426594973,
+      67.95349162341873
+    ],
+    "plan": {
+      "T02": {
+        "edge_ids": [
+          "TS:T02:S11",
+          "SD:S11:D11",
+          "DI:D11:I09",
+          "IT:I09:T02"
+        ],
+        "loop_id": "CL1:T02:S11:D11:I09:T02",
+        "loop_type": "CL1",
+        "node_ids": [
+          "T02",
+          "S11",
+          "D11",
+          "I09",
+          "T02"
+        ],
+        "target_id": "T02"
+      },
+      "T04": {
+        "edge_ids": [
+          "TS:T04:S10",
+          "SD:S10:D07",
+          "DI:D07:I17",
+          "IT:I17:T04"
+        ],
+        "loop_id": "CL1:T04:S10:D07:I17:T04",
+        "loop_type": "CL1",
+        "node_ids": [
+          "T04",
+          "S10",
+          "D07",
+          "I17",
+          "T04"
+        ],
+        "target_id": "T04"
+      },
+      "T05": {
+        "edge_ids": [
+          "TS:T05:S10",
+          "SD:S10:D07",
+          "DI:D07:I07",
+          "IT:I07:T05"
+        ],
+        "loop_id": "CL1:T05:S10:D07:I07:T05",
+        "loop_type": "CL1",
+        "node_ids": [
+          "T05",
+          "S10",
+          "D07",
+          "I07",
+          "T05"
+        ],
+        "target_id": "T05"
+      }
+    },
+    "replacement_nodes": [
+      "D07",
+      "D11",
+      "I07",
+      "I09",
+      "I17",
+      "S10",
+      "S11"
+    ],
+    "retained_anchors": [
+      "D11",
+      "I07",
+      "I17",
+      "S10",
+      "S11"
+    ],
+    "used_edges": [
+      "DI:D07:I07",
+      "DI:D07:I17",
+      "DI:D11:I09",
+      "IT:I07:T05",
+      "IT:I09:T02",
+      "IT:I17:T04",
+      "SD:S10:D07",
+      "SD:S11:D11",
+      "TS:T02:S11",
+      "TS:T04:S10",
+      "TS:T05:S10"
+    ],
+    "used_nodes": [
+      "D07",
+      "D11",
+      "I07",
+      "I09",
+      "I17",
+      "S10",
+      "S11"
+    ]
+  },
+  "lowest_delay": {
+    "P": 0.11113003390262602,
+    "RC": 32.77088426594973,
+    "TD": 67.95349162341873,
+    "TR": 3.0,
+    "TRR": 1.0,
+    "new_information_edges": [
+      "DI:D07:I07",
+      "DI:D11:I09",
+      "SD:S10:D07"
+    ],
+    "objectives": [
+      -3.0,
+      32.77088426594973,
+      67.95349162341873
+    ],
+    "plan": {
+      "T02": {
+        "edge_ids": [
+          "TS:T02:S11",
+          "SD:S11:D11",
+          "DI:D11:I09",
+          "IT:I09:T02"
+        ],
+        "loop_id": "CL1:T02:S11:D11:I09:T02",
+        "loop_type": "CL1",
+        "node_ids": [
+          "T02",
+          "S11",
+          "D11",
+          "I09",
+          "T02"
+        ],
+        "target_id": "T02"
+      },
+      "T04": {
+        "edge_ids": [
+          "TS:T04:S10",
+          "SD:S10:D07",
+          "DI:D07:I17",
+          "IT:I17:T04"
+        ],
+        "loop_id": "CL1:T04:S10:D07:I17:T04",
+        "loop_type": "CL1",
+        "node_ids": [
+          "T04",
+          "S10",
+          "D07",
+          "I17",
+          "T04"
+        ],
+        "target_id": "T04"
+      },
+      "T05": {
+        "edge_ids": [
+          "TS:T05:S10",
+          "SD:S10:D07",
+          "DI:D07:I07",
+          "IT:I07:T05"
+        ],
+        "loop_id": "CL1:T05:S10:D07:I07:T05",
+        "loop_type": "CL1",
+        "node_ids": [
+          "T05",
+          "S10",
+          "D07",
+          "I07",
+          "T05"
+        ],
+        "target_id": "T05"
+      }
+    },
+    "replacement_nodes": [
+      "D07",
+      "D11",
+      "I07",
+      "I09",
+      "I17",
+      "S10",
+      "S11"
+    ],
+    "retained_anchors": [
+      "D11",
+      "I07",
+      "I17",
+      "S10",
+      "S11"
+    ],
+    "used_edges": [
+      "DI:D07:I07",
+      "DI:D07:I17",
+      "DI:D11:I09",
+      "IT:I07:T05",
+      "IT:I09:T02",
+      "IT:I17:T04",
+      "SD:S10:D07",
+      "SD:S11:D11",
+      "TS:T02:S11",
+      "TS:T04:S10",
+      "TS:T05:S10"
+    ],
+    "used_nodes": [
+      "D07",
+      "D11",
+      "I07",
+      "I09",
+      "I17",
+      "S10",
+      "S11"
+    ]
+  }
+}

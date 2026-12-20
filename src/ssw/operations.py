@@ -153,7 +153,8 @@ def _cost_and_duration(network: NetworkDefinition, state: NetworkState,
         if not _can_commit(network, state, obj, loop):
             raise ValueError("complete loop is not ready for atomic commitment")
         needed = assignments[obj] != loop or pending is not None
-        return 0.0, params.assignment_duration if needed else 0.0, needed
+        # 逐资源 TASK_BIND 已各自计时；完整循环提交仅切换 X(t)。
+        return 0.0, 0.0, needed
     node = nodes.get(rid)
     if (not isinstance(node, ResourceNode) or rid not in loop.resources
             or rid not in state.available_nodes or rid not in state.prepared_resources):
