@@ -105,18 +105,11 @@ def _code_commit() -> str | None:
 
 def _implementation_hash() -> str:
     digest = hashlib.sha256()
-    root = Path(__file__).parent.parent
-    for name in ("common/environment.py", "common/case_study.py",
-                 "common/scenario_support.py",
-                 "common/candidate_catalog.py", "common/assignment_constraints.py",
-                 "common/plan_executor.py", "reconstruction_algorithm/problem.py",
-                 "reconstruction_algorithm/patching.py",
-                 "reconstruction_algorithm/nsga3.py",
-                 "reconstruction_algorithm/metrics.py",
-                 "reconstruction_algorithm/runner.py",
-                 "reconstruction_algorithm/scenarios.py"):
-        digest.update(name.encode("ascii"))
-        digest.update((root / name).read_bytes())
+    root = Path(__file__).resolve().parents[2]
+    for path in sorted(root.rglob("*.py"), key=lambda item: item.relative_to(root).as_posix()):
+        relative = path.relative_to(root).as_posix()
+        digest.update(relative.encode("utf-8"))
+        digest.update(path.read_bytes())
     return digest.hexdigest()
 
 

@@ -10,6 +10,7 @@ from ssw.experiments.capability_evaluation.problem import CapabilityEvaluationPr
 from ssw.experiments.common.candidate_catalog import build_catalog
 from ssw.experiments.common.case_study import (GROUPS, CaseStudyNetwork, case_parameters,
                                         generate_case)
+from ssw.experiments.common.environment import TargetGroupProfile, loop_path_delay
 from ssw.experiments.capability_evaluation.recovery_evaluator import execute_recovery
 from ssw.experiments.capability_evaluation.plotting import (_figure_condition_comparisons,
                                                              _figure_scale_capacity,
@@ -20,10 +21,40 @@ from ssw.experiments.capability_evaluation.scenarios import CaseScenario, make_s
 from ssw.experiments.capability_evaluation.verification import verify_exports
 from ssw.experiments.capability_evaluation.storage import (read_snapshot_archive,
                                                              write_snapshot_archive)
-from ssw.models import GeneratedNetwork
+from ssw.models import CombatLoop, GeneratedNetwork
 from ssw.validation import validate_configuration
 
 from test_chapter2_dynamic_costs import _repair_case
+
+
+def test_target_delay_requires_operational_final_loop():
+    network, state, old, _, _, params = _repair_case()
+    bundle = GeneratedNetwork(network, state, 7, 0, params)
+    fault = FaultEvent("F", "NODE_FAILURE", old.resources[0], 1)
+    damaged = apply_fault(network, state, fault)
+    before = evaluate_network(network, state)
+    after = evaluate_network(network, damaged)
+    scenario = CaseScenario("B", (fault,), damaged, ("T",),
+                            before.network_effectiveness,
+                            after.network_effectiveness, 7)
+    case = CaseStudyNetwork(bundle, (), target_profiles={
+        "T": TargetGroupProfile("high_value_target", 1.0, 1.0, 500.0)})
+    targets, snapshots = [], {"networks": {}, "runs": {}}
+    for algorithm in ("M0", "Greedy"):
+        _run_one(bundle, scenario, build_catalog(network, seed=7),
+                 phase="test", algorithm=algorithm, repeat=0, budget=30,
+                 horizon=30, summary=[], events=[], timeline=[], convergence=[],
+                 snapshots=snapshots, target_effectiveness=targets, case=case)
+    invalid, restored = targets
+    assert invalid["path_operational"] is False
+    assert invalid["path_delay"] is None
+    assert invalid["deadline_met"] is None
+    assert snapshots["runs"][invalid["run_id"]]["final_X"]["T"] == old.loop_id
+    assert restored["path_operational"] is True
+    chosen = CombatLoop(**snapshots["runs"][restored["run_id"]]["plan"]["T"])
+    edges = {edge.edge_id: edge for edge in network.allowed_edges}
+    assert restored["path_delay"] == pytest.approx(loop_path_delay(chosen, edges))
+    assert restored["deadline_met"] is True
 
 
 def test_case_136_has_prescribed_counts_and_repeatable_initial_state():

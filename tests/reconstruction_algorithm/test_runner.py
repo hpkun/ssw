@@ -1,11 +1,63 @@
 import csv
+import hashlib
 import json
+from pathlib import Path
 
 import pytest
 
 from ssw.experiments.reconstruction_algorithm import runner as patch_runner
 from ssw.experiments.reconstruction_algorithm.runner import run_patching_experiments
 from ssw.experiments.reconstruction_algorithm.verification import verify_patching
+
+
+def test_implementation_hash_covers_all_ssw_python_sources(monkeypatch):
+    root = Path(patch_runner.__file__).resolve().parents[2]
+    paths = sorted(root.rglob("*.py"), key=lambda item: item.relative_to(root).as_posix())
+    assert root / "models.py" in paths
+    assert root / "evaluation.py" in paths
+    assert root / "experiments" / "reconstruction_algorithm" / "verification.py" in paths
+    digest = hashlib.sha256()
+    for path in paths:
+        digest.update(path.relative_to(root).as_posix().encode("utf-8"))
+        digest.update(path.read_bytes())
+    original_hash = patch_runner._implementation_hash()
+    assert original_hash == digest.hexdigest()
+    original_read_bytes = Path.read_bytes
+    core_path = root / "models.py"
+
+    def changed_core_bytes(path):
+        data = original_read_bytes(path)
+        return data + b"# changed core source" if path == core_path else data
+
+    monkeypatch.setattr(Path, "read_bytes", changed_core_bytes)
+    assert patch_runner._implementation_hash() != original_hash
+
+
+def test_implementation_change_rejects_reuse(tmp_path, monkeypatch):
+    settings = dict(experiment="compare", nodes=68, network_seed=1001,
+                    scenario_seed=901, runs=1, population=6, generations=1,
+                    candidate_limit=16)
+    run_patching_experiments(tmp_path, **settings)
+    monkeypatch.setattr(patch_runner, "_implementation_hash", lambda: "changed")
+    with pytest.raises(ValueError, match="different experiment context"):
+        run_patching_experiments(tmp_path, **settings)
+
+
+def test_verifier_rejects_solution_over_target_deadline(tmp_path):
+    run_patching_experiments(tmp_path, experiment="compare", nodes=68,
+                             network_seed=1001, scenario_seed=901,
+                             runs=1, population=6, generations=1,
+                             candidate_limit=16)
+    saved = json.loads((tmp_path / "pareto_fronts.json").read_text(encoding="utf-8"))
+    assert any(loop is not None for record in saved.values()
+               for solution in record["solutions"]
+               for loop in solution["plan"].values())
+    parameters_path = tmp_path / "parameters.json"
+    parameters = json.loads(parameters_path.read_text(encoding="utf-8"))
+    parameters["patch_objective_parameters"]["link_fixed_delay"] = 1000.0
+    parameters_path.write_text(json.dumps(parameters), encoding="utf-8")
+    with pytest.raises(AssertionError, match="target deadline exceeded"):
+        verify_patching(tmp_path)
 
 
 def test_runner_reuses_signed_runs_and_exports_recheckable_metrics(tmp_path):

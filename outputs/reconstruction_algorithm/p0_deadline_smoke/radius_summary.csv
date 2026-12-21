@@ -1,0 +1,2 @@
+﻿algorithm,radius,n,local_resources,patch_edges_across_targets,candidate_count,TRR_mean,TRR_sd,TRR_ci_low,TRR_ci_high,ARC_mean,ARC_sd,ARC_ci_low,ARC_ci_high,ATD_mean,ATD_sd,ATD_ci_low,ATD_ci_high,HV_mean,HV_sd,HV_ci_low,HV_ci_high,IGD_mean,IGD_sd,IGD_ci_low,IGD_ci_high
+TM,2,1,42,709,8304,1.0,0.0,1.0,1.0,70.77088426594973,0.0,70.77088426594973,70.77088426594973,0.09653469998738728,0.0,0.09653469998738728,0.09653469998738728,0.356744809664821,0.0,0.356744809664821,0.356744809664821,0.0,0.0,0.0,0.0

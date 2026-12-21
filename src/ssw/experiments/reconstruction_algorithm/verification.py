@@ -13,7 +13,7 @@ from ssw.models import (INFO_RELATIONS, CombatLoop, DirectedEdge,
                         NetworkDefinition, NetworkState, ResourceNode, TargetNode)
 
 from ..common.candidate_catalog import CandidateCatalog
-from .problem import PatchingProblem
+from .problem import PatchingProblem, path_delay
 from .patching import PatchConfig, _solution
 from .metrics import common_scale, empirical_front, quality
 from .runner import _restore_loop, _signature
@@ -72,6 +72,24 @@ def verify_patching(output: Path) -> dict[str, int]:
     if tuple(reference_saved["ideal"]) != scale.ideal:
         raise AssertionError("normalization ideal mismatch")
     edge_map = {edge.edge_id: edge for edge in edges}
+    delay_parameters = parameters["patch_objective_parameters"]
+    config = PatchConfig(
+        max_distance=parameters["context"]["max_distance"],
+        link_fixed_cost=delay_parameters["link_fixed_cost"],
+        link_distance_cost=delay_parameters["link_distance_cost"],
+        link_fixed_delay=delay_parameters["link_fixed_delay"],
+        link_distance_delay=delay_parameters["link_distance_delay"])
+    target_profiles = case["target_profiles"]
+    if case["environment_profile"] != parameters["environment_profile"]:
+        raise AssertionError("environment profiles differ between case and parameters")
+    if target_profiles != parameters["target_profiles"]:
+        raise AssertionError("target profiles differ between case and parameters")
+    groups = {item["group_name"]: item for item in
+              case["environment_profile"]["target_groups"]}
+    for tid, profile in target_profiles.items():
+        group = groups.get(profile["group_name"])
+        if group is None or profile["max_task_delay"] != group["max_task_delay"]:
+            raise AssertionError(f"target deadline differs from environment: {tid}")
     for run_id, record in saved.items():
         if run_id != f'{record["algorithm"]}:{_signature(record["signature"])}':
             raise AssertionError("run signature mismatch")
@@ -94,11 +112,18 @@ def verify_patching(output: Path) -> dict[str, int]:
                                     for tid in affected}, {}, False, None)
         problem = PatchingProblem(network, damaged, affected, catalog,
                                 parameters["task_priorities"])
-        config = PatchConfig(max_distance=parameters["context"]["max_distance"])
         for item in record["solutions"]:
             plan = {tid: _restore_loop(loop) for tid, loop in item["plan"].items()}
             if not problem.check(plan):
                 raise AssertionError(f"illegal plan in {run_id}")
+            for tid, loop in plan.items():
+                if loop is None:
+                    continue
+                if tid not in target_profiles:
+                    raise AssertionError(f"missing target deadline for {tid}")
+                deadline = target_profiles[tid]["max_task_delay"]
+                if deadline is not None and path_delay(loop, config, edge_map) > deadline:
+                    raise AssertionError(f"target deadline exceeded in {run_id}: {tid}")
             computed = _solution(problem, plan, config, edge_map, problem.resources)
             if computed.plan != plan:
                 raise AssertionError("plan silently repaired during verification")

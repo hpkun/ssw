@@ -19,6 +19,7 @@ from typing import Iterable
 
 from ssw.models import GeneratedNetwork, NetworkDefinition, NetworkState, ResourceNode
 from ssw.topology import relation_counts
+from ssw.validation import validate_configuration
 
 from ..common.candidate_catalog import CandidateCatalog, build_catalog
 from ..common.case_study import GROUPS, CaseStudyNetwork, case_parameters, generate_case
@@ -277,12 +278,14 @@ def _run_one(bundle: GeneratedNetwork, scenario: CaseScenario,
         planned_effect = evaluate_network(bundle.network, hypothetical)
         final_effect = evaluate_network(bundle.network, recovered.trace.final_state)
         final_loops = recovered.trace.final_state.assignment_map()
+        final_check = validate_configuration(bundle.network, recovered.trace.final_state)
         edge_map = {edge.edge_id: edge for edge in bundle.network.allowed_edges}
         for tid in pre.target_effectiveness:
             profile = (case.target_profiles.get(tid)
                        if case is not None and case.target_profiles else None)
             loop = final_loops.get(tid)
-            delay = loop_path_delay(loop, edge_map) if loop is not None else None
+            operational = bool(loop is not None and final_check.target_operational[tid])
+            delay = loop_path_delay(loop, edge_map) if operational else None
             target_effectiveness.append(dict(
                 run_id=run_id, phase=phase, seed=bundle.seed,
                 scenario=scenario.name, algorithm=algorithm, repeat=repeat,
@@ -293,6 +296,7 @@ def _run_one(bundle: GeneratedNetwork, scenario: CaseScenario,
                 recovery_priority=profile.recovery_priority if profile else None,
                 priority_mode="equal" if profile else None,
                 max_task_delay=profile.max_task_delay if profile else None,
+                path_operational=operational,
                 path_delay=delay,
                 deadline_met=(delay <= profile.max_task_delay
                               if profile and profile.max_task_delay is not None
