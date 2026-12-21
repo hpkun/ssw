@@ -1,0 +1,12 @@
+﻿{
+    "experiment":  "compare",
+    "nodes":  136,
+    "network_seed":  1001,
+    "scenario_seed":  901,
+    "runs":  5,
+    "population":  40,
+    "generations":  30,
+    "candidate_limit":  256,
+    "horizon":  120,
+    "conda_environment":  "ssw"
+}

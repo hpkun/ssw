@@ -1,5 +1,27 @@
 # 丁伟等（2026）补网算法的 SDIT 适配实验
 
+## 本地 G/P/TM 预实验脚本
+
+在项目根目录的 PowerShell 中执行以下命令；本仓库只提供脚本，不自动启动 15 次预实验：
+
+```powershell
+.\scripts\run_reconstruction_algorithm_pilot.ps1
+```
+
+固定参数为 `experiment=compare`、`nodes=136`、`network_seed=1001`、`scenario_seed=901`、`runs=5`、`population=40`、`generations=30`、`candidate_limit=256`、`horizon=120`，使用 `conda run --no-capture-output -n ssw`。实验只含 G、P、TM，各运行 5 次，共 15 次；现有 runner 使用 `network_seed*1000000 + scenario_seed*100 + repeat` 生成算法种子，三种算法共用案例和 `PATCH_DI` 场景。输出固定为 `outputs/reconstruction_algorithm/pilot_compare_136_n40_g30_r5_v1/`；目录名中的 `v1` 是这次预实验脚本配置版本，案例环境仍为 `air_combat_v2`。
+
+首次运行要求输出目录不存在。中断后仅在原目录已存在 `parameters.json` 和 `pilot_run_config.json`，且配置完全一致时续跑：
+
+```powershell
+.\scripts\run_reconstruction_algorithm_pilot.ps1 -Resume
+```
+
+脚本调用现有 `paper_patching_experiments.py`，由入口执行独立验证和绘图；每次调用另存 `pilot_*.log`。结束时脚本检查 15 条 Pareto 记录和汇总行、每算法 5 个不同重复编号、算法种子、共享故障对象、非空前沿、共同经验参考前沿及候选统计字段，并报告文件数和总大小。预期保留 `parameters.json`、`case.json`、`scenario.json`、`candidate_stats.csv`、`pareto_fronts.json`、`reference_front.json`、`run_summary.csv`、`convergence.csv`、`metrics_summary.csv`、`representative_solutions.json`、`execution_traces/`、`figures/`、配置和日志。若 Python、独立验证或结果检查失败，脚本报错并保留日志与配置，不报告成功。
+
+若首次调用在写出 `parameters.json` 之前失败，脚本按要求拒绝 `-Resume`；先查看日志，再由用户处理该次新建的不完整目录后重新首次运行。脚本不会自动删除或覆盖目录。
+
+`run_summary.csv` 的 HV/IGD 使用三种算法保存的最终前沿构成的共同**经验**参考前沿，并非真实 Pareto 前沿。`candidate_stats.csv` 的 `candidate_count` 是完整枚举数量，`retained_count` 是候选保留数，`sampled` 标识 G 全局候选是否采样；`deadline_exceeded` 和 `deadline_constraint_active` 用于判断 500/800/1200 相对时延阈值是否实际过滤候选。阈值尚未做现实时间量纲校准；若无超时，不应推断时限约束改善了算法结果。
+
 此方向研究 D/I 同时失效后的多目标局部补网。修复区按原始初始拓扑跳数、同类型功能相似度与空间距离筛选；转换矩阵引导原路径继承、种群初始化和定向变异；局部 CL1–CL7 候选由 NSGA-III 搜索。B 的目标为最大 TR、最小 RC、最小 TD；HV、IGD、TRR、ARC、ATD 用于跨运行比较。`P(t)`、实际事件成本和操作时间仅是代表方案执行诊断，不参与 Pareto 排序或第三章 Q/Rb/Er 评价。
 
 默认使用公共 `air_combat_v2` 环境。12 组资源启用成本进入节点级 `activation_cost`，RC 对所用资源去重计费；3 组目标的 `recovery_priority` 主实验均为 1，威胁度仅作元数据。目标时限依类别为 500/800/1200 相对时延单位，候选过滤与 TD 目标共用路径时延公式 `Σ(5 + 0.02 × 边距)`。`candidate_stats.csv` 记录过滤前可运行候选的时延 P50/P90/P95/最大值、超时数、保留数和约束是否激活；若全部满足，激活标记为 false。TD 与第三章操作重构时间 Tr 分别记录。

@@ -1,0 +1,295 @@
+{
+  "P0": 0.09487633619994187,
+  "Pd": 0.06707021495476985,
+  "affected": [
+    "T01",
+    "T13",
+    "T16"
+  ],
+  "failed_edges": [
+    "DI:D19:I07",
+    "DI:D19:I09",
+    "DI:D19:I18",
+    "DI:D19:I23",
+    "DI:D19:I24",
+    "DI:D19:I27",
+    "DI:D19:I33",
+    "DI:D20:I05",
+    "DI:D24:I05",
+    "DS:D19:S14",
+    "DS:D19:S18",
+    "DS:D19:S29",
+    "DS:D19:S37",
+    "DS:D19:S41",
+    "DS:D19:S42",
+    "DS:D19:S47",
+    "IT:I05:T16",
+    "SD:S14:D19",
+    "SD:S18:D19",
+    "SD:S25:D19",
+    "SD:S27:D19",
+    "SD:S29:D19",
+    "SD:S41:D19",
+    "SD:S42:D19",
+    "SD:S43:D19",
+    "SD:S46:D19",
+    "SD:S53:D19"
+  ],
+  "failed_nodes": [
+    "D19",
+    "I05"
+  ],
+  "failure_mode": {
+    "D19": "hard_damage",
+    "I05": "functional_suppression"
+  },
+  "faults": [
+    {
+      "cost": 0.0,
+      "event_id": "PATCH:EDGE:1",
+      "fault_type": "LINK_FAILURE",
+      "object_id": "DI:D19:I07",
+      "time": 1.0
+    },
+    {
+      "cost": 0.0,
+      "event_id": "PATCH:EDGE:2",
+      "fault_type": "LINK_FAILURE",
+      "object_id": "DI:D19:I09",
+      "time": 1.0
+    },
+    {
+      "cost": 0.0,
+      "event_id": "PATCH:EDGE:3",
+      "fault_type": "LINK_FAILURE",
+      "object_id": "DI:D19:I18",
+      "time": 1.0
+    },
+    {
+      "cost": 0.0,
+      "event_id": "PATCH:EDGE:4",
+      "fault_type": "LINK_FAILURE",
+      "object_id": "DI:D19:I23",
+      "time": 1.0
+    },
+    {
+      "cost": 0.0,
+      "event_id": "PATCH:EDGE:5",
+      "fault_type": "LINK_FAILURE",
+      "object_id": "DI:D19:I24",
+      "time": 1.0
+    },
+    {
+      "cost": 0.0,
+      "event_id": "PATCH:EDGE:6",
+      "fault_type": "LINK_FAILURE",
+      "object_id": "DI:D19:I27",
+      "time": 1.0
+    },
+    {
+      "cost": 0.0,
+      "event_id": "PATCH:EDGE:7",
+      "fault_type": "LINK_FAILURE",
+      "object_id": "DI:D19:I33",
+      "time": 1.0
+    },
+    {
+      "cost": 0.0,
+      "event_id": "PATCH:EDGE:8",
+      "fault_type": "LINK_FAILURE",
+      "object_id": "DI:D20:I05",
+      "time": 1.0
+    },
+    {
+      "cost": 0.0,
+      "event_id": "PATCH:EDGE:9",
+      "fault_type": "LINK_FAILURE",
+      "object_id": "DI:D24:I05",
+      "time": 1.0
+    },
+    {
+      "cost": 0.0,
+      "event_id": "PATCH:EDGE:10",
+      "fault_type": "LINK_FAILURE",
+      "object_id": "DS:D19:S14",
+      "time": 1.0
+    },
+    {
+      "cost": 0.0,
+      "event_id": "PATCH:EDGE:11",
+      "fault_type": "LINK_FAILURE",
+      "object_id": "DS:D19:S18",
+      "time": 1.0
+    },
+    {
+      "cost": 0.0,
+      "event_id": "PATCH:EDGE:12",
+      "fault_type": "LINK_FAILURE",
+      "object_id": "DS:D19:S29",
+      "time": 1.0
+    },
+    {
+      "cost": 0.0,
+      "event_id": "PATCH:EDGE:13",
+      "fault_type": "LINK_FAILURE",
+      "object_id": "DS:D19:S37",
+      "time": 1.0
+    },
+    {
+      "cost": 0.0,
+      "event_id": "PATCH:EDGE:14",
+      "fault_type": "LINK_FAILURE",
+      "object_id": "DS:D19:S41",
+      "time": 1.0
+    },
+    {
+      "cost": 0.0,
+      "event_id": "PATCH:EDGE:15",
+      "fault_type": "LINK_FAILURE",
+      "object_id": "DS:D19:S42",
+      "time": 1.0
+    },
+    {
+      "cost": 0.0,
+      "event_id": "PATCH:EDGE:16",
+      "fault_type": "LINK_FAILURE",
+      "object_id": "DS:D19:S47",
+      "time": 1.0
+    },
+    {
+      "cost": 0.0,
+      "event_id": "PATCH:EDGE:17",
+      "fault_type": "LINK_FAILURE",
+      "object_id": "IT:I05:T16",
+      "time": 1.0
+    },
+    {
+      "cost": 0.0,
+      "event_id": "PATCH:EDGE:18",
+      "fault_type": "LINK_FAILURE",
+      "object_id": "SD:S14:D19",
+      "time": 1.0
+    },
+    {
+      "cost": 0.0,
+      "event_id": "PATCH:EDGE:19",
+      "fault_type": "LINK_FAILURE",
+      "object_id": "SD:S18:D19",
+      "time": 1.0
+    },
+    {
+      "cost": 0.0,
+      "event_id": "PATCH:EDGE:20",
+      "fault_type": "LINK_FAILURE",
+      "object_id": "SD:S25:D19",
+      "time": 1.0
+    },
+    {
+      "cost": 0.0,
+      "event_id": "PATCH:EDGE:21",
+      "fault_type": "LINK_FAILURE",
+      "object_id": "SD:S27:D19",
+      "time": 1.0
+    },
+    {
+      "cost": 0.0,
+      "event_id": "PATCH:EDGE:22",
+      "fault_type": "LINK_FAILURE",
+      "object_id": "SD:S29:D19",
+      "time": 1.0
+    },
+    {
+      "cost": 0.0,
+      "event_id": "PATCH:EDGE:23",
+      "fault_type": "LINK_FAILURE",
+      "object_id": "SD:S41:D19",
+      "time": 1.0
+    },
+    {
+      "cost": 0.0,
+      "event_id": "PATCH:EDGE:24",
+      "fault_type": "LINK_FAILURE",
+      "object_id": "SD:S42:D19",
+      "time": 1.0
+    },
+    {
+      "cost": 0.0,
+      "event_id": "PATCH:EDGE:25",
+      "fault_type": "LINK_FAILURE",
+      "object_id": "SD:S43:D19",
+      "time": 1.0
+    },
+    {
+      "cost": 0.0,
+      "event_id": "PATCH:EDGE:26",
+      "fault_type": "LINK_FAILURE",
+      "object_id": "SD:S46:D19",
+      "time": 1.0
+    },
+    {
+      "cost": 0.0,
+      "event_id": "PATCH:EDGE:27",
+      "fault_type": "LINK_FAILURE",
+      "object_id": "SD:S53:D19",
+      "time": 1.0
+    },
+    {
+      "cost": 0.0,
+      "event_id": "PATCH:NODE:D",
+      "fault_type": "NODE_FAILURE",
+      "object_id": "D19",
+      "time": 1.0
+    },
+    {
+      "cost": 0.0,
+      "event_id": "PATCH:NODE:I",
+      "fault_type": "NODE_FAILURE",
+      "object_id": "I05",
+      "time": 1.0
+    }
+  ],
+  "participation": {
+    "D03": 1,
+    "D06": 1,
+    "D07": 1,
+    "D09": 2,
+    "D10": 1,
+    "D11": 1,
+    "D13": 1,
+    "D14": 2,
+    "D18": 1,
+    "D19": 2,
+    "D21": 2,
+    "D22": 1,
+    "D23": 2,
+    "D24": 1,
+    "D26": 1,
+    "I01": 1,
+    "I02": 1,
+    "I03": 1,
+    "I05": 1,
+    "I07": 1,
+    "I08": 1,
+    "I10": 1,
+    "I14": 1,
+    "I15": 1,
+    "I17": 1,
+    "I18": 1,
+    "I21": 1,
+    "I24": 1,
+    "I26": 1,
+    "I28": 1,
+    "I29": 1,
+    "I31": 1,
+    "I32": 1,
+    "I34": 1,
+    "I35": 1
+  },
+  "seed": 901,
+  "selection_rule": "affected_count, effectiveness_loss, participation, IDs",
+  "target_losses": {
+    "T01": 0.2572226531479566,
+    "T13": 0.11822130312056785,
+    "T16": 0.18067846863491605
+  }
+}
