@@ -48,24 +48,47 @@ class Trace:
 
 def apply_faults(env: Environment, state: State,
                  faults: tuple[Fault, ...]) -> State:
-    """同刻复合故障仅作用于当前存活对象。"""
+    """先在同一扰动前快照校验全部对象，再同时施加故障。"""
     if not faults:
         raise ValueError("at least one fault required")
     if len({fault.time_s for fault in faults}) != 1:
         raise ValueError("compound faults must occur at one time")
     if len({fault.object_id for fault in faults}) != len(faults):
         raise ValueError("duplicate fault object")
-    nodes = state.available_nodes
-    edges = state.available_edges
+    nodes = env.node_map()
+    edges = env.edge_map()
+    failed_nodes: set[str] = set()
+    failed_edges: set[str] = set()
     for fault in faults:
         if fault.object_id in nodes:
-            nodes = nodes - {fault.object_id}
-        elif fault.object_id in edges and fault.object_id in state.active_edges:
-            edges = edges - {fault.object_id}
+            if nodes[fault.object_id].kind not in "SDI":
+                raise ValueError(f"target node fault forbidden: {fault.object_id}")
+            if fault.object_id not in state.available_nodes:
+                raise ValueError(f"fault object is not currently active: {fault.object_id}")
+            failed_nodes.add(fault.object_id)
+        elif fault.object_id in edges:
+            edge = edges[fault.object_id]
+            if (edge.relation != "SD" or
+                    fault.object_id not in state.available_edges or
+                    fault.object_id not in state.active_edges or
+                    edge.source not in state.available_nodes or
+                    edge.target not in state.available_nodes):
+                raise ValueError(f"fault object is not currently active SD edge: {fault.object_id}")
+            failed_edges.add(fault.object_id)
         else:
-            raise ValueError(f"fault object is not currently active: {fault.object_id}")
+            raise ValueError(f"unknown fault object: {fault.object_id}")
+    if len(faults) > 2 or (len(faults) == 2 and
+                           (len(failed_nodes) != 1 or len(failed_edges) != 1)):
+        raise ValueError("compound fault requires one D node and one SD edge")
+    if failed_nodes:
+        node_id = next(iter(failed_nodes))
+        if failed_edges and (nodes[node_id].kind != "D" or
+                             node_id in (edges[next(iter(failed_edges))].source,
+                                         edges[next(iter(failed_edges))].target)):
+            raise ValueError("compound fault objects are not independent")
     return replace(state, time_s=faults[0].time_s,
-                   available_nodes=nodes, available_edges=edges)
+                   available_nodes=state.available_nodes - failed_nodes,
+                   available_edges=state.available_edges - failed_edges)
 
 
 def affected_tasks(env: Environment, before: State, damaged: State) -> tuple[str, ...]:

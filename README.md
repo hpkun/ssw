@@ -10,10 +10,11 @@
 
 ```powershell
 conda run --no-capture-output -n ssw python -m pytest -q
-conda run --no-capture-output -n ssw python examples/air_defense_demo.py --output outputs/capability_evaluation/v2_air_defense_32 --seeds 1001 --budget 100 --horizon 30
+$runOutput = "outputs/capability_evaluation/run_$(Get-Date -Format yyyyMMdd_HHmmss)"
+conda run --no-capture-output -n ssw python examples/air_defense_demo.py --output $runOutput --seeds 1001 --budget 100 --horizon 30
 ```
 
-示例会生成逐样本 CSV、环境与权重快照、事件回放校验结果及六张 300 DPI PNG。输出目录必须为空；按需增加 `--seeds`、调整 `--budget`、`--horizon` 或 `--alpha`，使用 `--svg` 同时输出矢量图。正式多种子比较应先检查预实验波动，再确定样本量。详见[新模型和实验说明](docs/air_defense_v2.md)。
+示例会生成逐样本 CSV、环境与权重快照、`verification_report.json` 及六张 300 DPI PNG。输出目录必须为空；每次重跑请使用新的目录。按需增加 `--seeds`、调整 `--budget`、`--horizon` 或 `--alpha`，使用 `--svg` 同时输出矢量图。正式多种子比较应先检查预实验波动，再确定样本量。详见[新模型和实验说明](docs/air_defense_v2.md)。
 
 ## 代码与历史材料
 

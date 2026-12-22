@@ -60,7 +60,7 @@ def plot_batch(directory: Path, *, svg: bool = False) -> tuple[Path, ...]:
     names = list(DIMENSIONS)
     for index, strategy in enumerate(NAMES):
         sample = by_name[strategy]
-        if sample:
+        if sample and strategy != "M0":
             ax.plot(names, [mean(float(row[name]) for row in sample) for name in names],
                     marker="o", label=f"{strategy} (n={len(sample)})")
     ax.set(ylabel="Dimension score", ylim=(0, 1))
@@ -80,6 +80,8 @@ def plot_batch(directory: Path, *, svg: bool = False) -> tuple[Path, ...]:
     fig, axes = plt.subplots(4, 1, figsize=(11, 10), layout="constrained")
     for ax, (dimension, indicators) in zip(axes, DIMENSIONS.items()):
         for strategy in NAMES:
+            if strategy == "M0":
+                continue  # 基准不参与重构评分；原始 P(t) 仍在图 1 展示。
             sample = [row for row in normalized
                       if labels[row["sample_id"]]["strategy"] == strategy]
             values = [mean(float(row[indicator]) for row in sample

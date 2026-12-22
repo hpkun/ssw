@@ -7,7 +7,8 @@ from collections import Counter
 import pytest
 
 from ssw.air_defense import (TaskPath, enumerate_task_paths, load_environment,
-                             network_effectiveness, path_delay_s, validate_configuration)
+                             network_effectiveness, path_delay_s, path_edges,
+                             validate_configuration)
 from ssw.air_indicators import (AHP_MATRICES, DIMENSIONS, RawEvaluation, ahp_weights,
                                 combine_weights, comprehensive, entropy_weights,
                                 evaluate_trace, normalize)
@@ -92,10 +93,11 @@ def test_indicator_boundaries_and_ahp_consistency():
     raw = evaluate_trace(env, no, attempted=False, plan_seconds=None)
     assert len(raw.metrics) == sum(map(len, DIMENSIONS.values())) == 17
     assert raw.metrics["Tresp"] is None and raw.metrics["TCR"] == 0
-    normalized = normalize(raw.metrics)
-    objective = entropy_weights((normalized, normalized))
+    normalized = normalize(raw.metrics, baseline=True)
+    objective = entropy_weights((dict(strategy="M0", **normalized),))
     combined = combine_weights(objective)
-    assert comprehensive(raw, normalized, combined)["Q_star"] == 0
+    result = comprehensive(raw, normalized, combined, baseline=True)
+    assert result["Q"] is None and result["Q_star"] == 0
     for matrix in AHP_MATRICES.values():
         weights, cr = ahp_weights(matrix)
         assert sum(weights) == pytest.approx(1)
@@ -184,3 +186,91 @@ def test_v11_hand_example_normalization_and_ahp_score():
                             ("T1", "T2"), ("T1", "T2"), ("T1",), True)
     score = comprehensive(example, normalized, weights)
     assert score["Q_star"] == pytest.approx(.7794, abs=.002)
+
+
+def test_structural_failure_is_zero_only_in_normalized_scores():
+    env = load_environment()
+    trace = execute_plan(env, (Fault("D04", 1),), {}, horizon_s=1)
+    raw = evaluate_trace(env, trace, attempted=True, plan_seconds=.01)
+    assert raw.metrics["Tresp"] is None and raw.metrics["Texec"] is None
+    scores = normalize(raw.metrics, structural_missing=frozenset({"Tresp", "Texec"}))
+    assert scores["Tresp"] == scores["Texec"] == 0
+    assert scores["Tplan"] > 0
+    with pytest.raises(ValueError, match="Tresp"):
+        normalize(raw.metrics)
+
+
+def test_entropy_uses_complete_common_rows_excludes_m0_and_reports_missing():
+    names = tuple(name for group in DIMENSIONS.values() for name in group)
+    first = dict.fromkeys(names, .5)
+    second = dict.fromkeys(names, .5)
+    first["Tresp"], second["Tresp"] = 0.0, 1.0
+    rows = (dict(sample_id="a", strategy="RA", **first),
+            dict(sample_id="b", strategy="Greedy", **second))
+    expected = entropy_weights(rows)
+    assert entropy_weights((*rows, {"sample_id": "m", "strategy": "M0"})) == expected
+    assert expected["efficiency"][0] == pytest.approx(1.0)
+    assert entropy_weights((rows[0], rows[0]))["efficiency"] == ahp_weights(
+        AHP_MATRICES["efficiency"])[0]
+    all_zero = dict.fromkeys(names, 0.0)
+    assert entropy_weights((all_zero, all_zero))["efficiency"] == ahp_weights(
+        AHP_MATRICES["efficiency"])[0]
+    broken = dict(rows[1])
+    del broken["Vrec"]
+    with pytest.raises(ValueError, match="b.*Vrec"):
+        entropy_weights((rows[0], broken))
+
+
+def test_comprehensive_rejects_missing_normalized_indicator_without_reweighting():
+    env = load_environment()
+    trace = execute_plan(env, (Fault("D04", 1),), {})
+    raw = evaluate_trace(env, trace, attempted=True, plan_seconds=.01)
+    scores = normalize(raw.metrics, structural_missing=frozenset({"Tresp", "Texec"}))
+    del scores["Tresp"]
+    with pytest.raises(ValueError, match="incomplete normalized"):
+        comprehensive(raw, scores, {d: ahp_weights(AHP_MATRICES[d])[0]
+                                    for d in DIMENSIONS})
+
+
+def test_compound_fault_is_independent_and_target_fault_is_forbidden():
+    env = load_environment()
+    fault_node, fault_edge = sample_faults(env, "COMPOUND", 1001)
+    edge = env.edge_map()[fault_edge.object_id]
+    assert fault_node.object_id not in (edge.source, edge.target)
+    assert edge.edge_id in env.initial_state.active_edges
+    assert any(edge.edge_id in path_edges(path, env.task_map()[tid])
+               for tid, path in env.initial_state.assignments)
+    assert apply_faults(env, env.initial_state, (fault_node, fault_edge))
+    with pytest.raises(ValueError, match="target node"):
+        apply_faults(env, env.initial_state, (Fault("T01", 1),))
+    with pytest.raises(ValueError, match="independent"):
+        apply_faults(env, env.initial_state,
+                     (Fault(edge.target, 1), Fault(edge.edge_id, 1)))
+
+
+@pytest.mark.parametrize("table,field,replacement", [
+    ("event_log", "cost", "999"),
+    ("event_log", "time_s", "999"),
+    ("task_state", "final_path_json", ""),
+])
+def test_verification_report_detects_event_and_path_tampering(tmp_path, table, field, replacement):
+    output = tmp_path / "batch"
+    run_batch(output, seeds=(1001,), budget=10)
+    assert verify_batch(output)["samples"] == 25
+    assert json.loads((output / "verification_report.json").read_text())["passed"]
+    filename = output / f"{table}.csv"
+    with filename.open(encoding="utf-8-sig", newline="") as stream:
+        reader = csv.DictReader(stream)
+        fields, rows = reader.fieldnames, list(reader)
+    row = next(row for row in rows if row["sample_id"] == "1001:S_FAILURE:RA"
+               and (table != "event_log" or row["kind"] == "SD_LINK_ENABLE"))
+    row[field] = replacement
+    with filename.open("w", encoding="utf-8-sig", newline="") as stream:
+        writer = csv.DictWriter(stream, fields)
+        writer.writeheader()
+        writer.writerows(rows)
+    with pytest.raises(AssertionError):
+        verify_batch(output)
+    report = json.loads((output / "verification_report.json").read_text())
+    assert not report["passed"] and report["errors"]
+    assert report["errors"][0]["sample_id"] == "1001:S_FAILURE:RA"

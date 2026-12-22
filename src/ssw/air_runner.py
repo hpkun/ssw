@@ -30,16 +30,27 @@ def sample_faults(env, scenario: str, seed: int) -> tuple[Fault, ...]:
     rng = Random(f"{seed}:{scenario}")
     used = {rid for _, path in env.initial_state.assignments
             if path is not None for rid in path.resources}
+    edge_map = env.edge_map()
     used_sd = sorted(edge for edge in env.initial_state.active_edges
-                     if edge.startswith("SD:"))
+                     if edge.startswith("SD:") and
+                     edge in env.initial_state.available_edges and
+                     edge_map[edge].source in env.initial_state.available_nodes and
+                     edge_map[edge].target in env.initial_state.available_nodes)
     if scenario in ("S_FAILURE", "D_FAILURE", "I_FAILURE"):
         kind = scenario[0]
         choices = sorted(rid for rid in used if rid.startswith(kind))
         return (Fault(rng.choice(choices), 1.0),)
     if scenario == "SD_LINK_FAILURE":
         return (Fault(rng.choice(used_sd), 1.0),)
-    return (Fault(rng.choice(sorted(rid for rid in used if rid.startswith("D"))), 1.0),
-            Fault(rng.choice(used_sd), 1.0))
+    eligible = [(rid, tuple(edge for edge in used_sd
+                            if edge_map[edge].source != rid and
+                            edge_map[edge].target != rid))
+                for rid in sorted(rid for rid in used if rid.startswith("D"))]
+    eligible = [(rid, edges) for rid, edges in eligible if edges]
+    if not eligible:
+        raise ValueError("COMPOUND unavailable: no independent active SD edge")
+    node_id, edges = rng.choice(eligible)
+    return (Fault(node_id, 1.0), Fault(rng.choice(edges), 1.0))
 
 
 def _write_csv(path: Path, rows: list[dict]) -> None:
@@ -83,7 +94,12 @@ def run_batch(output: Path, *, seeds: tuple[int, ...] = (1001,),
                 trace = execute_plan(env, faults, chosen, horizon_s=horizon_s)
                 raw = evaluate_trace(env, trace, attempted=strategy != "M0",
                                      plan_seconds=elapsed)
-                normalized = normalize(raw.metrics)
+                baseline = strategy == "M0"
+                structural_missing = frozenset(
+                    name for name in ("Tresp", "Texec")
+                    if raw.metrics[name] is None and not baseline)
+                normalized = normalize(raw.metrics, baseline=baseline,
+                                       structural_missing=structural_missing)
                 pending.append((sample_id, raw, normalized))
                 records["sample_info"].append(dict(
                     sample_id=sample_id, environment_id=env.environment_id,
@@ -106,12 +122,15 @@ def run_batch(output: Path, *, seeds: tuple[int, ...] = (1001,),
                         delay_s=edge.delay_s))
                 for task in env.tasks:
                     tid = task.task_id
+                    final_path = trace.final.assignment_map()[tid]
                     records["task_state"].append(dict(
                         sample_id=sample_id, task_id=tid,
                         E0=task_effectiveness(env, trace.before, tid),
                         Ed=task_effectiveness(env, trace.damaged, tid),
                         Er=task_effectiveness(env, trace.final, tid),
-                        affected=tid in affected, recovered=tid in raw.recovered))
+                        affected=tid in affected, recovered=tid in raw.recovered,
+                        final_path_json=(json.dumps(asdict(final_path))
+                                         if final_path else "")))
                 frozen_load = Counter(rid for tid, path in damaged.assignments
                                       if tid not in affected and path is not None
                                       for rid in path.resources)
@@ -181,10 +200,15 @@ def run_batch(output: Path, *, seeds: tuple[int, ...] = (1001,),
                     Pd=raw.Pd, Pr=raw.Pr, **raw.metrics))
                 records["indicator_normalized"].append(dict(
                     sample_id=sample_id, **normalized))
-    objective = entropy_weights(normalized for _, _, normalized in pending)
+    strategies = {row["sample_id"]: row["strategy"]
+                  for row in records["sample_info"]}
+    objective = entropy_weights(dict(sample_id=sample_id,
+                                     strategy=strategies[sample_id], **normalized)
+                                for sample_id, _, normalized in pending)
     combined = combine_weights(objective, alpha)
     for sample_id, raw, normalized in pending:
-        result = comprehensive(raw, normalized, combined)
+        result = comprehensive(raw, normalized, combined,
+                               baseline=strategies[sample_id] == "M0")
         records["dimension_scores"].append(dict(sample_id=sample_id,
                                                   **result["dimensions"]))
         records["evaluation_result"].append(dict(

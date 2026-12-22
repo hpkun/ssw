@@ -1,0 +1,33 @@
+{
+  "environment_id": "air_defense_32_v1",
+  "seeds": [
+    1001
+  ],
+  "scenarios": [
+    "S_FAILURE",
+    "D_FAILURE",
+    "I_FAILURE",
+    "SD_LINK_FAILURE",
+    "COMPOUND"
+  ],
+  "strategies": [
+    "M0",
+    "RA",
+    "Greedy",
+    "GA",
+    "ACO"
+  ],
+  "budget": 100,
+  "horizon_s": 30.0,
+  "alpha": 0.5,
+  "source_sha256": {
+    "src/ssw/air_defense.py": "ab054c1a463328dd77a013bd33d0569eb70779416efff0363b9a84428ecd096e",
+    "src/ssw/air_indicators.py": "820b9b6a9e14dacddd0006839ded58cccd4649128337134704ea4a5a0af73b0c",
+    "src/ssw/air_plotting.py": "d79302393653936484b21c5c7641f9ac8bf8f4e82a7aae041601c869d8a1f40c",
+    "src/ssw/air_runner.py": "292a5e4626d4f9870bd3176425ce8a38facf08f09ae4cb40f4b72fc55821c86c",
+    "src/ssw/air_simulation.py": "3ef209a6e3511c628e4fbd552581798a425578ee429aa172dc2ddf0f79aa0543",
+    "src/ssw/air_strategies.py": "6b33336fbd71949b98b4dfaca3a7662a9517c5257c2c493ba99fe96665cbf0b5",
+    "src/ssw/air_verification.py": "7590ae2dddf742a79be2c81193d7c48dadf74ef43e01d58c77875047b1f29b78"
+  },
+  "environment_sha256": "31a17d332854af8e3391b89ede88123b9240d0b90bb3edbc1e39723ec82410ee"
+}

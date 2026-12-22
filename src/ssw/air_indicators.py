@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from collections import Counter
 from dataclasses import dataclass
-from math import log
+from math import isfinite, log
 from statistics import mean
 from typing import Iterable, Mapping
 
@@ -207,13 +207,23 @@ def evaluate_trace(env: Environment, trace: Trace, *, attempted: bool,
 
 
 def normalize(metrics: Mapping[str, float | None],
-              references: Mapping[str, float] = REFERENCES
+              references: Mapping[str, float] = REFERENCES, *,
+              structural_missing: frozenset[str] = frozenset(),
+              baseline: bool = False
               ) -> dict[str, float | None]:
+    """保留原始 NA；仅把已确认的结构性失败映射为评价零分。"""
     result = {}
     for name in (indicator for group in DIMENSIONS.values() for indicator in group):
         value = metrics[name]
         if value is None:
-            result[name] = None
+            if baseline:
+                result[name] = None
+            elif name in structural_missing:
+                result[name] = 0.0
+            else:
+                raise ValueError(f"unexpected missing indicator: {name}")
+        elif not isfinite(value):
+            raise ValueError(f"non-finite indicator: {name}")
         elif name in LOWER_IS_BETTER:
             result[name] = 1 / (1 + value / references[name])
         elif name in ("NAR", "ALN", "Vrec"):
@@ -223,16 +233,22 @@ def normalize(metrics: Mapping[str, float | None],
     return result
 
 
-def entropy_weights(samples: Iterable[Mapping[str, float | None]]) -> dict[str, tuple[float, ...]]:
-    """每维一次性计算熵权；有效样本不足或整维无差异时退回 AHP。"""
-    rows = tuple(samples)
+def entropy_weights(samples: Iterable[Mapping[str, object]]) -> dict[str, tuple[float, ...]]:
+    """四种重构策略使用同一批完整样本；整维无差异时退回 AHP。"""
+    rows = tuple(row for row in samples if row.get("strategy") != "M0")
+    names_all = tuple(name for group in DIMENSIONS.values() for name in group)
+    for index, row in enumerate(rows):
+        sample_id = row.get("sample_id", f"row[{index}]")
+        for name in names_all:
+            value = row.get(name)
+            if not isinstance(value, (int, float)) or not isfinite(value) or not 0 <= value <= 1:
+                raise ValueError(f"{sample_id}: invalid normalized {name}={value!r}")
     output = {}
     for dimension, names in DIMENSIONS.items():
-        columns = [[row[name] for row in rows if row[name] is not None]
-                   for name in names]
-        if any(len(column) < 2 for column in columns):
+        if len(rows) < 2:
             output[dimension] = AHP_LOCAL[dimension]
             continue
+        columns = [[float(row[name]) for row in rows] for name in names]
         differences = []
         for column in columns:
             total = sum(column)
@@ -254,6 +270,13 @@ def combine_weights(entropy: Mapping[str, tuple[float, ...]],
     combined = {}
     for dimension, subjective in AHP_LOCAL.items():
         objective = entropy[dimension]
+        if len(objective) != len(subjective) or any(
+            not isfinite(value) or value < 0 for value in objective
+        ) or abs(sum(objective) - 1) > 1e-9:
+            raise ValueError(f"invalid entropy weights: {dimension}")
+        if objective == subjective:
+            combined[dimension] = subjective
+            continue
         products = [a ** alpha * e ** (1 - alpha)
                     for a, e in zip(subjective, objective)]
         if sum(products) == 0:
@@ -264,13 +287,23 @@ def combine_weights(entropy: Mapping[str, tuple[float, ...]],
 
 
 def comprehensive(raw: RawEvaluation, normalized: Mapping[str, float | None],
-                  weights: Mapping[str, tuple[float, ...]]) -> dict:
+                  weights: Mapping[str, tuple[float, ...]], *,
+                  baseline: bool = False) -> dict:
+    if baseline:  # M0：自然状态对照，没有重构方案评分。
+        return dict(dimensions={name: None for name in DIMENSIONS},
+                    Q=None, gate=False, Q_star=0.0)
     scores = {}
     for dimension, names in DIMENSIONS.items():
-        available = [(normalized[name], weight) for name, weight in
-                     zip(names, weights[dimension]) if normalized[name] is not None]
-        scores[dimension] = (sum(value * weight for value, weight in available) /
-                             sum(weight for _, weight in available)) if available else None
-    q = sum(AHP_TOP[name] * (scores[name] or 0.0) for name in DIMENSIONS)
+        values = [normalized.get(name) for name in names]
+        if (len(weights[dimension]) != len(names) or
+                abs(sum(weights[dimension]) - 1) > 1e-9 or any(
+            not isinstance(value, (int, float)) or not isfinite(value) or
+            not 0 <= value <= 1
+            for value in values
+        )):
+            raise ValueError(f"incomplete normalized indicators: {dimension}")
+        scores[dimension] = sum(value * weight for value, weight in
+                                zip(values, weights[dimension]))
+    q = sum(AHP_TOP[name] * scores[name] for name in DIMENSIONS)
     gate = raw.final_valid and bool(raw.recovered)
     return dict(dimensions=scores, Q=q, gate=gate, Q_star=q if gate else 0.0)
