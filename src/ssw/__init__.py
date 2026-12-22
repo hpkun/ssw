@@ -1,13 +1,13 @@
-"""SDIT 异构杀伤网建模、状态仿真及第三章任务效能评价。"""
+"""固定区域联合防空 SDIT 动态重构能力评估。"""
 
-from .effectiveness import evaluate_loop, evaluate_network, evaluate_target
-from .evaluation import evaluate_reconstruction
-from .generator import generate_network
-from .models import (CombatLoop, DirectedEdge, GeneratedNetwork, NetworkDefinition,
-                     NetworkState, ResourceNode, TargetNode)
-from .parameters import ModelParameters
+from .air_defense import (Edge, Environment, Node, State, Task, TaskPath,
+                          enumerate_task_paths, load_environment,
+                          network_effectiveness, validate_configuration)
+from .air_indicators import (comprehensive, entropy_weights, evaluate_trace,
+                             normalize)
+from .air_simulation import Fault, execute_plan
 
-__all__ = ["CombatLoop", "DirectedEdge", "GeneratedNetwork", "ModelParameters",
-           "NetworkDefinition", "NetworkState", "ResourceNode", "TargetNode",
-           "evaluate_loop", "evaluate_network", "evaluate_reconstruction",
-           "evaluate_target", "generate_network"]
+__all__ = ["Edge", "Environment", "Node", "State", "Task", "TaskPath", "Fault",
+           "load_environment", "enumerate_task_paths", "validate_configuration",
+           "network_effectiveness", "execute_plan", "evaluate_trace",
+           "normalize", "entropy_weights", "comprehensive"]

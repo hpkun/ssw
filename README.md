@@ -1,22 +1,22 @@
-# SSW：一套 SDIT 模型、两个实验方向
+# SSW：固定区域联合防空杀伤网动态重构能力评价
 
-本项目使用唯一的 SDIT 节点、边、CL1–CL7 循环、动态状态、故障、操作与仿真实现。`src/ssw/experiments` 下的公共层提供案例、候选目录、约束和顺序执行；两个方向分别研究**动态重构能力如何评价**与**补网重构算法如何改进**。
+本项目以 350 km × 350 km 二维区域中的固定 32 节点环境为研究对象：7 个感知节点、5 个决策节点、8 个作用节点和 12 个目标任务。基础任务路径为 `T→S→D→I→T`，只使用四类必要有向关系。环境参数及来源统一保存在 [`data/air_defense_32.json`](data/air_defense_32.json)。
 
-| 位置 | 内容 | 说明 |
-|---|---|---|
-| [`src/ssw`](src/ssw) | 核心模型、`effectiveness.py`、`evaluation.py` | [模型和评价口径](docs/core_model.md) |
-| [`experiments/common`](src/ssw/experiments/common) | 案例、候选目录、容量约束、方案执行 | [依赖与接口](docs/experiment_architecture.md) |
-| [`experiments/capability_evaluation`](src/ssw/experiments/capability_evaluation) | 八类扰动、RA/Greedy/GA/ACO、第三章评价 | [实验协议与命令](docs/capability_evaluation.md) |
-| [`experiments/reconstruction_algorithm`](src/ssw/experiments/reconstruction_algorithm) | D/I 同时失效、补网、NSGA-III、Pareto 指标 | [实验协议与命令](docs/reconstruction_algorithm.md) |
+程序完整枚举任务路径，校验节点状态、关系、能力门槛、时限及全局容量；对同一扰动分别运行 M0、RA、Greedy、GA、ACO，记录执行事件和任务效能，计算四维 17 项原始指标、标准化值、AHP—熵权组合权重、四维得分及门槛约束综合得分 `Q*`。`P(t)` 作为独立的系统效能时间线输出。
 
-所有 Python 命令都在 PowerShell 中通过 `ssw` Conda 环境运行：
+## 运行
+
+所有 Python 命令都使用 `ssw` Conda 环境。在 PowerShell 中：
 
 ```powershell
 conda run --no-capture-output -n ssw python -m pytest -q
-conda run --no-capture-output -n ssw python examples/chapter2_demo.py
-conda run --no-capture-output -n ssw python examples/chapter3_demo.py
+conda run --no-capture-output -n ssw python examples/air_defense_demo.py --output outputs/capability_evaluation/v2_air_defense_32 --seeds 1001 --budget 100 --horizon 30
 ```
 
-能力评估入口位于 [`examples/capability_evaluation`](examples/capability_evaluation)，补网算法入口位于 [`examples/reconstruction_algorithm`](examples/reconstruction_algorithm)。新结果分别写入 `outputs/capability_evaluation/` 和 `outputs/reconstruction_algorithm/`；第二章示例保留在 `outputs/chapter2_demo/`。历史文件按方向归档，内容与原元数据均未改；[迁移清单](outputs/migration_manifest.json)记录旧路径、新路径与逐文件 SHA-256。新实验请使用各方向文档中的新目录，不要在历史目录续跑。
+示例会生成逐样本 CSV、环境与权重快照、事件回放校验结果及六张 300 DPI PNG。输出目录必须为空；按需增加 `--seeds`、调整 `--budget`、`--horizon` 或 `--alpha`，使用 `--svg` 同时输出矢量图。正式多种子比较应先检查预实验波动，再确定样本量。详见[新模型和实验说明](docs/air_defense_v2.md)。
 
-第四章能力评估修订版加入确定性初始网络重试、候选全量保留边界、逐种子压缩检查点与严格续跑、目标级效能导出及独立事件回放校验。正式 30 种子实验需先通过三项同源码准入检查；完整命令和数据口径见[能力评估实验说明](docs/capability_evaluation.md)。开发验收只执行短测试和单种子 smoke，不自动运行长批量正式实验。
+## 代码与历史材料
+
+`src/ssw/air_defense.py` 维护固定环境、关系、路径和统一校验；`air_simulation.py` 处理扰动与操作；`air_indicators.py` 计算指标与权重；`air_strategies.py` 提供对照方案；`air_runner.py`、`air_verification.py`、`air_plotting.py` 负责导出、复核和绘图。`src/ssw/experiments/capability_evaluation/` 提供对应公开入口。
+
+旧模型源码、测试、示例及文档已移入 [`archive_legacy/`](archive_legacy)。旧实验输出保留原位置，不能与 32 节点新版结果合并统计。
