@@ -1,13 +1,15 @@
-"""固定区域联合防空 SDIT 动态重构能力评估。"""
+"""固定区域 SDIT 杀伤网全局动态重构能力评价。"""
 
-from .air_defense import (Edge, Environment, Node, State, Task, TaskPath,
-                          enumerate_task_paths, load_environment,
-                          network_effectiveness, validate_configuration)
-from .air_indicators import (comprehensive, entropy_weights, evaluate_trace,
-                             normalize)
-from .air_simulation import Fault, execute_plan
+from .constraints import validate_configuration
+from .disturbances import apply_faults
+from .effectiveness import network_effectiveness
+from .environment import load_environment
+from .models import Edge, Environment, Fault, Node, State, Task, TaskPath
+from .paths import enumerate_task_paths
+from .reconstruction.plans import GlobalPlan
+from .simulation import execute_plan
 
-__all__ = ["Edge", "Environment", "Node", "State", "Task", "TaskPath", "Fault",
-           "load_environment", "enumerate_task_paths", "validate_configuration",
-           "network_effectiveness", "execute_plan", "evaluate_trace",
-           "normalize", "entropy_weights", "comprehensive"]
+__all__ = ["Edge", "Environment", "Fault", "GlobalPlan", "Node", "State",
+           "Task", "TaskPath", "apply_faults", "enumerate_task_paths",
+           "execute_plan", "load_environment", "network_effectiveness",
+           "validate_configuration"]

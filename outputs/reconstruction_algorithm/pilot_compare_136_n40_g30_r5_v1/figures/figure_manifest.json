@@ -1,8 +1,0 @@
-{
-  "fig01_hv_convergence": "figures\\fig01_hv_convergence.png",
-  "fig02_igd_convergence": "figures\\fig02_igd_convergence.png",
-  "fig03_final_front_quality": "figures\\fig03_final_front_quality.png",
-  "fig04_radius_sensitivity": "figures\\fig04_radius_sensitivity.png",
-  "fig05_pareto_solutions": "figures\\fig05_pareto_solutions.png",
-  "fig06_local_structure": "figures\\fig06_local_structure.png"
-}
