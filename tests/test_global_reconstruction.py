@@ -7,7 +7,7 @@ from ssw.disturbances import affected_tasks, apply_faults
 from ssw.models import Fault
 from ssw.paths import enumerate_task_paths
 from ssw.reconstruction.plans import GlobalPlan, proposed_state, valid_baseline
-from ssw.reconstruction.strategies import NAMES, plan
+from ssw.reconstruction.strategies import NAMES, plan, plan_with_diagnostics
 from ssw.simulation import execute_plan
 
 
@@ -62,3 +62,21 @@ def test_strategy_returns_complete_legal_deterministic_global_plan(env,name):
     assert first==plan(env,damaged,name,seed=42,budget=20)
     assert len(first.assignments)==len(env.tasks)
     assert validate_configuration(env,proposed_state(env,damaged,first)).valid
+
+
+def test_greedy_budget_reaches_all_tasks_and_is_repeatable(env):
+    damaged=apply_faults(env,env.initial_state,(Fault("D04",1),))
+    first,diagnostics=plan_with_diagnostics(env,damaged,"Greedy",seed=42,budget=12)
+    second,repeat=plan_with_diagnostics(env,damaged,"Greedy",seed=42,budget=12)
+    assert first==second and diagnostics==repeat
+    assert diagnostics["total_evaluations"]==12
+    assert set(diagnostics["greedy_task_checks"])==set(env.task_map())
+    assert set(diagnostics["greedy_task_checks"].values())=={1}
+    assert validate_configuration(env,proposed_state(env,damaged,first)).valid
+
+
+@pytest.mark.parametrize("name",NAMES[1:])
+def test_search_diagnostics_respect_budget(env,name):
+    damaged=apply_faults(env,env.initial_state,(Fault("D04",1),))
+    _,diagnostics=plan_with_diagnostics(env,damaged,name,seed=7,budget=25)
+    assert 0<=diagnostics["total_evaluations"]<=25

@@ -1,4 +1,4 @@
-# SSW：杀伤网全局动态重构能力评价 V2.0
+# SSW：杀伤网全局动态重构能力评价 V2.0.1
 
 本项目以 350 km × 350 km 固定区域的 32 节点、12 任务 SDIT 杀伤网为基准，研究扰动后**全网任务联合配置**的动态重构能力。任务路径为 T→S→D→I→T；模型仅使用 TS、SD、DI、IT 四类有向关系。M0、RA、Greedy、GA、ACO 是评价对照策略，均服从同一全局容量与路径约束。
 
@@ -16,7 +16,7 @@ $runOutput = "outputs/run_$(Get-Date -Format yyyyMMdd_HHmmss)"
 conda run --no-capture-output -n ssw python -m ssw.cli --output $runOutput --seeds 1001 --budget 100 --horizon 100
 ```
 
-源码未安装时，可用 `conda run --no-capture-output -n ssw python examples/run_single_case.py --output $runOutput`。`--svg` 可同时导出矢量图。输出包含 `tables/` 逐样本 CSV、环境与评价配置快照、权重记录、`verification_report.json` 和六张 300 DPI 图片。
+源码未安装时，可用 `conda run --no-capture-output -n ssw python examples/run_single_case.py --output $runOutput`。`--svg` 可同时导出矢量图。输出包含 `tables/` 逐样本 CSV、`metric_summary.csv`、`paired_comparison.csv`、环境与评价配置快照、权重记录、`verification_report.json` 和六张 300 DPI 图片。
 
 ## 代码位置
 

@@ -1,0 +1,69 @@
+{
+  "environment_id": "air_defense_32_v1",
+  "evaluation_schema_version": "1.2.1",
+  "seeds": [
+    1001,
+    1002,
+    1003,
+    1004,
+    1005,
+    1006,
+    1007,
+    1008,
+    1009,
+    1010
+  ],
+  "scenarios": [
+    "S_FAILURE",
+    "D_FAILURE",
+    "I_FAILURE",
+    "SD_LINK_FAILURE",
+    "COMPOUND"
+  ],
+  "strategies": [
+    "M0",
+    "RA",
+    "Greedy",
+    "GA",
+    "ACO"
+  ],
+  "budget": 100,
+  "horizon_s": 100.0,
+  "alpha": 0.5,
+  "environment_sha256": "31a17d332854af8e3391b89ede88123b9240d0b90bb3edbc1e39723ec82410ee",
+  "evaluation_config_sha256": "655b65903e1747f6a08e0bc47530582dd40593a9804d98fe3cee3adfa8844df7",
+  "source_sha256": {
+    "src/ssw/__init__.py": "894d5866931a1405b36a2fd3de6006cb5c0a3c736876b53bf8b49a46672ed183",
+    "src/ssw/cli.py": "06758b9727c587eda8d2416d0717f0fd5204c191aea9602cfadf9d706c3aff71",
+    "src/ssw/constraints.py": "a98c6a5b86466fcc8d4190f17ddf629eef9f39fa294559115070d455c55b066f",
+    "src/ssw/disturbances.py": "6ad0d61b1503dd8a2f1c35731b6068632721affe62fe93a5b7149a69f0c67541",
+    "src/ssw/effectiveness.py": "ec344de5abb95a89d3d3d2f9783e34f47f56435ecab1e2558f17303c94954dd2",
+    "src/ssw/environment.py": "a71e2c97e358817334409ba432442badea86262477fc0ae672943ee01c77fdbb",
+    "src/ssw/evaluation/__init__.py": "a317649ab670ae26b5fce037e92929bf3b5a9f4496792a27905e7f4caeb45ae4",
+    "src/ssw/evaluation/comprehensive.py": "72bf274100e2734752ce367e0b3a1a110864ec0f8680f0ffe1967a4167002120",
+    "src/ssw/evaluation/indicators.py": "6d16fbac48d7fd2fcf2540b33015f7175f33cf9294f8632cd9a1c17dda65e5d7",
+    "src/ssw/evaluation/normalization.py": "5f215488a5f4e6df78493a776291792a8ab86b786921c1b5e9900a8a1bab31b7",
+    "src/ssw/evaluation/weighting.py": "ede94c9cdb9c87016d17f42e90e5932ef528b3944c7f4169dcf6833d5e42ab69",
+    "src/ssw/experiments/__init__.py": "bed9b61f4dcf91e05b3908d1d646c6e795b80d42a15e5171d3e0b1d79c844619",
+    "src/ssw/experiments/runner.py": "3111100f18c1495b717f1181219e6759e21f00fe349387ca1b301aed8542bd8f",
+    "src/ssw/experiments/scenarios.py": "2301870d2c03a756b602647d76613ba08aca58ebb2be3d37757d753857f7ef37",
+    "src/ssw/experiments/statistics.py": "90cbc80edfef6613d0487fd586336b4bceda74627e115e676194b46742cb90e0",
+    "src/ssw/experiments/storage.py": "187e091fb6a01e542a1b114c45a965d7be220edb2b4a90a0a1236430ef6f8335",
+    "src/ssw/models.py": "fb88340af0877904d9d6b0d3c250391117742bb8edfa1a8d90f54436e883b488",
+    "src/ssw/paths.py": "1cbbf99c33d102c7904415f73b1cb4a77bc80cf8d8d23e93d58efed34e477062",
+    "src/ssw/plotting.py": "ec32651e34b861541a605c072985fa495bb52790916e3ad0b9bcc683528a134e",
+    "src/ssw/reconstruction/__init__.py": "fae3e1296cb048cde9bd8e1f4b15c68ef6afc52ca179227de2e09504b4c4ad0b",
+    "src/ssw/reconstruction/plans.py": "d92f3be0ff381fbbd0de0070a049936f29a2edf66bfabf2db1e163b0587034e3",
+    "src/ssw/reconstruction/strategies.py": "c1b7d6a31f386d33bbfbc5f7e2ea1b23b8849393f44b486d28eee0f673051fdb",
+    "src/ssw/simulation.py": "b918c9d56cea1ea51c4907fa1415c826aa83bf52a4ee908e07d2f0b6179dc6dd",
+    "src/ssw/topology.py": "59a9f17c897841f22b3158268b8782d4714fef933772c94ed438c18339b55680",
+    "src/ssw/verification.py": "00c178ac42d6770d58639d3beb781c68c758a3d392ac0e8f9b5181303efbc04d"
+  },
+  "hardware": {
+    "python": "3.11.18",
+    "platform": "Windows-10-10.0.26100-SP0",
+    "implementation": "CPython",
+    "processor": "Intel64 Family 6 Model 183 Stepping 1, GenuineIntel"
+  },
+  "run_status": "COMPLETED"
+}

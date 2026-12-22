@@ -20,7 +20,18 @@ def test_single_seed_pipeline_exports_and_verifies(tmp_path):
     assert all(len(json.loads(row["plan_json"]))==12 for row in info
                if row["strategy"]!="M0")
     config=json.loads((output/"evaluation_config_snapshot.json").read_text())
-    assert config["evaluation_schema_version"]=="1.2.0"
+    assert config["evaluation_schema_version"]=="1.2.1"
+    assert (output/"tables"/"metric_summary.csv").exists()
+    assert (output/"tables"/"paired_comparison.csv").exists()
+    summary=list(csv.DictReader((output/"tables"/"metric_summary.csv").open(
+        encoding="utf-8-sig")))
+    texec=next(row for row in summary if row["scope"]=="overall" and
+               row["strategy"]=="RA" and row["metric"]=="Texec")
+    assert int(texec["n"])<=5
+    paired=list(csv.DictReader((output/"tables"/"paired_comparison.csv").open(
+        encoding="utf-8-sig")))
+    assert any(row["scope"]=="overall" and row["metric"]=="Q_star" and
+               row["n"]=="1" for row in paired)
     weights=json.loads((output/"weight_record.json").read_text())
     assert weights["sample_count"]==20
     assert all(item["sample_count"]==20 for item in weights["entropy"].values())

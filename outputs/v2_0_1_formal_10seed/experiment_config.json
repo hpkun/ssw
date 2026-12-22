@@ -1,0 +1,31 @@
+{
+  "seeds": [
+    1001,
+    1002,
+    1003,
+    1004,
+    1005,
+    1006,
+    1007,
+    1008,
+    1009,
+    1010
+  ],
+  "scenarios": [
+    "S_FAILURE",
+    "D_FAILURE",
+    "I_FAILURE",
+    "SD_LINK_FAILURE",
+    "COMPOUND"
+  ],
+  "strategies": [
+    "M0",
+    "RA",
+    "Greedy",
+    "GA",
+    "ACO"
+  ],
+  "budget": 100,
+  "horizon_s": 100.0,
+  "alpha": 0.5
+}

@@ -47,9 +47,13 @@ def apply_faults(env: Environment, state: State,
         if nodes[node_id].kind != "D" or node_id in (edges[edge_id].source,
                                                      edges[edge_id].target):
             raise ValueError("compound fault objects are not independent")
+    failed_edges.update(edge.edge_id for edge in env.edges
+                        if edge.relation == "SD" and
+                        (edge.source in failed_nodes or edge.target in failed_nodes))
     return replace(state, time_s=faults[0].time_s,
                    available_nodes=state.available_nodes - failed_nodes,
-                   available_edges=state.available_edges - failed_edges)
+                   available_edges=state.available_edges - failed_edges,
+                   active_edges=state.active_edges - failed_edges)
 
 
 def affected_tasks(env: Environment, before: State, damaged: State) -> tuple[str, ...]:

@@ -1,5 +1,5 @@
 {
-  "evaluation_schema_version": "1.2.0",
+  "evaluation_schema_version": "1.2.1",
   "dimensions": {
     "potential": ["RSC", "NAR", "LCR", "ALN"],
     "efficiency": ["Tplan", "Texec", "Vrec"],
@@ -9,12 +9,12 @@
   "references": {
     "NAR": 1.0,
     "ALN": 1.0,
-    "Tplan": 1.0,
-    "Texec": 8.0,
-    "Vrec": 0.05,
-    "CAI": 3.0,
-    "CBI": 2.0,
-    "CLI": 2.0
+    "Tplan": 0.0304,
+    "Texec": 36.5,
+    "Vrec": 0.00586,
+    "CAI": 0.667,
+    "CBI": 2.46,
+    "CLI": 0.333
   },
   "lower_is_better": ["Tplan", "Texec", "CAI", "CBI", "CLI"],
   "top_weights": {

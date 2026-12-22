@@ -18,6 +18,9 @@ def test_ahp_three_by_three_efficiency_is_consistent():
         weights,cr=ahp_weights(tuple(tuple(row) for row in matrix))
         assert sum(weights)==pytest.approx(1)
         assert cr<.1
+    top,cr=ahp_weights(tuple(tuple(row) for row in config["ahp_matrices"]["top"]))
+    assert cr<.1
+    assert top==pytest.approx(tuple(config["top_weights"].values()))
 
 
 def test_entropy_common_rows_m0_excluded_and_missing_reported():

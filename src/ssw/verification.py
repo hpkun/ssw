@@ -11,10 +11,8 @@ from math import isclose, isfinite, log, prod
 from pathlib import Path
 from statistics import mean
 
-from .constraints import validate_configuration
 from .environment import load_environment, load_evaluation_config
 from .models import State, TaskPath
-from .paths import enumerate_task_paths
 from .topology import path_edges
 
 
@@ -72,6 +70,62 @@ def _gini(values: list[float]) -> float:
         len(values) * sum(values))
 
 
+def _required(task, path: TaskPath) -> tuple[str, ...]:
+    return (f"TS:{task.target_id}:{path.sensor}",
+            f"SD:{path.sensor}:{path.decision}",
+            f"DI:{path.decision}:{path.interceptor}",
+            f"IT:{path.interceptor}:{task.target_id}")
+
+
+def _candidates(env, task, state: State) -> tuple[TaskPath, ...]:
+    nodes, edges = env.node_map(), env.edge_map()
+    found = []
+    for sensor in (n for n in env.nodes if n.kind == "S"):
+        for decision in (n for n in env.nodes if n.kind == "D"):
+            for interceptor in (n for n in env.nodes if n.kind == "I"):
+                path = TaskPath(task.task_id, sensor.node_id, decision.node_id,
+                                interceptor.node_id)
+                if any(rid not in state.available_nodes or
+                       nodes[rid].capability < minimum for rid, minimum in
+                       zip(path.resources, task.min_capability)):
+                    continue
+                required = _required(task, path)
+                if any(eid not in state.available_edges or eid not in edges
+                       for eid in required):
+                    continue
+                delay = sum(nodes[rid].processing_time_s for rid in path.resources)
+                delay += sum(edges[eid].delay_s for eid in required)
+                if delay <= task.deadline_s + 1e-12:
+                    found.append(path)
+    return tuple(found)
+
+
+def _validate_plan_independently(env, damaged: State,
+                                 plan: dict[str, TaskPath | None]) -> bool:
+    if set(plan) != set(env.task_map()) or len(plan) != len(env.tasks):
+        return False
+    usage = Counter()
+    for task in env.tasks:
+        path = plan[task.task_id]
+        if path is None:
+            continue
+        if path.task_id != task.task_id or path not in _candidates(env, task, damaged):
+            return False
+        usage.update(path.resources)
+    nodes = env.node_map()
+    return all(usage[rid] <= nodes[rid].capacity for rid in usage)
+
+
+def _validate_final_independently(env, state: State) -> bool:
+    if not _validate_plan_independently(env, state, state.assignment_map()):
+        return False
+    return all(path is None or
+               (all(rid in state.prepared_resources for rid in path.resources) and
+                all(eid in state.active_edges for eid in _required(
+                    env.task_map()[tid], path)))
+               for tid, path in state.assignments)
+
+
 def _potential(env, damaged: State) -> dict[str, float]:
     old = env.initial_state.assignment_map()
     nodes = env.node_map()
@@ -90,7 +144,7 @@ def _potential(env, damaged: State) -> dict[str, float]:
                               for node in env.nodes))
         plan_counts.append(sum(path != old[tid] and all(
             other_load[rid] < nodes[rid].capacity for rid in path.resources)
-                               for path in enumerate_task_paths(env, tid, damaged)))
+                               for path in _candidates(env, task, damaged)))
     return dict(RSC=sum(value > 0 for value in counts)/len(counts), NAR=mean(counts),
                 LCR=sum(value > 0 for value in plan_counts)/len(plan_counts),
                 ALN=mean(plan_counts))
@@ -216,20 +270,32 @@ def _verify(directory: Path, progress: dict) -> dict[str, int]:
             assert nodes[obj].kind == "D" and obj not in (
                 edges[edge_id].source, edges[edge_id].target), sid
         t0 = 1.0
+        failed_edges.update(edge.edge_id for edge in env.edges if edge.relation == "SD"
+                            and (edge.source in failed_nodes or edge.target in failed_nodes))
         damaged = replace(env.initial_state, time_s=t0,
                           available_nodes=env.initial_state.available_nodes-failed_nodes,
-                          available_edges=env.initial_state.available_edges-failed_edges)
+                          available_edges=env.initial_state.available_edges-failed_edges,
+                          active_edges=env.initial_state.active_edges-failed_edges)
         affected = tuple(task.task_id for task in env.tasks if
                          _value(env, env.initial_state, task.task_id) >
                          _value(env, damaged, task.task_id)+1e-12)
         _same("|".join(affected), sample["affected"], f"{sid}: affected")
         baseline = sample["strategy"] == "M0"
+        evaluations = int(sample["search_evaluations"])
+        checks = json.loads(sample["greedy_task_checks_json"])
+        assert 0 <= evaluations <= manifest["budget"], f"{sid}: search budget"
+        if sample["strategy"] == "Greedy":
+            assert set(checks) == set(env.task_map()) and sum(checks.values()) == evaluations, sid
+        else:
+            assert checks == {} and (evaluations == 0 if baseline else True), sid
         plan = None if baseline else {tid: TaskPath(**value) if value else None
                                      for tid, value in json.loads(sample["plan_json"]).items()}
         if baseline:
             assert sample["plan_json"] == "", sid
         else:
             assert set(plan) == set(env.task_map()), f"{sid}: incomplete GlobalPlan"
+            progress["check"] = "capacity_and_deadline"
+            assert _validate_plan_independently(env, damaged, plan), f"{sid}: illegal GlobalPlan"
         expected_events = _expected_sequence(env, damaged, plan)
         progress["check"] = "event_order"
         time_rows = grouped["time_log"][sid]
@@ -255,8 +321,12 @@ def _verify(directory: Path, progress: dict) -> dict[str, int]:
         switched: set[str] = set()
         seen: set[tuple[str,str,tuple[str,...]]] = set()
         observed_cost = Counter()
+        commit_pending = False
         for index, row in enumerate(grouped["event_log"].get(sid, []), 1):
             kind, obj = row["operation_type"], row["object_id"]
+            if commit_pending and kind != "TASK_SWITCH":
+                timeline.append((clock, _network(env, state), "GLOBAL_COMMIT"))
+                commit_pending = False
             related = tuple(row["related_tasks"].split("|")) if row["related_tasks"] else ()
             path = _path(row["path_json"])
             assert index <= len(expected_events), f"{sid}: extra event"
@@ -316,6 +386,7 @@ def _verify(directory: Path, progress: dict) -> dict[str, int]:
                 state = replace(state, assignments=tuple(sorted(assignments.items())))
                 switched.add(obj)
                 expected_duration, expected_cost = 0.0, 0.0
+                commit_pending = True
             else:
                 assert obj in state.active_edges and obj in state.available_edges
                 assert obj in edges and edges[obj].relation == "SD"
@@ -329,8 +400,11 @@ def _verify(directory: Path, progress: dict) -> dict[str, int]:
             _same(expected_cost, row["cost"], f"{sid}: event cost")
             clock = end
             state = replace(state, time_s=clock)
-            timeline.append((clock, _network(env, state), "OPERATION"))
+            if kind != "TASK_SWITCH":
+                timeline.append((clock, _network(env, state), "OPERATION"))
             progress["check"] = "event_order"
+        if commit_pending:
+            timeline.append((clock, _network(env, state), "GLOBAL_COMMIT"))
         completed = time_row["completed"].lower() == "true"
         if completed:
             assert len(grouped["event_log"].get(sid, [])) == len(expected_events), f"{sid}: missing event"
@@ -341,7 +415,7 @@ def _verify(directory: Path, progress: dict) -> dict[str, int]:
             assert len(grouped["event_log"].get(sid, [])) < len(expected_events), sid
             assert clock + expected_events[len(grouped["event_log"].get(sid, []))][3] > h + 1e-12, sid
             assert time_row["incomplete_reason"] == "EXECUTION_EXCEEDS_WINDOW", sid
-        t_es = t_pe if not baseline and grouped["event_log"].get(sid) else None
+        t_es = t_pe if not baseline and expected_events and t_pe is not None and t_pe <= h else None
         _same(t_es, time_row["t_es"], f"{sid}: t_es")
         t_f = clock if completed and grouped["event_log"].get(sid) else None
         _same(t_f, time_row["t_f"], f"{sid}: t_f")
@@ -367,7 +441,7 @@ def _verify(directory: Path, progress: dict) -> dict[str, int]:
                   _value(env,state,tid)>_value(env,damaged,tid)+1e-12,
                   row["recovered"],f"{sid}:{tid}: recovered")
         progress["check"] = "capacity_and_deadline"
-        final_valid = completed and validate_configuration(env,state).valid
+        final_valid = completed and _validate_final_independently(env, state)
         if completed and not baseline:
             assert final_valid, f"{sid}: final constraints"
         progress["check"] = "effectiveness_replay"
@@ -402,8 +476,9 @@ def _verify(directory: Path, progress: dict) -> dict[str, int]:
                         _value(env,damaged,tid)+1e-12)
         complete=tuple(tid for tid in affected if _value(env,state,tid)+1e-12>=
                        _value(env,env.initial_state,tid))
-        depths=[min(1,max(0,(_value(env,state,tid)-_value(env,damaged,tid))/(
-            _value(env,env.initial_state,tid)-_value(env,damaged,tid)))) for tid in affected]
+        raw_depths=[(_value(env,state,tid)-_value(env,damaged,tid))/(
+            _value(env,env.initial_state,tid)-_value(env,damaged,tid)) for tid in affected]
+        depths=[min(1,max(0,depth)) for depth in raw_depths]
         load=Counter(rid for tid,path in state.assignments if path is not None
                      and _value(env,state,tid)>0 for rid in path.resources)
         expected_raw.update(Tplan=planning,
@@ -421,6 +496,10 @@ def _verify(directory: Path, progress: dict) -> dict[str, int]:
                                               and node.node_id in state.available_nodes])
                                      for kind in "SDI"))
         assert len(expected_raw)==16,sid
+        _same(mean(raw_depths) if raw_depths else None,raw["ATR_unclipped"],
+              f"{sid}:ATR_unclipped")
+        _same((pr-pd)/(p0-pd) if p0>pd+1e-12 else None,raw["NER_unclipped"],
+              f"{sid}:NER_unclipped")
         for name,value in expected_raw.items():
             _same(value,raw[name],f"{sid}:{name}")
         status=("NO_EFFECT" if not affected else "WINDOW_LIMITED" if not completed

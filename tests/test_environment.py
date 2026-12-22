@@ -17,4 +17,4 @@ def test_evaluation_schema_is_explicit_and_has_16_unique_indicators():
     names = [name for group in config["dimensions"].values() for name in group]
     assert len(names) == len(set(names)) == 16
     assert config["dimensions"]["efficiency"] == ["Tplan", "Texec", "Vrec"]
-    assert config["evaluation_schema_version"] == "1.2.0"
+    assert config["evaluation_schema_version"] == "1.2.1"

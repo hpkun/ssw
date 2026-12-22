@@ -28,6 +28,8 @@ class RawEvaluation:
     final_valid: bool
     t_min: float
     t_r: float | None
+    ATR_unclipped: float | None
+    NER_unclipped: float | None
 
 
 def _gini(values: list[float]) -> float:
@@ -97,11 +99,13 @@ def evaluate_trace(env: Environment, trace: Trace) -> RawEvaluation:
                      task_effectiveness(env, before, tid))
     t_min, t_r, p_min = recovery_times(trace)
     depths = []
+    unbounded_depths = []
     for tid in affected:
         lost = (task_effectiveness(env, before, tid) -
                 task_effectiveness(env, damaged, tid))
         gained = (task_effectiveness(env, final, tid) -
                   task_effectiveness(env, damaged, tid))
+        unbounded_depths.append(gained / lost)
         depths.append(min(1.0, max(0.0, gained / lost)))
     operations = trace.operations
     divisor = len(env.tasks)
@@ -136,4 +140,6 @@ def evaluate_trace(env: Environment, trace: Trace) -> RawEvaluation:
               if not trace.completed else "NO_RECOVERY"
               if pr <= pd + 1e-12 else "VALID")
     return RawEvaluation(status, values, p0, pd, pr, p_min, affected, restored,
-                         complete, final_valid, t_min, t_r)
+                         complete, final_valid, t_min, t_r,
+                         mean(unbounded_depths) if unbounded_depths else None,
+                         (pr-pd)/(p0-pd) if p0>pd+1e-12 else None)

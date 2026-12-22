@@ -5,7 +5,7 @@ from __future__ import annotations
 import csv
 from collections import defaultdict
 from pathlib import Path
-from statistics import mean
+from statistics import mean, stdev
 
 import matplotlib
 
@@ -50,7 +50,8 @@ def plot_batch(directory: Path, *, svg: bool = False) -> tuple[Path, ...]:
         if points:
             ax.step([float(row["time_s"]) for row in points],
                     [float(row["P"]) for row in points], where="post", label=name)
-    ax.set(xlabel="Time (s)", ylabel="Network effectiveness P(t)")
+    ax.set(xlabel="Time (s)", ylabel="Network effectiveness P(t)",
+           title=f"Seed {chosen['seed']}, {chosen['scenario']}")
     ax.legend(ncol=3, fontsize=7, frameon=False)
     save(fig, "fig01_recovery_curve")
 
@@ -63,8 +64,10 @@ def plot_batch(directory: Path, *, svg: bool = False) -> tuple[Path, ...]:
     for index, strategy in enumerate(NAMES):
         sample = by_name[strategy]
         if sample and strategy != "M0":
-            ax.plot(names, [mean(float(row[name]) for row in sample) for name in names],
-                    marker="o", label=f"{strategy} (n={len(sample)})")
+            groups = [[float(row[name]) for row in sample] for name in names]
+            ax.errorbar(names, [mean(group) for group in groups],
+                        yerr=[stdev(group) if len(group)>1 else 0 for group in groups],
+                        marker="o", capsize=2, label=f"{strategy} (n={len(sample)})")
     ax.set(ylabel="Dimension score", ylim=(0, 1))
     ax.legend(frameon=False, fontsize=7)
     save(fig, "fig02_dimension_scores")
@@ -74,7 +77,9 @@ def plot_batch(directory: Path, *, svg: bool = False) -> tuple[Path, ...]:
     score_by_strategy = defaultdict(list)
     for row in scores:
         score_by_strategy[labels[row["sample_id"]]["strategy"]].append(float(row["Q_star"]))
-    ax.bar(NAMES, [mean(score_by_strategy[name]) for name in NAMES])
+    ax.bar(NAMES, [mean(score_by_strategy[name]) for name in NAMES],
+           yerr=[stdev(score_by_strategy[name]) if len(score_by_strategy[name])>1
+                 else 0 for name in NAMES], capsize=3)
     ax.set(ylabel="Gated comprehensive score Q*", ylim=(0, 1))
     save(fig, "fig03_comprehensive_score")
 
@@ -90,7 +95,12 @@ def plot_batch(directory: Path, *, svg: bool = False) -> tuple[Path, ...]:
                            if row[indicator] != "") if any(row[indicator] != ""
                                                           for row in sample) else float("nan")
                       for indicator in indicators]
-            ax.plot(indicators, values, marker="o", label=strategy)
+            dispersion = [stdev([float(row[indicator]) for row in sample
+                                 if row[indicator] != ""])
+                          if sum(row[indicator] != "" for row in sample)>1 else 0
+                          for indicator in indicators]
+            ax.errorbar(indicators, values, yerr=dispersion, marker="o",
+                        capsize=2, label=strategy)
         ax.set(ylabel=dimension, ylim=(0, 1))
     axes[0].legend(ncol=5, fontsize=7, frameon=False)
     save(fig, "fig04_indicator_comparison")
@@ -104,19 +114,27 @@ def plot_batch(directory: Path, *, svg: bool = False) -> tuple[Path, ...]:
     base = [0.0] * len(NAMES)
     for kind in ("C_act", "C_bind", "C_link"):
         heights = [mean(cost_lookup[name, kind]) for name in NAMES]
-        ax.bar(NAMES, heights, bottom=base, label=kind)
+        spread = [stdev(cost_lookup[name, kind]) if len(cost_lookup[name, kind])>1
+                  else 0 for name in NAMES]
+        ax.bar(NAMES, heights, bottom=base, yerr=spread, capsize=2, label=kind)
         base = [a + b for a, b in zip(base, heights)]
     ax.set(ylabel="Mean active configuration cost")
     ax.legend(frameon=False)
     save(fig, "fig05_cost_composition")
 
     loads = _read(tables / "resource_load.csv")
-    fig, ax = plt.subplots(figsize=(7, 4))
-    for index, kind in enumerate("SDI"):
-        sample = [float(row["utilization"]) for row in loads
-                  if row["kind"] == kind and row["available"].lower() == "true"]
-        ax.boxplot(sample, positions=[index], widths=.4, showfliers=False)
-    ax.set(xticks=range(3), xticklabels=list("SDI"),
-           ylabel="Resource utilization")
+    fig, ax = plt.subplots(figsize=(9, 4))
+    positions, data = [], []
+    for index, strategy in enumerate(NAMES):
+        for offset, kind in enumerate("SDI"):
+            sample = [float(row["utilization"]) for row in loads
+                      if row["kind"] == kind and row["available"].lower() == "true"
+                      and labels[row["sample_id"]]["strategy"] == strategy]
+            positions.append(index*4+offset)
+            data.append(sample)
+    ax.boxplot(data, positions=positions, widths=.6, showfliers=False)
+    ax.set(xticks=[index*4+1 for index in range(len(NAMES))],
+           xticklabels=NAMES, ylabel="Resource utilization",
+           xlabel="Strategy (S, D, I from left to right)")
     save(fig, "fig06_resource_load")
     return tuple(saved)

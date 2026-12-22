@@ -5,6 +5,7 @@ from __future__ import annotations
 from collections import Counter
 from dataclasses import asdict
 from pathlib import Path
+import json
 from time import perf_counter_ns
 
 from ..constraints import path_delay_s
@@ -18,8 +19,9 @@ from ..evaluation.normalization import normalize
 from ..evaluation.weighting import (ahp_local, ahp_weights, combine_weights,
                                     entropy_detail)
 from ..paths import enumerate_task_paths
-from ..reconstruction.strategies import NAMES, plan
+from ..reconstruction.strategies import NAMES, plan_with_diagnostics
 from .scenarios import SCENARIOS, sample_faults
+from .statistics import summarize
 from .storage import platform_record, sha256, source_hashes, write_csv, write_json
 
 
@@ -58,9 +60,11 @@ def run_batch(output: Path, *, seeds: tuple[int, ...] = (1001,),
                 baseline = strategy == "M0"
                 if baseline:
                     selected, planning_s = None, None
+                    diagnostics = dict(total_evaluations=0, greedy_task_checks={})
                 else:
                     started = perf_counter_ns()
-                    selected = plan(env, damaged, strategy, seed=seed, budget=budget)
+                    selected, diagnostics = plan_with_diagnostics(
+                        env, damaged, strategy, seed=seed, budget=budget)
                     planning_s = (perf_counter_ns() - started) / 1_000_000_000
                 from ..simulation import execute_plan
                 trace = execute_plan(env, faults, selected, horizon_s=horizon_s,
@@ -77,6 +81,9 @@ def run_batch(output: Path, *, seeds: tuple[int, ...] = (1001,),
                     seed=seed, scenario=scenario, strategy=strategy,
                     fault_objects="|".join(fault.object_id for fault in faults),
                     affected="|".join(affected), status=raw.status,
+                    search_evaluations=diagnostics["total_evaluations"],
+                    greedy_task_checks_json=json.dumps(
+                        diagnostics["greedy_task_checks"], sort_keys=True),
                     plan_json=(_path_json_map(selected.assignment_map())
                                if selected is not None else "")))
                 for node in env.nodes:
@@ -166,7 +173,9 @@ def run_batch(output: Path, *, seeds: tuple[int, ...] = (1001,),
                         cause=snapshot.cause, P=snapshot.P))
                 records["indicator_raw"].append(dict(
                     sample_id=sid, status=raw.status, P0=raw.P0, Pd=raw.Pd,
-                    Pr=raw.Pr, Pmin=raw.Pmin, **raw.metrics))
+                    Pr=raw.Pr, Pmin=raw.Pmin,
+                    ATR_unclipped=raw.ATR_unclipped,
+                    NER_unclipped=raw.NER_unclipped, **raw.metrics))
                 records["indicator_normalized"].append(dict(
                     sample_id=sid, **normalized))
     entropy = entropy_detail((dict(sample_id=sid, strategy=strategy, **normalized)
@@ -196,7 +205,15 @@ def run_batch(output: Path, *, seeds: tuple[int, ...] = (1001,),
         ahp_local=ahp_local(config), entropy=entropy, combined=weights,
         alpha=alpha, sample_count=4 * len(seeds) * len(SCENARIOS)))
     for name, rows in records.items():
-        write_csv(output / "tables" / f"{name}.csv", rows)
+        empty_event_fields = ("event_id", "operation_type", "object_id",
+                              "related_tasks", "start_time_s", "end_time_s",
+                              "duration_s", "cost", "status", "sample_id",
+                              "path_json")
+        write_csv(output / "tables" / f"{name}.csv", rows,
+                  empty_event_fields if name == "event_log" and not rows else None)
+    summary, paired = summarize(records, config)
+    write_csv(output / "tables" / "metric_summary.csv", summary)
+    write_csv(output / "tables" / "paired_comparison.csv", paired)
     write_json(output / "manifest.json", dict(
         environment_id=env.environment_id,
         evaluation_schema_version=config["evaluation_schema_version"],

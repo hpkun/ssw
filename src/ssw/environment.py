@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+from math import isfinite
 from collections import Counter
 from pathlib import Path
 from types import MappingProxyType
@@ -27,6 +28,17 @@ def load_evaluation_config(path: str | Path | None = None) -> dict:
         raise ValueError("evaluation config must define 16 unique indicators")
     if data["dimensions"]["efficiency"] != ["Tplan", "Texec", "Vrec"]:
         raise ValueError("evaluation schema efficiency indicators invalid")
+    if (set(data["references"]) != {"NAR", "ALN", "Tplan", "Texec", "Vrec",
+                                     "CAI", "CBI", "CLI"} or
+            any(not isinstance(value, (int, float)) or not isfinite(value) or value <= 0
+                for value in data["references"].values())):
+        raise ValueError("evaluation references must be finite and positive")
+    weights = data["top_weights"]
+    if (set(weights) != set(data["dimensions"]) or
+            any(not isinstance(value, (int, float)) or not isfinite(value) or value < 0
+                for value in weights.values()) or
+            abs(sum(weights.values()) - 1) > 1e-10):
+        raise ValueError("top weights must be nonnegative and sum to one")
     return data
 
 

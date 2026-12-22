@@ -94,8 +94,13 @@ def execute_plan(env: Environment, faults: tuple[Fault, ...],
             snapshots.append(Snapshot(t_pe, replace(state, time_s=t_pe),
                                       "PLAN_READY", snapshots[0].P))
     clock = t_pe if t_pe is not None else t0
+    commit_pending = False
     if completed:
         for kind, obj, related, duration, cost, path in scheduled:
+            if commit_pending and kind != "TASK_SWITCH":
+                snapshots.append(Snapshot(clock, state, "GLOBAL_COMMIT",
+                                          network_effectiveness(env, state)))
+                commit_pending = False
             start, end = clock, clock + duration
             if end > t_h + 1e-12:
                 completed, reason = False, "EXECUTION_EXCEEDS_WINDOW"
@@ -115,8 +120,14 @@ def execute_plan(env: Environment, faults: tuple[Fault, ...],
             operations.append(OperationEvent(f"E{len(operations)+1:04d}", kind, obj,
                                              related, start, end, duration, cost,
                                              "APPLIED", path))
-            snapshots.append(Snapshot(clock, state, "OPERATION",
-                                      network_effectiveness(env, state)))
+            if kind == "TASK_SWITCH":
+                commit_pending = True
+            else:
+                snapshots.append(Snapshot(clock, state, "OPERATION",
+                                          network_effectiveness(env, state)))
+    if commit_pending:
+        snapshots.append(Snapshot(clock, state, "GLOBAL_COMMIT",
+                                  network_effectiveness(env, state)))
     t_f = clock if completed and scheduled else None
     snapshots.append(Snapshot(t_h, replace(state, time_s=t_h), "HORIZON",
                               network_effectiveness(env, state)))

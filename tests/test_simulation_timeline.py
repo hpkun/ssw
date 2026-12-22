@@ -34,11 +34,30 @@ def test_planning_delay_enters_timeline_and_execution_is_separate(env):
                for op in trace.operations)
     assert raw.metrics["Tplan"]==2
     assert raw.metrics["Texec"]==pytest.approx(trace.t_f-trace.t_es)
-    switch=next(i for i,op in enumerate(trace.operations)
-                if op.operation_type=="TASK_SWITCH" and op.object_id=="T02")
+    commit=next(i for i,point in enumerate(trace.snapshots)
+                if point.cause=="GLOBAL_COMMIT")
     assert all(point.P==pytest.approx(trace.snapshots[0].P)
-               for point in trace.snapshots[1:switch+2])
-    assert trace.snapshots[switch+2].P>trace.snapshots[0].P
+               for point in trace.snapshots[1:commit])
+    assert trace.snapshots[commit].P>trace.snapshots[0].P
+    switches=[op for op in trace.operations if op.operation_type=="TASK_SWITCH"]
+    assert len({op.start_time_s for op in switches})==1
+    assert len([point for point in trace.snapshots if point.cause=="GLOBAL_COMMIT"])==1
+
+
+def test_planning_complete_before_first_operation_fits(env):
+    faults,candidate=_repair_one(env)
+    trace=execute_plan(env,faults,candidate,planning_s=0.1,horizon_s=0.2)
+    assert trace.t_es==pytest.approx(1.1)
+    assert trace.t_f is None and trace.operations==()
+
+
+def test_failed_sd_links_are_passive(env):
+    faults,candidate=_repair_one(env)
+    trace=execute_plan(env,faults,candidate,planning_s=.01)
+    failed={edge.edge_id for edge in env.edges if edge.relation=="SD"
+            and (edge.source=="D04" or edge.target=="D04")}
+    assert not failed & {op.object_id for op in trace.operations
+                         if op.operation_type=="SD_LINK_DISABLE"}
 
 
 def test_window_censoring_does_not_invent_completed_execution(env):

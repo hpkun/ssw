@@ -17,11 +17,11 @@ def write_json(path: Path, value: object) -> None:
     temporary.replace(path)
 
 
-def write_csv(path: Path, rows: list[dict]) -> None:
-    if not rows:
+def write_csv(path: Path, rows: list[dict], fields: tuple[str, ...] | None = None) -> None:
+    if not rows and fields is None:
         raise ValueError(f"empty exported table: {path.name}")
     path.parent.mkdir(parents=True, exist_ok=True)
-    fields = tuple(dict.fromkeys(key for row in rows for key in row))
+    fields = fields or tuple(dict.fromkeys(key for row in rows for key in row))
     temporary = path.with_name(path.name + ".tmp")
     with temporary.open("w", newline="", encoding="utf-8-sig") as stream:
         writer = csv.DictWriter(stream, fields)

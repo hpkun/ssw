@@ -1,0 +1,36 @@
+{
+  "evaluation_schema_version": "1.2.1",
+  "dimensions": {
+    "potential": ["RSC", "NAR", "LCR", "ALN"],
+    "efficiency": ["Tplan", "Texec", "Vrec"],
+    "effectiveness": ["Svalid", "TCR", "ATR", "NER", "FTR"],
+    "economy": ["CAI", "CBI", "CLI", "RLB"]
+  },
+  "references": {
+    "NAR": 1.0,
+    "ALN": 1.0,
+    "Tplan": 0.0304,
+    "Texec": 36.5,
+    "Vrec": 0.00586,
+    "CAI": 0.667,
+    "CBI": 2.46,
+    "CLI": 0.333
+  },
+  "lower_is_better": ["Tplan", "Texec", "CAI", "CBI", "CLI"],
+  "top_weights": {
+    "potential": 0.2,
+    "efficiency": 0.2,
+    "effectiveness": 0.4,
+    "economy": 0.2
+  },
+  "ahp_matrices": {
+    "top": [[1, 1, 0.5, 1], [1, 1, 0.5, 1], [2, 2, 1, 2], [1, 1, 0.5, 1]],
+    "potential": [[1, 2, 0.3333333333333333, 0.5], [0.5, 1, 0.25, 0.3333333333333333], [3, 4, 1, 2], [2, 3, 0.5, 1]],
+    "efficiency": [[1, 0.5, 0.25], [2, 1, 0.3333333333333333], [4, 3, 1]],
+    "effectiveness": [[1, 1, 0.5, 0.5, 1], [1, 1, 0.5, 0.5, 1], [2, 2, 1, 1, 2], [2, 2, 1, 1, 2], [1, 1, 0.5, 0.5, 1]],
+    "economy": [[1, 1, 2, 0.5], [1, 1, 2, 0.5], [0.5, 0.5, 1, 0.3333333333333333], [2, 2, 3, 1]]
+  },
+  "alpha_default": 0.5,
+  "gate": "full_final_configuration_valid_and_Pr_gt_Pd",
+  "cost_denominator": "fixed_task_count"
+}
