@@ -1,0 +1,27 @@
+project:
+  name: kill_web_construction
+  model_version: model_v1
+  benchmark_version: benchmark_v1
+environment:
+  sensor_count: 10
+  command_count: 4
+  attacker_count: 12
+  target_count: 20
+generation:
+  seeds: [1001, 1002, 1003, 1004, 1005, 1006, 1007, 1008, 1009, 1010]
+  max_attempts_per_instance: 100
+  relation_profile: balanced_sparse
+  R_sensor_degree: [2, 3]
+  C_command_degree: [4, 6]
+parameters:
+  probability_range: [0.8, 0.9]
+  target_value_range: [600, 800]
+  threshold_range: [0.4, 0.6]
+  node_cost_range: [100, 800]
+  capacity_range: [2, 10]
+  exposure_risk_range: [0.0, 1.0]
+  concentration_weight_mu: 1.0
+output:
+  root: results
+  save_figures: true
+  figure_dpi: 300

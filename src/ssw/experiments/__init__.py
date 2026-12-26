@@ -1,1 +1,1 @@
-"""固定环境评价实验。"""
+"""Phase-one benchmark validation and diagnostics."""

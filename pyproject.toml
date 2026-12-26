@@ -4,13 +4,14 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "ssw"
-version = "0.2.0"
-description = "固定区域联合防空 SDIT 杀伤网动态重构能力评价"
-requires-python = ">=3.10"
-dependencies = ["matplotlib>=3.7,<4"]
+version = "1.0.0"
+description = "静态单周期三目标杀伤网构建优化基准实例"
+requires-python = ">=3.11"
+dependencies = ["numpy>=1.24,<3", "matplotlib>=3.7,<4", "PyYAML>=6,<7"]
 
 [tool.setuptools.packages.find]
 where = ["src"]
+include = ["ssw*"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

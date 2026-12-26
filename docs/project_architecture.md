@@ -1,7 +1,25 @@
-# V2.0 项目架构
+# 项目结构与依赖
 
-本项目仅研究固定区域 SDIT 杀伤网的**全局动态重构能力评价**。策略是产生不同配置过程的对照输入，评价程序不读取策略内部搜索状态。
+`configs/default.yaml` 是普通用户的唯一默认配置。`data/benchmark_v1/` 保存十个固定实例、生成配置快照和逐文件哈希，纳入版本管理。`results/` 保存每次运行的独立结果，默认不纳入版本管理。
 
-`models.py` 定义不可变实体；`environment.py` 加载固定环境与评价配置；`topology.py` 生成 TS、SD、DI、IT 关系；`paths.py` 完整枚举任务路径；`constraints.py` 统一校验联合配置；`disturbances.py` 施加故障；`effectiveness.py` 计算任务与网络效能。`reconstruction/` 定义完整 `GlobalPlan` 及五种策略；`simulation.py` 按串行事件时间轴执行全局差分；`evaluation/` 计算原始指标、标准化、赋权和综合分。`experiments/` 只编排场景、运行和导出；`verification.py` 从导出事件独立复算；`plotting.py` 只读取导出表；`cli.py` 是唯一正式入口。
+```text
+src/ssw/
+  core/models.py              固定实例、解、目标值和校验报告
+  core/instance_generator.py  固定种子抽样与 R/C 生成
+  core/probability.py         三阶段联合成功概率
+  core/objectives.py          原始三目标与统一最小化向量
+  core/constraints.py         唯一权威的解合法性检查
+  core/feasibility.py         局部候选和全局可行见证
+  io/config_io.py             配置校验
+  io/instance_io.py           规范化 JSON、schema 与哈希
+  io/result_io.py             独立结果目录和表格写入
+  experiments/phase1.py      第一阶段流水线
+  experiments/summary.py     实例、目标、容量、关系统计
+  experiments/plotting.py    从已导出文件绘制基础图
+  cli.py、__main__.py         菜单调用的命令接口
+run.ps1                       中文日常运行入口
+```
 
-旧 `air_*` 实现、旧 `capability_evaluation` 转发层和独立重构算法入口不属于 V2.0 活动代码。历史输出不可与本版混合统计。
+`core` 不依赖实验、绘图或命令入口。目标计算与约束检查共用 `probability.py`。实验流水线只调度和保存，不另写目标公式。未来算法只需读取只读 `Instance`、生成 `Solution`、调用 `evaluate_objectives` 与 `validate_solution`。见证解保存在 `results/.../validation/feasibility_witnesses/`，不属于算法输入。
+
+第一阶段没有优化器实现；后续 MOSA、对比算法、Pareto 指标和算子在研究方案确定后再建立模块。旧动态重构实现的清理范围见仓库根目录 `MIGRATION_INVENTORY.md`。

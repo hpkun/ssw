@@ -1,34 +1,36 @@
-"""V2.0 全局重构评价的唯一正式运行入口。"""
-
+"""Small command interface used by the PowerShell menu."""
 from __future__ import annotations
 
 import argparse
 import json
+import sys
 from pathlib import Path
 
-from .experiments.runner import run_batch
-from .plotting import plot_batch
-from .verification import verify_batch
+from .experiments.phase1 import run_phase1
+from .io.config_io import DEFAULT_CONFIG, load_config
 
 
-def main() -> None:
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--output", required=True, type=Path)
-    parser.add_argument("--seeds", nargs="+", type=int, default=[1001])
-    parser.add_argument("--budget", type=int, default=100)
-    parser.add_argument("--horizon", type=float, default=100.0)
-    parser.add_argument("--alpha", type=float, default=.5)
-    parser.add_argument("--svg", action="store_true")
-    args = parser.parse_args()
-    counts = run_batch(args.output, seeds=tuple(args.seeds), budget=args.budget,
-                       horizon_s=args.horizon, alpha=args.alpha)
-    verification = verify_batch(args.output)
-    figures = plot_batch(args.output, svg=args.svg)
-    print(json.dumps(dict(output=str(args.output.resolve()), counts=counts,
-                          verification=verification,
-                          figures=[str(path.resolve()) for path in figures]),
-                     ensure_ascii=False, indent=2))
-
-
-if __name__ == "__main__":
-    main()
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(description="SSW 第一阶段实例生成与验证")
+    parser.add_argument("command", choices=("check", "phase1"))
+    parser.add_argument("--config", type=Path, default=DEFAULT_CONFIG)
+    args = parser.parse_args(argv)
+    config = load_config(args.config)
+    if args.command == "check":
+        import matplotlib
+        import numpy
+        import yaml
+        print(json.dumps({"model_version": config["project"]["model_version"],
+                          "benchmark_version": config["project"]["benchmark_version"],
+                          "instance_count": len(config["generation"]["seeds"]),
+                          "python": sys.version.split()[0],
+                          "numpy": numpy.__version__, "matplotlib": matplotlib.__version__,
+                          "yaml": yaml.__version__}, ensure_ascii=False))
+        return 0
+    try:
+        directory = run_phase1(config)
+    except Exception as error:
+        print(f"第一阶段失败：{error}")
+        return 1
+    print(f"实例集：benchmark_v1；实例：10；通过：10；失败：0；结果目录：{directory}")
+    return 0

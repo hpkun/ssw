@@ -1,15 +1,8 @@
-"""固定区域 SDIT 杀伤网全局动态重构能力评价。"""
+"""Static, single-period kill-web construction benchmark."""
 
-from .constraints import validate_configuration
-from .disturbances import apply_faults
-from .effectiveness import network_effectiveness
-from .environment import load_environment
-from .models import Edge, Environment, Fault, Node, State, Task, TaskPath
-from .paths import enumerate_task_paths
-from .reconstruction.plans import GlobalPlan
-from .simulation import execute_plan
+from .core.models import Instance, Solution, ObjectiveValues, FeasibilityReport
+from .core.objectives import evaluate_objectives
+from .core.constraints import validate_solution
 
-__all__ = ["Edge", "Environment", "Fault", "GlobalPlan", "Node", "State",
-           "Task", "TaskPath", "apply_faults", "enumerate_task_paths",
-           "execute_plan", "load_environment", "network_effectiveness",
-           "validate_configuration"]
+__all__ = ["Instance", "Solution", "ObjectiveValues", "FeasibilityReport",
+           "evaluate_objectives", "validate_solution"]
